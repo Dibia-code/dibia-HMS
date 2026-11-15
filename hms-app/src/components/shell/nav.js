@@ -7,6 +7,7 @@ export const MODULES = {
   pharmacy: { label: 'Pharmacy', accent: 'var(--mod-pharmacy)' },
   admin: { label: 'Admin', accent: 'var(--mod-admin)' },
   workstation: { label: 'Workstation', accent: 'var(--muted-4)' },
+  clinical: { label: 'Clinical', accent: 'var(--mod-reception)' },
 }
 
 export const NAV = [
@@ -20,6 +21,13 @@ export const NAV = [
     items: [
       { to: 'reception', label: 'Register patient', icon: 'userPlus', perm: PERM.PATIENTS_MANAGE, bottom: true },
       { to: 'queue', label: 'Queue', icon: 'queue', perm: PERM.QUEUE_VIEW, bottom: true },
+    ],
+  },
+  {
+    module: 'clinical',
+    label: 'Clinical',
+    items: [
+      { to: 'doctor', label: 'Doctor workspace', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
     ],
   },
   {
@@ -92,7 +100,7 @@ const ITEM_MODULE = {
 
 export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = []) {
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
-  const moduleGating = backendEnabled || Array.isArray(moduleCodes)
+  const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
     if (!can(it.perm)) return false
     if (!pharmacyCollectPayments && !can(PERM.SETTINGS_MANAGE) && pharmacyStaff && ['pos', 'refund', 'cashier'].includes(it.to)) return false
@@ -100,3 +108,4 @@ export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCol
     return !moduleGating || !required || moduleCodes?.includes(required)
   }) })).filter((s) => s.items.length > 0)
 }
+

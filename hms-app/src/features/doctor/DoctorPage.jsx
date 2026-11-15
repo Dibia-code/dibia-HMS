@@ -1,0 +1,99 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthContext'
+import { useRepo } from '@/data/RepositoryContext'
+import { useLiveQuery } from '@/hooks/useLiveQuery'
+import { ROLE } from '@/auth/roles'
+import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState } from '@/components'
+import { relativeTime } from '@/lib/format'
+import PatientRecord from '@/features/reception/PatientRecord'
+
+function assignedToDoctor(visit, user, admin) {
+  if (admin) return visit.status !== 'closed'
+  return visit.status !== 'closed' && (visit.route?.doctor === user?.name || visit.status === 'with_doctor')
+}
+
+export default function DoctorPage() {
+  const { user } = useAuth()
+  const repo = useRepo()
+  const [patient, setPatient] = useState(null)
+  const isAdmin = (user?.roles || []).some((role) => [ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.SUPER_ADMIN].includes(role))
+  const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
+  const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
+  const { data: prescriptions } = useLiveQuery(() => repo.list('prescriptions'), [repo])
+  const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
+
+  const patientById = useMemo(() => new Map((patients || []).map((item) => [item.id, item])), [patients])
+  const queue = useMemo(
+    () => (visits || []).filter((visit) => assignedToDoctor(visit, user, isAdmin)).sort((a, b) => new Date(a.openedAt) - new Date(b.openedAt)),
+    [visits, user, isAdmin],
+  )
+  const mine = useMemo(
+    () => (prescriptions || []).filter((item) => isAdmin || item.prescriber === user?.name || item.createdBy === user?.userId).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
+    [prescriptions, user, isAdmin],
+  )
+  const doctors = (staff || []).filter((member) => member.active !== false && (member.profession || '').toLowerCase().includes('doctor'))
+
+  usePageHeader(
+    { title: 'Doctor workspace', subtitle: `${user?.hospitalName || 'Hospital'} · clinical work at a glance` },
+    [user?.hospitalName],
+  )
+
+  return (
+    <>
+      <StatRow cols={3}>
+        <StatCard label="Patients to review" value={queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
+        <StatCard label="Prescriptions sent" value={mine.length} delta="visible to pharmacy" tone="info" />
+        <StatCard label="Doctors on the team" value={doctors.length} delta="registered clinical staff" />
+      </StatRow>
+
+      <div className="grid grid-2 mt-3">
+        <Card>
+          <CardHead title="Clinical queue">
+            <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue`}>Open queue</Link>
+          </CardHead>
+          {queue.length ? (
+            <DataTable
+              rows={queue}
+              onRowClick={(visit) => setPatient(patientById.get(visit.patientId) || null)}
+              columns={[
+                { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
+                { key: 'department', header: 'Department', render: (visit) => visit.route?.department || 'Not assigned' },
+                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{visit.status.replace(/_/g, ' ')}</Pill> },
+                { key: 'opened', header: 'Waiting', render: (visit) => relativeTime(visit.openedAt) },
+              ]}
+            />
+          ) : <EmptyState icon="activity" title="No patients in your clinical queue" hint="Assigned visits will appear here when reception routes them to you." />}
+        </Card>
+
+        <Card>
+          <CardHead title="Prescriptions sent to pharmacy">
+            <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue`}>Review queue</Link>
+          </CardHead>
+          {mine.length ? mine.slice(0, 6).map((item) => (
+            <div key={item.id} className="row-line">
+              <span className="grow"><span className="r-title">{item.patientName}</span><span className="r-sub">{item.lines?.length || 0} drug lines · {item.status}</span></span>
+              <Pill tone={item.status === 'complete' ? 'active' : 'pending'}>{item.status}</Pill>
+            </div>
+          )) : <EmptyState icon="pill" title="No prescriptions yet" hint="Clinical prescriptions will be listed here when the doctor workflow is connected." />}
+        </Card>
+      </div>
+
+      <div className="grid grid-2 mt-3">
+        <Card>
+          <CardHead title="Doctor communication" />
+          <p className="text-muted">The doctor team area is visible here. The hospital administrator will assign the chat or WhatsApp group link from the settings workspace.</p>
+          <Button variant="quiet" disabled>Team chat link not configured</Button>
+        </Card>
+        <Card>
+          <CardHead title="Leave management" />
+          <p className="text-muted">Leave requests will be recorded against the staff account and routed to hospital administration for approval.</p>
+          <Button variant="quiet" disabled>Leave request module not configured</Button>
+        </Card>
+      </div>
+
+      {patient && <PatientRecord patient={patient} onClose={() => setPatient(null)} />}
+    </>
+  )
+}
+

@@ -37,6 +37,7 @@ export default function Login() {
   const hospital = (() => {
     try { return JSON.parse(localStorage.getItem('dibia.hospital') || localStorage.getItem('dibia.facility') || 'null') } catch { return null }
   })()
+  const demoMode = hmsDemoModeEnabled()
 
   // Already signed in? Skip the form.
   useEffect(() => {
@@ -199,6 +200,16 @@ export default function Login() {
           New hospital? <Link to="/register">Create an account</Link>
         </div>
         <LegalFooter />
+
+        {!demoMode && <div className="demo-entry">
+          <div>
+            <div className="section-label">Demo Hospital</div>
+            <p>Open the offline showcase with its own demo accounts and synthetic hospital records.</p>
+          </div>
+          <Button variant="amber" block type="button" disabled={busy} onClick={() => navigate('/login?demo=1')}>
+            Switch to demo
+          </Button>
+        </div>}
 
         {demoAccessEnabled() && <div className="demo-entry">
           <div>

@@ -33,6 +33,7 @@ const DispensingPage = lazy(() => import('@/features/dispensing/DispensingPage')
 const PrescriptionPage = lazy(() => import('@/features/dispensing/PrescriptionPage'))
 const HmoPage = lazy(() => import('@/features/hmo/HmoPage'))
 const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
+const DoctorPage = lazy(() => import('@/features/doctor/DoctorPage'))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage'))
 const DeviceJoin = lazy(() => import('@/pages/DeviceJoin'))
 const CashierPage = lazy(() => import('@/features/cashier/CashierPage'))
@@ -83,6 +84,7 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
               guarded('bills', <BillsPage />, PERM.BILLING_VIEW, 'cashier'),
               guarded('hmo', <HmoPage />, PERM.HMO_MANAGE, 'billing'),
               guarded('audit', <AuditPage />, PERM.AUDIT_VIEW),
+              guarded('doctor', <DoctorPage />, PERM.CLINICAL_WORKSPACE, 'emr'),
               guarded('devices', <DevicesPage />, PERM.SETTINGS_MANAGE),
               guarded('dispensing', <DispensingPage />, PERM.DISPENSE, 'pharmacy'),
               guarded('dispensing/:id', <PrescriptionPage />, PERM.DISPENSE, 'pharmacy'),
@@ -113,3 +115,4 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
 
   { path: '*', element: <NotFound /> },
 ]}])
+

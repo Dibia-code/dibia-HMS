@@ -61,7 +61,10 @@ export function RequireModule({ code }) {
   const { hospitalSlug } = useParams()
   const backendEnabled = hmsBackendAuthEnabled()
   const moduleGating = backendEnabled || Array.isArray(user?.moduleCodes)
-  if (moduleGating && backendEnabled && !navigator.onLine && (!Array.isArray(user?.moduleCodes) || user.moduleCodes.length === 0)) return <Outlet />
+  // A cached backend session must remain usable offline. The last known role
+  // and tenant session remain the local authorization boundary until sync is
+  // restored; a module lock should not turn a cached route into a dead end.
+  if (moduleGating && backendEnabled && !navigator.onLine) return <Outlet />
   if (!moduleGating || user?.moduleCodes?.includes(code)) return <Outlet />
   return (
     <section className="card" role="status">
@@ -78,3 +81,4 @@ export function TenantIndexRedirect() {
   const { hospitalSlug } = useParams()
   return <Navigate to={`/${hospitalSlug}/${landingPath()}`} replace />
 }
+
