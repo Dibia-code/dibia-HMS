@@ -1,11 +1,12 @@
 // Backend API client for tenant-scoped sync and snapshot hydration.
 import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders } from '@/lib/deviceCredential'
+import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
 
 export class RemoteApiClient {
   constructor() {
     this.baseUrl = apiBase()
-    this.hasEndpoint = Boolean(this.baseUrl) && (import.meta.env.PROD || import.meta.env.VITE_ENABLE_SYNC === 'true' || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true')
+    this.hasEndpoint = Boolean(this.baseUrl) && !hmsDemoModeEnabled() && (import.meta.env.PROD || import.meta.env.VITE_ENABLE_SYNC === 'true' || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true')
     this.accessToken = null
     this.hospitalId = null
     this.backendBranchId = null

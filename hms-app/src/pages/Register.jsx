@@ -9,10 +9,11 @@ import { apiBase } from '@/lib/apiBase'
 import { Button, Field, FormGrid, Input, useToast } from '@/components'
 import { Icon } from '@/components/Icon'
 import LegalFooter from '@/components/LegalFooter'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
 const slugify = (s) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
-const backendAuthEnabled = () => import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+const backendAuthEnabled = hmsBackendAuthEnabled
 const minPasswordLength = import.meta.env.PROD ? 12 : 8
 
 // Backend registrations wait for Dibia approval before hospital sign-in.

@@ -6,11 +6,12 @@ import { Icon } from '../Icon'
 import { Button } from '../ui/Button'
 import { visibleNav } from './nav'
 import { cx } from '@/lib/cx'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
 export function BottomNav() {
   const { user, can, logout } = useAuth()
   const { config } = useHospital()
-  const backendEnabled = import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+  const backendEnabled = hmsBackendAuthEnabled()
   const [open, setOpen] = useState(false)
   const slug = user?.hospitalSlug
 

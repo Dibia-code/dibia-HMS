@@ -6,23 +6,27 @@ import { Button, Field, Input, Modal, useToast } from '@/components'
 import { Icon } from '@/components/Icon'
 import LegalFooter from '@/components/LegalFooter'
 import { apiBase } from '@/lib/apiBase'
+import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 
 const DEMO = [
-  { email: 'admin@demohospital.ng', name: 'Ifeoma Nwachukwu', note: 'Demo Hospital, Hospital Admin' },
-  { email: 'reception@demohospital.ng', name: 'Amaka Obi', note: 'Demo Hospital, Receptionist' },
-  { email: 'cashier@demohospital.ng', name: 'Bola Adeyemi', note: 'Demo Hospital, Cashier' },
-  { email: 'pharmacy@demohospital.ng', name: 'Chuka Eze', note: 'Demo Hospital, Pharmacist' },
+  { id: 'st_h_admin', label: 'Hospital Admin', note: 'Demo Hospital workspace' },
+  { id: 'st_h_recep', label: 'Receptionist', note: 'Register patients and manage queue' },
+  { id: 'st_h_cash', label: 'Cashier', note: 'Collect patient payments' },
+  { id: 'st_h_pharm', label: 'Pharmacist', note: 'Dispense prescriptions and manage stock' },
+  { id: 'st_h_doctor', label: 'Doctor', note: 'Review patients and clinical work' },
 ]
-const backendAuthEnabled = () => import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+const backendAuthEnabled = hmsBackendAuthEnabled
+const demoAccessEnabled = () => !backendAuthEnabled() && (import.meta.env.DEV || hmsDemoModeEnabled())
 
 export default function Login() {
-  const { login, isAuthed, user, landingPath: currentLanding } = useAuth()
+  const { login, loginDemoAccount, isAuthed, user, landingPath: currentLanding } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const toast = useToast()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
@@ -75,6 +79,22 @@ export default function Login() {
         return
       }
       setError(err.message || 'Could not sign in')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitDemo(staffId) {
+    setBusy(true)
+    setError('')
+    try {
+      const session = await loginDemoAccount(staffId)
+      const perms = permissionsFor(session.roles)
+      const landing = landingPath(perms)
+      toast.success(`Welcome to the demo, ${session.name.split(' ')[0]}`)
+      navigate(`/${session.hospitalSlug}/${landing}`, { replace: true })
+    } catch (err) {
+      setError(err.message || 'Could not open the demo account')
     } finally {
       setBusy(false)
     }
@@ -134,14 +154,25 @@ export default function Login() {
             />
           </Field>
           <Field label={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'} htmlFor="password" hint={backendAuthEnabled() ? 'New staff use the temporary access code from their admin. Change it with Forgot password.' : 'Use any password or PIN in this preview.'}>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="password-input-wrap">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </Field>
           <div style={{ textAlign: 'right', marginTop: -6, marginBottom: 12 }}>
             <Button type="button" variant="quiet" size="sm" onClick={() => { setResetEmail(email.includes('@') ? email.trim() : ''); setResetError(''); setResetNotice(''); setForgot(true) }}>Forgot your password or PIN?</Button>
@@ -169,23 +200,30 @@ export default function Login() {
         </div>
         <LegalFooter />
 
+        {demoAccessEnabled() && <div className="demo-entry">
+          <div>
+            <div className="section-label">Preview the platform</div>
+            <p>Explore Demo Hospital with no email or password. The regular sign-in form above remains available for staff accounts.</p>
+          </div>
+          <Button variant="amber" block type="button" disabled={busy} onClick={() => submitDemo('st_h_admin')}>
+            {busy ? 'Opening demo...' : 'Explore Demo Hospital'}
+          </Button>
+        </div>}
+
         {!backendAuthEnabled() && import.meta.env.DEV && <div className="mt-3">
           <div className="section-label" style={{ margin: '0 0 8px' }}>Demo accounts</div>
           <div className="grid" style={{ gap: 8 }}>
             {DEMO.map((d) => (
               <button
-                key={d.email}
+                key={d.id}
                 type="button"
                 className="row-line"
                 style={{ padding: '8px 14px', minHeight: 56, border: '1px solid var(--hairline)', borderRadius: 'var(--r-btn)', background: 'var(--surface)', cursor: 'pointer', textAlign: 'left', color: 'inherit' }}
-                onClick={() => {
-                  setEmail(d.email)
-                  submit(d.email)
-                }}
+                onClick={() => submitDemo(d.id)}
                 disabled={busy}
               >
                 <span className="grow">
-                  <span className="r-title">{d.name}</span>
+                  <span className="r-title">{d.label}</span>
                   <span className="r-sub">{d.note}</span>
                 </span>
                 <Icon name="arrowRight" />
@@ -197,3 +235,4 @@ export default function Login() {
     </div>
   )
 }
+

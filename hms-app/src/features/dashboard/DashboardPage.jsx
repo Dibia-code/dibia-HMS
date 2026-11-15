@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -6,11 +6,14 @@ import { ROLE, roleLabel } from '@/auth/roles'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
-import { usePageHeader, useToast, Card, CardHead, StatRow, StatCard, Pill, DataTable, Icon, Button } from '@/components'
+import { usePageHeader, useToast, Card, CardHead, StatRow, StatCard, Pill, DataTable, Icon, Button, ConfirmDialog } from '@/components'
 import { summarise, daysLeft } from '@/lib/stock'
 import { settlement } from '@/lib/billing'
 import { useUsageDays } from '@/hooks/useUsageDays'
 import { naira, number, formatDate, relativeTime } from '@/lib/format'
+import { MODULES, visibleNav } from '@/components/shell/nav'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
+import { resetHospitalDemoData } from '@/data/seed'
 
 const isToday = (iso) => {
   const d = new Date(iso)
@@ -45,7 +48,6 @@ function UsageMeter() {
 }
 
 function AdminGrid({ financeOnly = false }) {
-  const { user } = useAuth()
   const repo = useRepo()
   const { visits, payments, config } = useHospitalData()
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
@@ -256,6 +258,49 @@ function DuplicateReview() {
   )
 }
 
+function DemoShowcaseBanner() {
+  const toast = useToast()
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function resetDemo() {
+    setBusy(true)
+    try {
+      await resetHospitalDemoData()
+      toast.success('Demo data restored to the starting state')
+      window.location.reload()
+    } catch {
+      toast.error('Demo data could not be restored. Please try again.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Card className="demo-showcase-card status-info">
+        <div className="demo-showcase-copy">
+          <div className="section-label">Demo Hospital · showcase workspace</div>
+          <h2>Explore the full hospital operation</h2>
+          <p className="text-muted">This workspace uses synthetic patients, visits, billing, pharmacy, stock, staff and management records stored only in this browser. Changes do not affect a real hospital.</p>
+        </div>
+        <div className="demo-showcase-actions">
+          <Pill tone="active">All current modules enabled</Pill>
+          <Button variant="quiet" size="sm" onClick={() => setConfirmOpen(true)}>Reset demo data</Button>
+        </div>
+      </Card>
+      {confirmOpen && <ConfirmDialog
+        title="Reset demo data?"
+        message={<p>This clears changes made in this browser and restores the original synthetic showcase records. No live hospital data is affected.</p>}
+        confirmLabel="Reset demo"
+        destructive
+        busy={busy}
+        onConfirm={resetDemo}
+        onCancel={() => { if (!busy) setConfirmOpen(false) }}
+      />}
+    </>
+  )
+}
+
 function QuickAccess() {
   const { user, can } = useAuth()
   const tiles = [
@@ -273,6 +318,50 @@ function QuickAccess() {
         </Link>
       ))}
     </div>
+  )
+}
+
+function ModuleDirectory() {
+  const { user, can } = useAuth()
+  const { config } = useHospital()
+  const backendEnabled = hmsBackendAuthEnabled()
+  const sections = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [])
+    .filter((section) => section.module !== 'overview')
+
+  return (
+    <section className="module-directory" aria-labelledby="module-directory-title">
+      <div className="module-directory-head">
+        <div>
+          <div className="section-label" id="module-directory-title">Explore the hospital workspace</div>
+          <p className="text-muted">Open any enabled module with the same workflows available to hospital staff.</p>
+        </div>
+        <Pill tone="active">Demo workspace</Pill>
+      </div>
+      <div className="module-directory-grid">
+        {sections.map((section) => {
+          const module = MODULES[section.module]
+          return (
+            <Card key={section.module} className={`module-directory-card module-tone-${section.module}`}>
+              <div className="module-directory-title">
+                <span className="module-directory-icon"><Icon name={section.items[0]?.icon || 'dashboard'} /></span>
+                <div>
+                  <h2>{section.label || module?.label || 'Workspace'}</h2>
+                  <p>{section.items.length} area{section.items.length === 1 ? '' : 's'} available</p>
+                </div>
+              </div>
+              <div className="module-directory-links">
+                {section.items.map((item) => (
+                  <Link key={item.to} to={`/${user.hospitalSlug}/${item.to}`} className="module-directory-link">
+                    <span>{item.label}</span>
+                    <Icon name="chevronRight" size={16} />
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -386,7 +475,10 @@ export default function DashboardPage() {
   const admin = isHospitalManagement && can(PERM.DASHBOARD_ADMIN)
   const branchManager = !admin && roles.includes(ROLE.BRANCH_MANAGER)
   const showReception = !admin && !branchManager && can(PERM.PATIENTS_MANAGE)
-  const showCashier = !admin && !branchManager && roles.some((role) => role === ROLE.CASHIER || role === ROLE.PHARMACY_CASHIER)
+  // Pharmacy Cashier belongs to the pharmacy counter and must not see the
+  // hospital-billing workspace. The two roles have deliberately separate
+  // payment flows and permissions.
+  const showCashier = !admin && !branchManager && roles.includes(ROLE.CASHIER)
   const pharmacyRoles = [ROLE.PHARMACIST, ROLE.SUPERINTENDENT_PHARMACIST, ROLE.DISPENSER, ROLE.PHARMACY_CASHIER, ROLE.INVENTORY_OFFICER, ROLE.SALES_STAFF, ROLE.WAREHOUSE_OFFICER]
   const showPharmacy = !admin && !branchManager && roles.some((role) => pharmacyRoles.includes(role))
   const showFinance = !admin && !branchManager && roles.includes(ROLE.ACCOUNTANT)
@@ -403,9 +495,11 @@ export default function DashboardPage() {
     <>
       {admin && (
         <>
+          {user?.hospitalId === 'hosp_demo' && !hmsBackendAuthEnabled() && <DemoShowcaseBanner />}
           <LowStockAlert />
           <AdminGrid />
           <QuickAccess />
+          <ModuleDirectory />
           <DuplicateReview />
           <PharmacyDashboard full />
         </>

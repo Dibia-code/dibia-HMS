@@ -7,18 +7,20 @@
 //   suspended→ access turned off by an admin
 
 export function initialData() {
-  const defaultModules = ['Reception', 'Queue', 'Cashier', 'Pharmacy', 'Inventory', 'Reports']
+  // Store module codes, not display labels. The Hospitals screen compares
+  // tenant entitlements against the published catalog by code.
+  const defaultModules = ['reception', 'queue', 'cashier', 'pharmacy', 'inventory', 'reports']
   return {
     hospitals: [
       { id: 'hosp_dibia_general', name: 'Dibia General Hospital', location: 'Aba, Abia State', branches: 3, staff: 34, plan: 'Small', status: 'active', modules: [...defaultModules], registeredAt: '2026-06-10' },
-      { id: 'hosp_grace', name: 'Grace Medical Centre', location: 'Lagos, Lagos State', branches: 1, staff: 5, plan: 'Small', status: 'pending', modules: ['Reception', 'Queue'], registeredAt: '2026-08-18' },
-      { id: 'hosp_sunrise', name: 'Sunrise Specialist Hospital', location: 'Kano, Kano State', branches: 1, staff: 4, plan: 'Small', status: 'pending', modules: ['Reception', 'Queue'], registeredAt: '2026-08-20' },
+      { id: 'hosp_grace', name: 'Grace Medical Centre', location: 'Lagos, Lagos State', branches: 1, staff: 5, plan: 'Small', status: 'pending', modules: ['reception', 'queue'], registeredAt: '2026-08-18' },
+      { id: 'hosp_sunrise', name: 'Sunrise Specialist Hospital', location: 'Kano, Kano State', branches: 1, staff: 4, plan: 'Small', status: 'pending', modules: ['reception', 'queue'], registeredAt: '2026-08-20' },
       { id: 'hosp_wellcare', name: 'Wellcare Community Hospital', location: 'Enugu, Enugu State', branches: 2, staff: 19, plan: 'Small', status: 'active', modules: [...defaultModules], registeredAt: '2026-05-22' },
-      { id: 'hosp_citycare', name: 'CityCare Hospital', location: 'Ibadan, Oyo State', branches: 1, staff: 8, plan: 'Small', status: 'failed', modules: ['Reception', 'Queue', 'Cashier'], registeredAt: '2026-07-01' },
+      { id: 'hosp_citycare', name: 'CityCare Hospital', location: 'Ibadan, Oyo State', branches: 1, staff: 8, plan: 'Small', status: 'failed', modules: ['reception', 'queue', 'cashier'], registeredAt: '2026-07-01' },
       { id: 'hosp_northgate', name: 'Northgate Hospital', location: 'Kaduna, Kaduna State', branches: 2, staff: 15, plan: 'Small', status: 'active', modules: [...defaultModules], registeredAt: '2026-04-14' },
       { id: 'hosp_riverside', name: 'Riverside General Hospital', location: 'Port Harcourt, Rivers State', branches: 1, staff: 6, plan: 'Small', status: 'active', modules: [...defaultModules], registeredAt: '2026-03-30' },
       { id: 'hosp_harmony', name: 'Harmony Medical Centre', location: 'Abuja, FCT', branches: 4, staff: 41, plan: 'Medium', status: 'active', modules: [...defaultModules], registeredAt: '2026-02-11' },
-      { id: 'hosp_bluecross', name: 'Bluecross Hospital', location: 'Benin City, Edo State', branches: 1, staff: 7, plan: 'Freemium', status: 'active', modules: ['Reception', 'Queue'], registeredAt: '2026-07-19' },
+      { id: 'hosp_bluecross', name: 'Bluecross Hospital', location: 'Benin City, Edo State', branches: 1, staff: 7, plan: 'Freemium', status: 'active', modules: ['reception', 'queue'], registeredAt: '2026-07-19' },
     ],
 
     // Recent subscription charges across the platform.

@@ -8,8 +8,9 @@ import { uuid } from '@/lib/id'
 import { formatDateTime } from '@/lib/format'
 import { getDB } from '@/data/db'
 import { apiBase } from '@/lib/apiBase'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
-const backendAuthEnabled = () => import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+const backendAuthEnabled = hmsBackendAuthEnabled
 
 const STATUS = {
   invited: { label: 'Invited', tone: 'inactive' },

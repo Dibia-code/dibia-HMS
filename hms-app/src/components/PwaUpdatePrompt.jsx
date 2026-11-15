@@ -1,3 +1,4 @@
+/* global __BUILD_ID__ */
 import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import './pwa-update.css'
@@ -49,6 +50,7 @@ export default function PwaUpdatePrompt() {
         if (active && latest?.buildId && latest.buildId !== __BUILD_ID__) setBuildUpdate(true)
         if (registration) await registration.update()
       } catch {
+        // A transient build-info failure should not interrupt the app.
       } finally {
         checking = false
       }

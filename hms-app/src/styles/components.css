@@ -372,6 +372,9 @@
   font-weight: 600;
   margin: 28px 0 12px;
 }
+.demo-entry { display: grid; gap: 12px; margin-top: 18px; padding: 16px; border: 1px solid var(--accent-tint); border-radius: var(--r-card); background: var(--accent-tint); }
+.demo-entry .section-label { margin: 0 0 4px; color: var(--teal-dark); }
+.demo-entry p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted-1); }
 
 /* --------------------------------------------------------------------- Grid */
 .grid { display: grid; gap: 16px; }
@@ -522,6 +525,22 @@ table.data tr.row-info { --row-status: var(--pharm); }
 .textarea { min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.5; }
 .textarea:focus { padding: 11px 13px; }
 .input:disabled, .select:disabled { background: var(--disabled-bg); color: var(--disabled-fg); }
+.password-input-wrap { position: relative; }
+.password-input-wrap .input { padding-right: 64px; }
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  cursor: pointer;
+  font: 600 12px/1 var(--font-ui);
+  padding: 6px 4px;
+}
+.password-toggle:hover { color: var(--teal-dark); }
+.password-toggle:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 4px; }
 .field.invalid .input,
 .field.invalid .select,
 .field.invalid .textarea { border: 2px solid var(--critical); padding: 0 13px; }

@@ -287,7 +287,7 @@ export default function BillsPage() {
         />
       )}
 
-      {chargeToRemove && detail && <ConfirmDialog title="Remove this bill item?" message={<p>Remove <b>{chargeToRemove.label}</b> from {detail.visit.patientName}'s bill? This change will be recorded in the audit trail.</p>} confirmLabel="Remove item" onConfirm={() => removeBillItem(detail.visit, chargeToRemove)} onCancel={() => setChargeToRemove(null)} />}
+       {chargeToRemove && detail && <ConfirmDialog title="Remove this bill item?" message={<p>Remove <b>{chargeToRemove.label}</b> from {detail.visit.patientName}&apos;s bill? This change will be recorded in the audit trail.</p>} confirmLabel="Remove item" onConfirm={() => removeBillItem(detail.visit, chargeToRemove)} onCancel={() => setChargeToRemove(null)} />}
 
       {receipt && <ReceiptView payment={receipt} hospital={hospital} onClose={() => setReceipt(null)} />}
     </>

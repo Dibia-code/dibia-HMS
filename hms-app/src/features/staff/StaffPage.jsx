@@ -7,6 +7,7 @@ import { PERM_GROUPS } from '@/auth/permLabels'
 import { formatDateTime } from '@/lib/format'
 import { apiBase } from '@/lib/apiBase'
 import { useToast, Modal, ConfirmDialog, OnlineButton } from '@/components'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import {
   usePageHeader, Card, CardHead, Button, StatRow, StatCard, DataTable,
@@ -15,7 +16,7 @@ import {
 
 const emptyDraft = () => ({ id: null, firstName: '', surname: '', otherNames: '', profession: '', email: '', phone: '', branchId: '', active: true, roleSlugs: [], permGrants: [], permDenies: [], pin: '', accessCode: '', needsAccount: false, createDeviceLink: false, deviceName: '' })
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const backendAuthEnabled = () => import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+const backendAuthEnabled = hmsBackendAuthEnabled
 const ADMIN_ONLY_PERMS = new Set([
   PERM.DASHBOARD_ADMIN, PERM.STAFF_MANAGE, PERM.SETTINGS_MANAGE,
   PERM.SUBSCRIPTION_MANAGE, PERM.CEO_VIEW,

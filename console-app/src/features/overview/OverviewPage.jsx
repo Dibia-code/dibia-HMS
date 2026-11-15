@@ -16,7 +16,8 @@ export default function OverviewPage() {
   const { data: tickets } = useLiveQuery(() => repo.list('tickets'), [repo])
   const { data: transactions } = useLiveQuery(() => repo.list('transactions'), [repo])
 
-  const list = hospitals || []
+  const list = useMemo(() => hospitals || [], [hospitals])
+  const txns = useMemo(() => transactions || [], [transactions])
 
   const stats = useMemo(() => {
     const registered = list.filter((p) => p.status !== 'pending')
@@ -24,11 +25,10 @@ export default function OverviewPage() {
     const mrr = active.reduce((sum, p) => sum + planPrice(p.plan), 0)
     const pending = list.filter((p) => p.status === 'pending')
     const usage = active.reduce((sum, p) => sum + usageDaysOf(p), 0)
-    const txns = transactions || []
     const paid = txns.filter((t) => t.status === 'paid').length
     const failed = txns.filter((t) => t.status === 'failed').length
     return { registered: registered.length, active: active.length, mrr, pending: pending.length, usage, paid, failed }
-  }, [list, transactions])
+  }, [list, txns])
 
   const recent = useMemo(
     () => [...list].sort((a, b) => new Date(b.registeredAt) - new Date(a.registeredAt)).slice(0, 4),

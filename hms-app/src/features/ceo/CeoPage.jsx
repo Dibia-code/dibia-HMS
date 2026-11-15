@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
@@ -31,8 +31,10 @@ export default function CeoPage() {
     return (productId) => m.get(productId) || 0
   }, [products])
 
-  const profitOfSale = (s) =>
-    (s.items || []).reduce((sum, l) => sum + ((l.price || 0) - costOf(l.productId)) * (l.qty || 0), 0)
+  const profitOfSale = useCallback(
+    (s) => (s.items || []).reduce((sum, l) => sum + ((l.price || 0) - costOf(l.productId)) * (l.qty || 0), 0),
+    [costOf],
+  )
 
   const stats = useMemo(() => {
     const todays = (sales || []).filter((s) => isToday(s.createdAt))
@@ -42,7 +44,7 @@ export default function CeoPage() {
       stockValue: (products || []).reduce((sum, p) => sum + (p.quantity || 0) * (p.costPrice || 0), 0),
       staffActive: (staff || []).filter((s) => s.active !== false).length,
     }
-  }, [sales, products, staff])
+  }, [sales, products, staff, profitOfSale])
 
   const branchPerf = useMemo(
     () =>
@@ -58,7 +60,7 @@ export default function CeoPage() {
           profit: bsales.reduce((sum, s) => sum + profitOfSale(s), 0),
         }
       }),
-    [branches, sales, staff],
+    [branches, sales, staff, profitOfSale],
   )
 
   const alerts = useMemo(() => {

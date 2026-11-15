@@ -5,8 +5,9 @@ import { dataBus } from '@/data/repository'
 import { Button, Field, Input, Icon } from '@/components'
 import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders, createDeviceCredential, rememberDevice } from '@/lib/deviceCredential'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
-const backendAuthEnabled = () => import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+const backendAuthEnabled = hmsBackendAuthEnabled
 
 export default function DeviceJoin() {
   const repo = useBaseRepo()

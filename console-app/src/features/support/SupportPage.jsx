@@ -17,7 +17,7 @@ export default function SupportPage() {
   usePageHeader({ title: 'Support', subtitle: 'Tickets raised by registered hospitals' }, [])
 
   const { data: tickets } = useLiveQuery(() => repo.list('tickets'), [repo])
-  const list = tickets || []
+  const list = useMemo(() => tickets || [], [tickets])
 
   const ordered = useMemo(() => {
     const openFirst = (t) => (t.status === 'open' ? 0 : 1)

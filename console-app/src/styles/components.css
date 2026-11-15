@@ -32,8 +32,8 @@
 .action-btns .btn { min-height: 40px; padding: 0 14px; font-size: 13px; }
 
 /* ---------- cards ---------- */
-.card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 20px; }
-.stat-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 20px; }
+.card { min-width: 0; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 20px; }
+.stat-card { min-width: 0; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 20px; }
 
 /* ---------- pills ---------- */
 .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); }
@@ -127,7 +127,7 @@
 .page-title { font-size: 24px; font-weight: 600; }
 .page-sub { font-size: 14px; color: var(--muted-2); margin-top: 4px; }
 .page-head .page-actions { float: right; }
-.content { padding: 32px 40px 72px; max-width: var(--content-max); }
+.content { width: 100%; min-width: 0; box-sizing: border-box; padding: 32px 40px 72px; max-width: var(--content-max); }
 
 /* ---------- stat cards ---------- */
 .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
@@ -135,7 +135,7 @@
 .stat-card .value { font-size: 26px; font-weight: 600; color: var(--slate); font-variant-numeric: tabular-nums; }
 
 /* ---------- data table ---------- */
-.table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table.t { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow: hidden; }
 table.t th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-2); padding: 12px 14px; border-bottom: 1px solid var(--hairline); }
 table.t td { height: 56px; padding: 8px 14px; font-size: 14px; border-bottom: 1px solid var(--hairline); color: var(--slate); }
@@ -147,7 +147,8 @@ table.t td.empty { text-align: center; color: var(--muted-3); padding: 22px 14px
 .action-btns { display: flex; gap: 8px; }
 
 /* ---------- overview grid + alerts ---------- */
-.grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; }
+.grid-2 > * { min-width: 0; }
 .alert-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
 .alert-row:last-child { border-bottom: none; }
 .alert-row svg { flex-shrink: 0; margin-top: 1px; }

@@ -35,7 +35,7 @@ export default function HospitalsPage() {
   usePageHeader({ title: 'Hospitals', subtitle: 'Every hospital registered on Dibia' }, [])
 
   const { data: hospitals } = useLiveQuery(() => repo.list('hospitals'), [repo])
-  const list = hospitals || []
+  const list = useMemo(() => hospitals || [], [hospitals])
   const moduleCatalog = list.find((hospital) => hospital.moduleCatalog?.length)?.moduleCatalog || DEMO_MODULES
   const [messageHospital, setMessageHospital] = useState('')
   const [messageText, setMessageText] = useState('')

@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from './AuthContext'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
 // Minimal boot splash to avoid a redirect flash while the session is restoring.
 function Splash() {
@@ -58,9 +59,10 @@ export function RequirePerms({ anyOf }) {
 export function RequireModule({ code }) {
   const { user } = useAuth()
   const { hospitalSlug } = useParams()
-  const backendEnabled = import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
-  if (backendEnabled && !navigator.onLine && (!Array.isArray(user?.moduleCodes) || user.moduleCodes.length === 0)) return <Outlet />
-  if (!backendEnabled || user?.moduleCodes?.includes(code)) return <Outlet />
+  const backendEnabled = hmsBackendAuthEnabled()
+  const moduleGating = backendEnabled || Array.isArray(user?.moduleCodes)
+  if (moduleGating && backendEnabled && !navigator.onLine && (!Array.isArray(user?.moduleCodes) || user.moduleCodes.length === 0)) return <Outlet />
+  if (!moduleGating || user?.moduleCodes?.includes(code)) return <Outlet />
   return (
     <section className="card" role="status">
       <h2>Module access is locked</h2>

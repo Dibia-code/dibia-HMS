@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { RepositoryProvider, useDataReady } from '@/data/RepositoryContext'
 import { AuthProvider } from '@/auth/AuthContext'
@@ -27,6 +28,18 @@ function Boot({ children }) {
   return children
 }
 
+function RouteLoading() {
+  return (
+    <div className="auth-wrap" role="status" aria-live="polite">
+      <div className="brand" style={{ opacity: 0.7 }}>
+        <span className="mark"><Icon name="activity" size={20} /></span>
+        <span className="name">Dibia</span>
+      </div>
+      <span className="sr-only">Loading page</span>
+    </div>
+  )
+}
+
 // Provider order matters:
 //   ToastProvider      — outermost, so login/register can raise toasts too
 //   RepositoryProvider — owns IndexedDB + sync engine + tenant scope
@@ -38,7 +51,9 @@ export default function App() {
         <AuthProvider>
           <ThemeProvider>
             <Boot>
-              <RouterProvider router={router} />
+              <Suspense fallback={<RouteLoading />}>
+                <RouterProvider router={router} />
+              </Suspense>
               <CookieConsent />
             </Boot>
             <PwaUpdatePrompt />

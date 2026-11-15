@@ -4,6 +4,8 @@ import { dataBus } from '@/data/repository'
 import { hashPin } from '@/lib/pin'
 import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders } from '@/lib/deviceCredential'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
+import { DEMO_MODULE_CODES } from '@/data/modules'
 import { permissionsFor, can as canDo, landingPath } from './permissions'
 
 // Production and backend-enabled development authenticate against the API.
@@ -11,7 +13,7 @@ import { permissionsFor, can as canDo, landingPath } from './permissions'
 
 const SESSION_KEY = 'dibia.session'
 const Ctx = createContext(null)
-const backendAuthEnabled = () => import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+const backendAuthEnabled = hmsBackendAuthEnabled
 function fromBackend(result) {
   const user = result?.user || {}
   return {
@@ -209,6 +211,7 @@ export function AuthProvider({ children }) {
         appearance: staff.appearance ?? null,
         permGrants: staff.permGrants || [],
         permDenies: staff.permDenies || [],
+        moduleCodes: hospital?.moduleCodes || (hospital?.slug === 'demohospital' ? DEMO_MODULE_CODES : undefined),
       }
       localStorage.setItem(SESSION_KEY, JSON.stringify(next))
       setSession(next)
@@ -221,6 +224,13 @@ export function AuthProvider({ children }) {
     },
     [baseRepo, setScope, sync],
   )
+
+  const loginDemoAccount = useCallback(async (staffId) => {
+    if (backendAuthEnabled()) throw new Error('Demo access is disabled for the live hospital service')
+    const staff = await baseRepo.get('staff', staffId)
+    if (!staff || staff.hospitalId !== 'hosp_demo') throw new Error('Demo account is unavailable')
+    return login(staff.email, '')
+  }, [baseRepo, login])
 
   const logout = useCallback(() => {
     const id = (() => {
@@ -334,6 +344,7 @@ export function AuthProvider({ children }) {
           return next
         })
       } catch {
+        // Keep the last known session during transient refresh failures.
       } finally {
         refreshing = false
       }
@@ -379,10 +390,11 @@ export function AuthProvider({ children }) {
       // Landing path after login (no tenant prefix); router prepends the slug.
       landingPath: () => landingPath(perms),
       login,
+      loginDemoAccount,
       logout,
       updateSession,
     }),
-    [session, restoring, perms, login, logout, updateSession],
+    [session, restoring, perms, login, loginDemoAccount, logout, updateSession],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
@@ -393,3 +405,4 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within <AuthProvider>')
   return ctx
 }
+

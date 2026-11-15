@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { LocalRepository } from './repository'
 import { RemoteApiClient } from './remoteClient'
 import { SyncEngine } from './sync'
-import { clearHospitalDemoData, ensureHospitalSeed, ensureHospitalPharmacySeed } from './seed'
+import { clearHospitalDemoData, ensureHospitalSeed, ensureHospitalDemoStaff, ensureHospitalPharmacySeed, ensureHospitalOperationsSeed } from './seed'
+import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 
 // Wires the local-first data layer into React. Provider order matters: this sits
 // ABOVE AuthProvider so auth can resolve staff through the repo after login.
@@ -25,12 +26,14 @@ export function RepositoryProvider({ children }) {
     ;(async () => {
       // Demo patients, staff and inventory are development-only. A production
       // build must hydrate from the backend and must never synthesize stock.
-      const backendAuthEnabled = import.meta.env.PROD || import.meta.env.VITE_HMS_BACKEND_AUTH === 'true'
+      const backendAuthEnabled = hmsBackendAuthEnabled()
       if (backendAuthEnabled) {
         await clearHospitalDemoData()
-      } else if (import.meta.env.DEV) {
+      } else if (import.meta.env.DEV || hmsDemoModeEnabled()) {
         await ensureHospitalSeed()
+        await ensureHospitalDemoStaff()
         await ensureHospitalPharmacySeed()
+        await ensureHospitalOperationsSeed()
         await new LocalRepository().ensureBatches()
       }
       if (cancelled) return

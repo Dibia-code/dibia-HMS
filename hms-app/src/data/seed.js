@@ -3,6 +3,7 @@ import { TENANT_STORES } from './schema'
 import { ROLE } from '@/auth/roles'
 import { defaultHospitalConfig } from '@/lib/hospital'
 import { hashPin } from '@/lib/pin'
+import { LocalRepository } from './repository'
 
 
 const iso = (d) => d.toISOString()
@@ -16,7 +17,8 @@ const hoursAgo = (n) => iso(new Date(Date.now() - n * 3_600_000))
 export const HOSPITAL_ID = 'hosp_demo'
 export const HOSPITAL_SLUG = 'demohospital'
 const HOSP_BRANCH = 'br_demo_hosp'
-const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_cash', 'st_h_pharm'])
+const HOSP_BRANCH_OUTREACH = 'br_demo_hosp_outreach'
+const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_cash', 'st_h_pharm', 'st_h_doctor'])
 
 // Remove only the known synthetic Demo Hospital tenant when switching a local
 // browser from the demo repository to the real backend-backed workspace.
@@ -51,6 +53,17 @@ export async function clearHospitalDemoData() {
   }
 }
 
+// Restore the showcase tenant to its known-good starting state. This is only
+// used by the local/explicit demo runtime; backend-backed tenants never call it.
+export async function resetHospitalDemoData() {
+  await clearHospitalDemoData()
+  await ensureHospitalSeed()
+  await ensureHospitalDemoStaff()
+  await ensureHospitalPharmacySeed()
+  await ensureHospitalOperationsSeed()
+  await new LocalRepository().ensureBatches()
+}
+
 function buildHospital() {
   const P = HOSPITAL_ID
   const B = HOSP_BRANCH
@@ -68,21 +81,28 @@ function buildHospital() {
       address: '12 Hospital Road, Aba',
       createdAt: daysFromNow(-40),
       ...cfg,
+      notifyLowStock: true,
+      demoSeedVersion: 2,
     },
   ]
-  const branches = [{ id: B, hospitalId: P, name: 'Main Campus', address: '12 Hospital Road, Aba', isMain: true }]
+  const branches = [
+    { id: B, hospitalId: P, name: 'Main Campus', address: '12 Hospital Road, Aba', isMain: true },
+    { id: HOSP_BRANCH_OUTREACH, hospitalId: P, name: 'Umuahia Outreach', address: '4 Aba Road, Umuahia', isMain: false },
+  ]
 
   const staff = [
     { id: 'st_h_admin', hospitalId: P, branchId: B, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true },
     { id: 'st_h_recep', hospitalId: P, branchId: B, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true },
     { id: 'st_h_cash', hospitalId: P, branchId: B, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true },
     { id: 'st_h_pharm', hospitalId: P, branchId: B, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true },
+    { id: 'st_h_doctor', hospitalId: P, branchId: B, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true },
   ]
   const staff_roles = [
     ['st_h_admin', ROLE.FACILITY_ADMIN],
     ['st_h_recep', ROLE.RECEPTIONIST],
     ['st_h_cash', ROLE.CASHIER],
     ['st_h_pharm', ROLE.PHARMACIST],
+    ['st_h_doctor', ROLE.DOCTOR],
   ].map(([staffId, role]) => ({ id: `${staffId}__${role}`, staffId, role }))
 
   const products = [
@@ -142,6 +162,24 @@ export async function ensureHospitalSeed() {
       await tx.objectStore(store).put(row)
     }
   }
+  await tx.done
+  return true
+}
+
+// Keep additive demo fixtures available for browsers that already have an
+// older Demo Hospital database. This lets new demo accounts work without
+// forcing reviewers to clear IndexedDB first.
+export async function ensureHospitalDemoStaff() {
+  const db = await getDB()
+  if (!(await db.get('hospitals', HOSPITAL_ID))) return false
+  const existing = await db.get('staff', 'st_h_doctor')
+  const roleId = 'st_h_doctor__doctor'
+  const role = await db.get('staff_roles', roleId)
+  if (existing && role) return false
+
+  const tx = db.transaction(['staff', 'staff_roles'], 'readwrite')
+  if (!existing) await tx.objectStore('staff').put({ id: 'st_h_doctor', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true })
+  if (!role) await tx.objectStore('staff_roles').put({ id: roleId, staffId: 'st_h_doctor', role: ROLE.DOCTOR })
   await tx.done
   return true
 }
@@ -220,8 +258,81 @@ export async function ensureHospitalPharmacySeed() {
   if (pt2) await tx.objectStore('patients').put({ ...pt2, allergies: 'Penicillin' })
   const pharm = await tx.objectStore('staff').get('st_h_pharm')
   if (pharm) await tx.objectStore('staff').put({ ...pharm, pinHash })
-  const vi3 = await tx.objectStore('visits').get('vi_3')
-  if (vi3) await tx.objectStore('visits').put({ ...vi3, status: 'at_pharmacy' })
+  await tx.done
+  return true
+}
+
+// Additive cross-module fixtures for the product tour. These records reuse the
+// same entities and shapes the live screens already read, so demo visitors can
+// move through billing, POS, purchasing, branches, HMO, expenses, devices,
+// stocktaking and management reports without manufacturing a second workflow.
+export async function ensureHospitalOperationsSeed() {
+  const db = await getDB()
+  const hospital = await db.get('hospitals', HOSPITAL_ID)
+  if (!hospital) return false
+
+  const P = HOSPITAL_ID
+  const B = HOSP_BRANCH
+  const now = iso(new Date())
+  const records = {
+    branches: [
+      { id: HOSP_BRANCH_OUTREACH, hospitalId: P, name: 'Umuahia Outreach', address: '4 Aba Road, Umuahia', isMain: false, createdAt: daysFromNow(-28), updatedAt: now },
+    ],
+    customers: [
+      { id: 'cu_h_1', hospitalId: P, name: 'Ikechukwu Eze', firstName: 'Ikechukwu', surname: 'Eze', otherNames: '', phone: '0808 551 2200', email: 'ikechukwu@example.ng', creditLimit: 25000, balance: 6400, standing: 'watch', dueDate: daysFromNow(8) },
+      { id: 'cu_h_2', hospitalId: P, name: 'Hauwa Ibrahim', firstName: 'Hauwa', surname: 'Ibrahim', otherNames: '', phone: '0705 330 7713', email: '', creditLimit: 15000, balance: 12500, standing: 'overdue', dueDate: daysFromNow(-6) },
+    ],
+    suppliers: [
+      { id: 'su_h_1', hospitalId: P, name: 'MedPlus Distributors', phone: '0802 330 4422', email: 'orders@medplus.example.ng', contactName: 'Nneka Okoro', creditTerms: 'Net 30', balanceOwed: 48000 },
+      { id: 'su_h_2', hospitalId: P, name: 'Healthlink Supplies', phone: '0814 772 1190', email: 'sales@healthlink.example.ng', contactName: 'Tomi Adeola', creditTerms: 'Cash on delivery', balanceOwed: 0 },
+    ],
+    purchase_orders: [
+      { id: 'po_h_1', hospitalId: P, branchId: B, reference: 'PO-1001', supplierId: 'su_h_1', status: 'pending', total: 14400, items: [{ productId: 'pd_h_amox', qty: 60, cost: 240 }], createdAt: daysFromNow(-2), updatedAt: now },
+      { id: 'po_h_2', hospitalId: P, branchId: B, reference: 'PO-1000', supplierId: 'su_h_2', status: 'received', total: 8400, items: [{ productId: 'pd_h_ors', qty: 120, cost: 70 }], createdAt: daysFromNow(-15), updatedAt: daysFromNow(-12) },
+    ],
+    sales: [
+      { id: 'sale_h_1', hospitalId: P, branchId: B, reference: 'SALE-DEMO-001', items: [{ productId: 'pd_h_para', name: 'Paracetamol 500mg', qty: 2, price: 90, lineTotal: 180 }], subtotal: 180, total: 180, payment: 'cash', customerId: null, customerName: null, cashierId: 'st_h_pharm', cashierName: 'Chuka Eze', status: 'completed', createdAt: hoursAgo(2), updatedAt: hoursAgo(2) },
+      { id: 'sale_h_2', hospitalId: P, branchId: B, reference: 'SALE-DEMO-002', items: [{ productId: 'pd_h_ors', name: 'ORS Sachets', qty: 3, price: 70, lineTotal: 210 }], subtotal: 210, total: 210, payment: 'credit', customerId: 'cu_h_1', customerName: 'Ikechukwu Eze', cashierId: 'st_h_pharm', cashierName: 'Chuka Eze', status: 'completed', createdAt: hoursAgo(5), updatedAt: hoursAgo(5) },
+    ],
+    expenses: [
+      { id: 'ex_h_1', hospitalId: P, branchId: B, category: 'Rent & utilities', amount: 85000, note: 'Generator diesel and electricity', payee: 'Main Campus utilities', payeePhone: '', payeeEmail: '', paymentStatus: 'paid', createdAt: daysFromNow(-4), updatedAt: daysFromNow(-4) },
+      { id: 'ex_h_2', hospitalId: P, branchId: B, category: 'Salaries', amount: 240000, note: 'Clinical support allowance', payee: 'Demo Hospital payroll', payeePhone: '', payeeEmail: '', paymentStatus: 'unpaid', createdAt: daysFromNow(-1), updatedAt: daysFromNow(-1) },
+    ],
+    stock_counts: [
+      { id: 'sc_h_1', hospitalId: P, branchId: B, blind: false, status: 'approved', countedBy: 'st_h_pharm', countedByName: 'Chuka Eze', approvedBy: 'st_h_admin', approvedByName: 'Ifeoma Nwachukwu', discrepancies: 1, items: [{ productId: 'pd_h_para', name: 'Paracetamol 500mg', system: 400, counted: 396, variance: -4 }, { productId: 'pd_h_amox', name: 'Amoxicillin 500mg', system: 26, counted: 26, variance: 0 }], createdAt: daysFromNow(-3), updatedAt: daysFromNow(-2), approvedAt: daysFromNow(-2) },
+    ],
+    transfers: [
+      { id: 'tr_h_1', hospitalId: P, productId: 'pd_h_para', productName: 'Paracetamol 500mg', qty: 80, fromBranchId: B, toBranchId: HOSP_BRANCH_OUTREACH, status: 'pending', createdAt: daysFromNow(-1), updatedAt: daysFromNow(-1) },
+      { id: 'tr_h_2', hospitalId: P, productId: 'pd_h_ors', productName: 'ORS Sachets', qty: 40, fromBranchId: B, toBranchId: HOSP_BRANCH_OUTREACH, status: 'approved', createdAt: daysFromNow(-10), updatedAt: daysFromNow(-8) },
+    ],
+    shift_reports: [
+      { id: 'sr_h_1', hospitalId: P, branchId: B, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', expectedCash: 20000, countedCash: 20000, variance: 0, note: 'Morning shift balanced', status: 'submitted', createdAt: daysFromNow(-1), updatedAt: daysFromNow(-1) },
+    ],
+    devices: [
+      { id: 'dv_h_1', hospitalId: P, name: 'Reception tablet', token: 'demo-reception-token', status: 'approved', assignedStaffId: 'st_h_recep', createdBy: 'st_h_admin', createdAt: daysFromNow(-7), updatedAt: daysFromNow(-7) },
+      { id: 'dv_h_2', hospitalId: P, name: 'Pharmacy laptop', token: 'demo-pharmacy-token', status: 'pending', assignedStaffId: 'st_h_pharm', createdBy: 'st_h_admin', createdAt: daysFromNow(-1), updatedAt: daysFromNow(-1) },
+    ],
+    payments: [
+      { id: 'pay_hmo_1', receiptNo: 'RCP-DEMO03', type: 'payment', visitId: 'vi_2', visitNo: 'V-DEMO-0002', patientId: 'pt_2', patientName: 'Ngozi Adeleke', dibiaId: 'DBA-3PZ8-N4RD', hospitalId: P, branchId: B, methods: [{ method: 'hmo', amount: 4000 }], amount: 4000, lines: [{ id: 'ch_2a', type: 'consultation', label: 'Consultation, Antenatal', qty: 1, unitPrice: 5000, amount: 5000 }], totals: { subtotal: 5000, vat: 0, total: 5000 }, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', note: 'Hygeia member billing', createdAt: hoursAgo(2.2), updatedAt: hoursAgo(2.2) },
+    ],
+    hmo_claims: [
+      { id: 'claim_h_1', hospitalId: P, scheme: 'Hygeia HMO', claimNo: 'CLM-DEMO-0001', items: [{ paymentId: 'pay_hmo_1', visitId: 'vi_2', visitNo: 'V-DEMO-0002', patientName: 'Ngozi Adeleke', amount: 4000 }], amount: 4000, paidAmount: 0, status: 'submitted', createdBy: 'st_h_admin', createdAt: daysFromNow(-1), updatedAt: daysFromNow(-1), submittedAt: daysFromNow(-1) },
+    ],
+    audit_log: [
+      { id: 'au_h_3', hospitalId: P, branchId: B, action: 'sale.recorded', ref: 'SALE-DEMO-001 · Paracetamol 500mg', actorId: 'st_h_pharm', amount: 180, at: hoursAgo(2) },
+      { id: 'au_h_4', hospitalId: P, branchId: B, action: 'stock_count.approved', ref: 'Main Campus · 1 variance', actorId: 'st_h_admin', at: daysFromNow(-2) },
+    ],
+  }
+
+  const stores = Object.keys(records)
+  const tx = db.transaction([...stores, 'hospitals'], 'readwrite')
+  await tx.objectStore('hospitals').put({ ...hospital, notifyLowStock: true, demoSeedVersion: 2, updatedAt: now })
+  for (const store of stores) {
+    const target = tx.objectStore(store)
+    for (const row of records[store]) {
+      if (!(await target.get(row.id))) await target.put({ hospitalId: P, ...row, createdAt: row.createdAt || now, updatedAt: row.updatedAt || now })
+    }
+  }
   await tx.done
   return true
 }

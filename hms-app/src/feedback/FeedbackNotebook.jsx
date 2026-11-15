@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import './feedback.css'
 
@@ -224,8 +224,8 @@ export default function FeedbackNotebook({ app, user, workspace, role, scopeKey,
   const [reviewedUpdates, setReviewedUpdates] = useState(() => readJson(reviewKey, {}))
   const [developerStatus, setDeveloperStatus] = useState('In progress')
   const [developerBuild, setDeveloperBuild] = useState('')
-  const title = useMemo(() => document.title, [location.pathname])
-  const current = useMemo(() => captureContext({ app, path: location.pathname, title, user, workspace, role }), [app, location.pathname, title, user?.userId, user?.email, user?.roles?.join(','), workspace, role])
+  const title = document.title
+  const current = useMemo(() => captureContext({ app, path: location.pathname, title, user, workspace, role }), [app, location.pathname, title, user, workspace, role])
   const mergedNotes = useMemo(() => {
     const byId = new Map(notes.map((note) => [note.id, note]))
     for (const note of remoteNotes) byId.set(note.id, { ...byId.get(note.id), ...note })
@@ -289,14 +289,14 @@ export default function FeedbackNotebook({ app, user, workspace, role, scopeKey,
   useEffect(() => {
     if (!panelOpen || app !== 'Console' || !api?.listHospitals) return undefined
     let active = true
-    api.listHospitals().then((items) => { if (active) { setHospitals(items); if (!messageRecipient && items[0]) setMessageRecipient(items[0].id) } }).catch(() => { if (active) setSyncError('Hospital list could not be loaded.') })
+    api.listHospitals().then((items) => { if (active) { setHospitals(items); setMessageRecipient((current) => current || items[0]?.id || '') } }).catch(() => { if (active) setSyncError('Hospital list could not be loaded.') })
     return () => { active = false }
   }, [panelOpen, app, api])
 
   useEffect(() => {
     if (!panelOpen || app !== 'HMS' || !api?.recipients) return undefined
     let active = true
-    api.recipients().then((items) => { if (active) { setHospitals(items); if (!messageRecipient && items[0]) setMessageRecipient(items[0].id) } }).catch(() => { if (active) setSyncError('Recipient hospitals could not be loaded.') })
+    api.recipients().then((items) => { if (active) { setHospitals(items); setMessageRecipient((current) => current || items[0]?.id || '') } }).catch(() => { if (active) setSyncError('Recipient hospitals could not be loaded.') })
     return () => { active = false }
   }, [panelOpen, app, api])
 
@@ -312,7 +312,7 @@ export default function FeedbackNotebook({ app, user, workspace, role, scopeKey,
     return () => document.removeEventListener('click', click, true)
   }, [])
 
-  function persistDraft(next) {
+  const persistDraft = useCallback((next) => {
     setDraft(next)
     try {
       if (next) localStorage.setItem(draftKey, JSON.stringify(next))
@@ -321,7 +321,7 @@ export default function FeedbackNotebook({ app, user, workspace, role, scopeKey,
     } catch {
       setStorageError('Your draft could not be saved. Download or copy it before closing this page.')
     }
-  }
+  }, [draftKey])
 
   function persistNotes(next) {
     try {
@@ -545,7 +545,7 @@ export default function FeedbackNotebook({ app, user, workspace, role, scopeKey,
       document.removeEventListener('keydown', keyDown, true)
       document.body.classList.remove('feedback-selecting')
     }
-  }, [selectionMode, draft, current])
+  }, [selectionMode, draft, current, persistDraft])
 
   if (!enabled) return null
 

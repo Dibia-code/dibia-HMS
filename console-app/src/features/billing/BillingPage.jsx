@@ -16,8 +16,8 @@ export default function BillingPage() {
   const { data: hospitals } = useLiveQuery(() => repo.list('hospitals'), [repo])
   const { data: transactions } = useLiveQuery(() => repo.list('transactions'), [repo])
 
-  const hospitalList = hospitals || []
-  const txns = transactions || []
+  const hospitalList = useMemo(() => hospitals || [], [hospitals])
+  const txns = useMemo(() => transactions || [], [transactions])
 
   const stats = useMemo(() => {
     const active = hospitalList.filter((p) => p.status === 'active')

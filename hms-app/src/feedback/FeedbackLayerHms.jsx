@@ -5,7 +5,7 @@ import { useSyncEngine } from '../data/RepositoryContext'
 import { apiBase } from '../lib/apiBase'
 import FeedbackNotebook from './FeedbackNotebook'
 
-const allowedEmails = String(import.meta.env.VITE_FEEDBACK_REVIEWER_EMAILS || 'olawoyinabdulsalam202@gmail.com,iezediba@gmail.com').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean)
+const allowedEmails = String(import.meta.env.VITE_FEEDBACK_REVIEWER_EMAILS || '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean)
 
 export default function FeedbackLayerHms() {
   const { user } = useAuth()
@@ -76,7 +76,8 @@ export default function FeedbackLayerHms() {
       if (!response.ok) throw new Error(body.message || 'Unable to save retest result')
       return body.feedback
     },
-  } : null, [user?.hospitalId, user?.hospitalName, sync])
+  } : null, [user?.hospitalId, sync])
 
   return <><Outlet /><FeedbackNotebook app="HMS" user={user} workspace={user?.hospitalName} role={user?.roles?.join(', ')} scopeKey={scopeKey} enabled={enabled} reviewerMode={import.meta.env.VITE_FEEDBACK_DEMO_REVIEW_MODE === 'true'} api={api} /></>
 }
+
