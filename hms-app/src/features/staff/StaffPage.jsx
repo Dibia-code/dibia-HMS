@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { useAuth } from '@/auth/AuthContext'
-import { permissionsFor, PERM } from '@/auth/permissions'
+import { permissionsFor, ROLE_PERMISSIONS, PERM } from '@/auth/permissions'
 import { ROLE, ROLES } from '@/auth/roles'
 import { PERM_GROUPS } from '@/auth/permLabels'
 import { formatDateTime } from '@/lib/format'
@@ -251,8 +251,28 @@ export default function StaffPage() {
               <Field label="Roles" span2 error={errors.roles} hint="Staff can hold several roles — access is the union of all of them.">
                 <RoleChipPicker value={draft.roleSlugs} roles={assignableRoles} onChange={(slugs) => set('roleSlugs', slugs)} />
               </Field>
+              {draft.roleSlugs.length > 0 && (
+                <Field label="Responsibilities for each role" span2 hint="These duties come from each role. Add another role above when a staff member needs to cover another team.">
+                  <div className="perm-grid">
+                    {draft.roleSlugs.map((slug) => {
+                      const role = ROLES.find((item) => item.slug === slug)
+                      const rolePermissions = new Set(ROLE_PERMISSIONS[slug] || [])
+                      return (
+                        <details key={slug} className="perm-group">
+                          <summary className="pg-title">{role?.label || slug}</summary>
+                          {PERM_GROUPS.map((group) => {
+                            const labels = group.items.filter(([permission]) => rolePermissions.has(permission)).map(([, label]) => label)
+                            if (!labels.length) return null
+                            return <div key={group.group} className="mt-1"><strong>{group.group}</strong><div className="text-muted">{labels.join(' · ')}</div></div>
+                          })}
+                        </details>
+                      )
+                    })}
+                  </div>
+                </Field>
+              )}
               {needsPin && (
-                <Field label="Pharmacy approval PIN" htmlFor="s-pin" span2 hint={draft.id ? 'Leave empty to keep the current PIN. Used only for pharmacy approvals.' : '4 to 6 digits. Used only for pharmacy approvals, such as controlled drugs.'}>
+                <Field label="Pharmacy approval PIN" htmlFor="s-pin" span2 hint={draft.id ? 'Leave empty to keep the current PIN. It approves pharmacy actions such as controlled drugs; it does not approve devices or staff accounts.' : '4 to 6 digits. Used only to approve pharmacy actions such as controlled drugs.'}>
                   <Input id="s-pin" type="password" inputMode="numeric" autoComplete="off" value={draft.pin} onChange={(e) => set('pin', e.target.value.replace(/\D/g, '').slice(0, 6))} />
                 </Field>
               )}

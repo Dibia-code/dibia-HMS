@@ -190,16 +190,17 @@ export default function DispensingPage() {
 
   const queue = useMemo(() => {
     const pmap = new Map((patients || []).map((p) => [p.id, p]))
-    const gmap = new Map((products || []).map((p) => [p.name.toLowerCase(), p.genericName || p.name]))
+    const gmap = new Map((products || []).filter((p) => p?.name).map((p) => [String(p.name).toLowerCase(), p.genericName || p.name]))
     return (prescriptions || [])
       .filter((r) => r.status === 'pending' || r.status === 'partial')
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
       .map((r) => {
+        const lines = Array.isArray(r.lines) ? r.lines.filter((line) => line && typeof line === 'object') : []
         const flags = checkFlags({
           allergies: pmap.get(r.patientId)?.allergies,
-          drugs: r.lines.map((l) => ({ name: l.drugName, generic: gmap.get(l.drugName.toLowerCase()) || l.drugName })),
+          drugs: lines.filter((line) => line.drugName).map((line) => ({ name: line.drugName, generic: gmap.get(String(line.drugName).toLowerCase()) || line.drugName })),
         })
-        return { ...r, flags }
+        return { ...r, lines, flags }
       })
   }, [prescriptions, patients, products])
 

@@ -18,7 +18,7 @@ export default function QueuePage() {
   const { config } = useHospital()
   const departments = routingDepartments(config)
   const canManage = can(PERM.QUEUE_MANAGE)
-  const pharmacyStaff = (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
+  const pharmacyStaff = !can(PERM.DASHBOARD_ADMIN) && (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
 
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const [admitting, setAdmitting] = useState(null)

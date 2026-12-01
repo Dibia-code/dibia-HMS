@@ -4,6 +4,8 @@ import { PERM } from '@/auth/permissions'
 import { RequireAuth, RequireTenant, RequirePerms, RequireModule, TenantIndexRedirect } from '@/auth/guards'
 import { AppShell } from '@/components'
 import RouteError from '@/components/RouteError'
+import DispensingPage from '@/features/dispensing/DispensingPage'
+import PrescriptionPage from '@/features/dispensing/PrescriptionPage'
 const Login = lazy(() => import('@/pages/Login'))
 const PasswordReset = lazy(() => import('@/pages/PasswordReset'))
 const ChangePassword = lazy(() => import('@/pages/ChangePassword'))
@@ -29,8 +31,6 @@ const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
 const RefundPage = lazy(() => import('@/features/refund/RefundPage'))
 const ReceptionPage = lazy(() => import('@/features/reception/ReceptionPage'))
 const QueuePage = lazy(() => import('@/features/queue/QueuePage'))
-const DispensingPage = lazy(() => import('@/features/dispensing/DispensingPage'))
-const PrescriptionPage = lazy(() => import('@/features/dispensing/PrescriptionPage'))
 const HmoPage = lazy(() => import('@/features/hmo/HmoPage'))
 const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
 const DoctorPage = lazy(() => import('@/features/doctor/DoctorPage'))

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
-import { useToast, usePageHeader, Card, CardHead, DataTable, Field, Input, Select, Pill, ConfirmDialog, OnlineButton } from '@/components'
+import { useToast, usePageHeader, Card, CardHead, DataTable, Field, Input, Select, Pill, ConfirmDialog, OnlineButton, Modal } from '@/components'
 import { newToken } from '@/lib/ids'
 import { uuid } from '@/lib/id'
 import { formatDateTime } from '@/lib/format'
@@ -32,6 +32,7 @@ export default function DevicesPage() {
   const migrated = useRef(new Set())
   const [name, setName] = useState('')
   const [assignedStaffId, setAssignedStaffId] = useState('')
+  const [details, setDetails] = useState(null)
   const [revoking, setRevoking] = useState(null)
   const [deleting, setDeleting] = useState(null)
 
@@ -204,6 +205,7 @@ export default function DevicesPage() {
               key: 'a', header: '',
               render: (d) => (
                 <span className="row" style={{ gap: 6 }}>
+                  <OnlineButton size="sm" variant="quiet" onClick={() => setDetails(d)}>Details</OnlineButton>
                   {d.status === 'invited' && <><OnlineButton size="sm" variant="ghost" onClick={() => copy(d)}>Copy link</OnlineButton><OnlineButton size="sm" variant="danger" onClick={() => setDeleting(d)}>Delete</OnlineButton></>}
                   {d.status === 'pending' && <><OnlineButton size="sm" variant="primary" onClick={() => setStatus(d, 'approved', 'device.approved')}>Approve</OnlineButton><OnlineButton size="sm" variant="danger" onClick={() => setStatus(d, 'rejected', 'device.rejected')}>Reject</OnlineButton><OnlineButton size="sm" variant="ghost" onClick={() => copy(d)}>Copy link</OnlineButton></>}
                   {d.status === 'approved' && <><OnlineButton size="sm" variant="ghost" onClick={() => copy(d)}>Copy link</OnlineButton><OnlineButton size="sm" variant="danger" onClick={() => setRevoking(d)}>Revoke</OnlineButton></>}
@@ -216,6 +218,19 @@ export default function DevicesPage() {
           empty={<div className="empty-row">No devices yet.</div>}
         />
       </Card>
+
+      {details && (
+        <Modal title={details.name || 'Device details'} onClose={() => setDetails(null)} actions={<OnlineButton variant="primary" onClick={() => setDetails(null)}>Close</OnlineButton>}>
+          <div className="stack-gap">
+            <div><strong>Status</strong><div>{STATUS[details.status]?.label || 'Unknown'}</div></div>
+            <div><strong>Staff account</strong><div>{details.assignedStaffName || 'Not assigned'}{details.assignedStaffEmail ? ` · ${details.assignedStaffEmail}` : ''}</div></div>
+            <div><strong>Device name</strong><div>{details.requestedName || details.name || 'Not reported yet'}</div></div>
+            <div><strong>Invitation created</strong><div>{details.createdAt ? formatDateTime(details.createdAt) : 'Unavailable'}</div></div>
+            <div><strong>Access requested</strong><div>{details.requestedAt ? formatDateTime(details.requestedAt) : 'No request yet'}</div></div>
+            <p className="text-muted">Device passwords are not stored in a readable form. Staff sign in with their own account password; an administrator can send a password reset from Staff.</p>
+          </div>
+        </Modal>
+      )}
 
       {revoking && (
         <ConfirmDialog

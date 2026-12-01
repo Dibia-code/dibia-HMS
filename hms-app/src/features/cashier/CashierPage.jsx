@@ -265,13 +265,16 @@ export default function CashierPage() {
 
                 <div className="stack-gap mt-2">
                   <Field label={advance ? 'Advance amount' : 'Amount to collect'} htmlFor="amount" hint={advance ? 'Kept against this visit and used when charges are added.' : isFull ? 'Full balance' : `Part-payment. ${naira(due - collect)} will remain outstanding.`}>
-                    <Input id="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                    <Input id="amount" inputMode="decimal" value={amount} placeholder={!advance ? String(due) : ''} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === 'Tab') && !amount && !advance) setAmount(String(due)) }} />
                   </Field>
 
                   {method === 'cash' && (
-                    <Field label="Amount tendered" htmlFor="tendered" hint={change > 0 ? `Change to give: ${naira(change)}` : 'Optional. Enter to work out change.'}>
-                      <Input id="tendered" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} />
-                    </Field>
+                    <>
+                      <Field label="Amount tendered" htmlFor="tendered" hint="Enter the cash received to calculate change.">
+                        <Input id="tendered" inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} />
+                      </Field>
+                      {tendered && <div className={money(tendered) < collect ? 'status-crit settled-note' : 'status-ok settled-note'}>{money(tendered) < collect ? `Short by ${naira(collect - money(tendered))}` : change > 0 ? `Change to give: ${naira(change)}` : 'Exact amount received'}</div>}
+                    </>
                   )}
 
                   {method === 'hmo' && (
@@ -282,6 +285,7 @@ export default function CashierPage() {
 
                   {method === 'split' && (
                     <div className="stack-gap">
+                      {visit.hmo && <div className="status-info settled-note">Enter the HMO-approved portion and the patient share separately. HMO amounts are tracked as receivables; cash and other methods are recorded as collected. The split must equal the amount being settled.</div>}
                       {split.map((row, i) => (
                         <div key={i} className="split-row">
                           <select

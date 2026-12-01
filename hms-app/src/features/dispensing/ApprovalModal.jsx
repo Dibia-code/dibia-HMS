@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { useRepo } from '@/data/RepositoryContext'
+import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { Modal, Button, Field, Input } from '@/components'
+import { apiBase } from '@/lib/apiBase'
+import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
 export function ApprovalModal({ title, items, needReason, onApproved, onCancel }) {
   const repo = useRepo()
+  const sync = useSyncEngine()
   const [pin, setPin] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -14,12 +17,25 @@ export function ApprovalModal({ title, items, needReason, onApproved, onCancel }
     setBusy(true)
     setError('')
     try {
-      const approver = await repo.verifyApprover(pin.trim())
+      let approver
+      if (hmsBackendAuthEnabled() && navigator.onLine) {
+        const response = await sync.remote.request(`${apiBase()}/pharmacy/approval-pin/verify`, {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: pin.trim() }),
+        })
+        const result = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(result.message || 'Could not verify the pharmacist PIN')
+        approver = result.approver
+      } else {
+        approver = await repo.verifyApprover(pin.trim())
+      }
       if (!approver) {
         setError('That PIN does not belong to a pharmacist on this hospital')
         return
       }
       onApproved({ approver, reason: reason.trim() })
+    } catch (cause) {
+      setError(cause.message || 'Could not verify the pharmacist PIN')
     } finally {
       setBusy(false)
     }

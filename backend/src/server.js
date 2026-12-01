@@ -19,6 +19,7 @@ const origins = String(process.env.FRONTEND_ORIGINS || 'http://127.0.0.1:5173,ht
 const allowedEntities = new Set(['hospitals','branches','staff','staff_roles','patients','visits','appointments','payments','sales','products','batches','stock_movements','prescriptions','dispensings','refunds','expenses','customers','suppliers','purchase_orders','transfers','stock_counts','hmo_claims','devices','shift_reports','audit_log','complaints','hr_actions','staff_payments','settings'])
 const id = (prefix) => `${prefix}_${crypto.randomUUID()}`
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex')
+const approvalPinAttempts = new Map()
 const now = () => new Date().toISOString()
 const feedbackReviewerEmails = new Set(String(process.env.FEEDBACK_REVIEWER_EMAILS || 'olawoyinabdulsalam202@gmail.com,iezediba@gmail.com').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean))
 const apiError = (res, message, status = 500) => res.status(status).json({ message, ...(status >= 500 && res.req?.requestId ? { requestId: res.req.requestId } : {}) })
@@ -371,6 +372,26 @@ app.post('/staff/:staffId/approval-pin', auth, requireRole('facility_admin','ceo
   })
   await recordAudit(req.auth.tenantId, req.auth.sub, 'staff.approval_pin_changed', 'staff', staff.id)
   res.json({ message: 'Pharmacy approval PIN updated' })
+}))
+
+app.post('/pharmacy/approval-pin/verify', auth, requirePermission('pharmacy.dispense'), asyncRoute(async (req, res) => {
+  const key = `${req.auth.tenantId}:${req.auth.sub}`
+  const now = Date.now()
+  const existing = approvalPinAttempts.get(key)
+  if (existing?.lockedUntil > now) return apiError(res, 'Too many incorrect PIN attempts. Try again later.', 429)
+  const state = !existing || now - existing.startedAt > 15 * 60 * 1000 ? { startedAt: now, count: 0, lockedUntil: 0 } : existing
+  const pin = String(req.body?.pin || '')
+  if (!/^\d{4,6}$/.test(pin)) return apiError(res, 'Enter a 4 to 6 digit pharmacist PIN', 400)
+  const staff = await listStaff(req.auth.tenantId, true)
+  const approver = staff.find((member) => member.pinHash === sha256(`${member.id}:${pin}`) && hasPermission({ permission: 'pharmacy.approve', roles: member.roles, grants: member.permGrants, denies: member.permDenies }))
+  if (!approver) {
+    state.count += 1
+    if (state.count >= 8) state.lockedUntil = now + 15 * 60 * 1000
+    approvalPinAttempts.set(key, state)
+    return res.json({ approver: null })
+  }
+  approvalPinAttempts.delete(key)
+  res.json({ approver: { id: approver.id, name: approver.name } })
 }))
 
 app.post('/staff/:staffId/password-reset', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
