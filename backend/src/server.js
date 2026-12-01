@@ -100,7 +100,7 @@ async function rateLimit(req, res, next) {
 async function verifyDeviceAccess(tenantId, authUserId, deviceKey) {
   const result = await query(`
     select s.id as staff_id,
-      exists(select 1 from public.devices d where d.hospital_id=s.hospital_id and d.assigned_staff_id=s.id and not d.is_deleted) as device_required,
+      exists(select 1 from public.devices d where d.hospital_id=s.hospital_id and d.assigned_staff_id=s.id and d.status='approved' and not d.is_deleted) as device_required,
       exists(select 1 from public.devices d join public.device_credentials c on c.hospital_id=d.hospital_id and c.device_id=d.id where d.hospital_id=s.hospital_id and d.assigned_staff_id=s.id and d.status='approved' and not d.is_deleted and c.credential_hash=$3) as device_approved
     from public.staff s
     where s.hospital_id=$1 and s.auth_user_id=$2 and not s.is_deleted
@@ -226,6 +226,9 @@ app.post('/auth/register', rateLimit, asyncRoute(async (req, res) => {
     const branch = { id: branchId, hospitalId: tenantId, name: 'Main Branch', address, isMain: true, createdAt: timestamp }
     const profile = { id: user.uid, tenantId, branchId, name: ownerName, email, phone, roles: ['facility_admin'], active: true, mustChangePassword: false }
     await transaction(async (client) => {
+      // Serialize slug computation for this base so two concurrent registrations
+      // of the same hospital name cannot derive (and collide on) the same slug.
+      await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`register:slug:${base}`])
       const slugResult = await client.query("select $1 || case when count(*) = 0 then '' else '-' || (count(*) + 1)::text end as slug from public.tenants where slug = $1 or slug like $1 || '-%'", [base])
       tenantSlug = slugResult.rows[0].slug.slice(0, 50)
       await client.query('insert into public.tenants (id,slug,name,address,phone,status) values ($1,$2,$3,$4,$5,$6)', [tenantId, tenantSlug, hospitalName, address, phone, 'pending'])

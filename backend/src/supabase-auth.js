@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { query } from './supabase-store.js'
 
 const options = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } }
 let adminClient
@@ -47,7 +48,16 @@ async function authRequest(path, body, key) {
   return data
 }
 
-export async function findSupabaseUserByEmail(email) {
+function userNotFound() {
+  const error = new Error('Supabase user not found')
+  error.code = 'auth/user-not-found'
+  error.status = 404
+  return error
+}
+
+// Fallback used only when the DB role cannot read the auth schema: enumerate
+// users through the admin API (slow — O(total users)).
+async function findSupabaseUserByEmailScan(email) {
   const { admin } = clients()
   for (let page = 1; page <= 100; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 })
@@ -56,10 +66,21 @@ export async function findSupabaseUserByEmail(email) {
     if (user) return mapUser(user)
     if (data.users.length < 1000) break
   }
-  const error = new Error('Supabase user not found')
-  error.code = 'auth/user-not-found'
-  error.status = 404
-  throw error
+  throw userNotFound()
+}
+
+export async function findSupabaseUserByEmail(email) {
+  // Primary path: a single indexed lookup against auth.users, instead of paging
+  // through every account on each password-reset / access-code / register call.
+  try {
+    const result = await query('select id, email, raw_user_meta_data as meta from auth.users where lower(email) = lower($1) limit 1', [String(email)])
+    if (!result.rows[0]) throw userNotFound()
+    const row = result.rows[0]
+    return mapUser({ id: row.id, email: row.email, user_metadata: row.meta || {} })
+  } catch (error) {
+    if (error.code === 'auth/user-not-found') throw error
+    return findSupabaseUserByEmailScan(email)
+  }
 }
 
 export async function createSupabaseUser({ email, password, displayName, phoneNumber, emailConfirmed = true }) {

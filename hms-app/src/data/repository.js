@@ -335,7 +335,10 @@ export class LocalRepository {
   async _setProductTotal(tx, product, total) {
     const updated = { ...product, quantity: total, updatedAt: new Date().toISOString() }
     await tx.objectStore('products').put(updated)
-    await this._enqueue(tx, { entity: 'products', op: 'update', recordId: updated.id, payload: { id: updated.id, quantity: total } })
+    // Sync the FULL record: the sync-change payload is broadcast to other
+    // devices (and re-pulled by this one) via a whole-record `put`, so a partial
+    // {id, quantity} payload would overwrite name/price/category with a stub.
+    await this._enqueue(tx, { entity: 'products', op: 'update', recordId: updated.id, payload: updated })
     return updated
   }
 
@@ -549,8 +552,11 @@ export class LocalRepository {
       'readwrite',
     )
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
+    if (!rx) { tx.abort(); throw new Error('Prescription not found') }
     const line = rx.lines.find((l) => l.id === lineId)
+    if (!line) { tx.abort(); throw new Error('Prescription line not found') }
     const product = await tx.objectStore('products').get(productId)
+    if (!product) { tx.abort(); throw new Error('Product not found') }
     const { draws, shortfall, all } = await this._drawFefo(tx, product, qty, { forceBatchId, allowExpired })
     const given = qty - shortfall
     if (given <= 0) {
@@ -643,7 +649,9 @@ export class LocalRepository {
     const db = await getDB()
     const tx = db.transaction(['prescriptions', 'visits', 'products', 'stock_movements', 'dispensings', 'audit_log', 'outbox'], 'readwrite')
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
+    if (!rx) { tx.abort(); throw new Error('Prescription not found') }
     const line = rx.lines.find((l) => l.id === lineId)
+    if (!line) { tx.abort(); throw new Error('Prescription line not found') }
     const product = productId ? await tx.objectStore('products').get(productId) : null
     const now = new Date().toISOString()
     const name = product?.name || drugName
