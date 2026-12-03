@@ -7,11 +7,13 @@ import { useToast, usePageHeader, Card, CardHead, SectionLabel, Button, Switch, 
 import { naira, formatDateTime } from '@/lib/format'
 import BillingSettings from './BillingSettings'
 import HospitalSettings from './HospitalSettings'
+import WorkplaceSettings from './WorkplaceSettings'
 import { connectScanner, connectUsb, disconnectHardware, getHardwareConfig, openCashDrawer, printBarcodeLabels, printReceiptToUsb, restoreHardwareConnections, setLabelProtocol } from '@/lib/hardware'
 
 const TABS = [
   { key: 'billing', label: 'Billing' },
   { key: 'hospital', label: 'Hospital' },
+  { key: 'workplace', label: 'Workplace' },
   { key: 'hardware', label: 'Hardware' },
   { key: 'barcode', label: 'Barcode' },
   { key: 'receipt', label: 'Receipt & Tax' },
@@ -146,7 +148,7 @@ export default function SettingsPage() {
   return (
     <>
       <div className="filter-chips mb-3">
-        {TABS.filter((t) => (t.key !== 'billing' && t.key !== 'hospital') || canManage).map((t) => (
+        {TABS.filter((t) => (t.key !== 'billing' && t.key !== 'hospital' && t.key !== 'workplace') || canManage).map((t) => (
           <button key={t.key} type="button" className={`filter-chip ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
@@ -155,6 +157,7 @@ export default function SettingsPage() {
 
       {tab === 'billing' && <BillingSettings />}
       {tab === 'hospital' && <HospitalSettings />}
+      {tab === 'workplace' && canManage && <WorkplaceSettings />}
 
       {tab === 'hardware' && (
         <Card>

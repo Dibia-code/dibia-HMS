@@ -7,6 +7,7 @@ import { ROLE } from '@/auth/roles'
 import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState } from '@/components'
 import { relativeTime } from '@/lib/format'
 import PatientRecord from '@/features/reception/PatientRecord'
+import { useHospital } from '@/hooks/useHospital'
 
 function assignedToDoctor(visit, user, admin) {
   if (admin) return visit.status !== 'closed'
@@ -16,6 +17,7 @@ function assignedToDoctor(visit, user, admin) {
 export default function DoctorPage() {
   const { user } = useAuth()
   const repo = useRepo()
+  const { config } = useHospital()
   const [patient, setPatient] = useState(null)
   const isAdmin = (user?.roles || []).some((role) => [ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.SUPER_ADMIN].includes(role))
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -82,8 +84,10 @@ export default function DoctorPage() {
       <div className="grid grid-2 mt-3">
         <Card>
           <CardHead title="Doctor communication" />
-          <p className="text-muted">The doctor team area is visible here. The hospital administrator will assign the chat or WhatsApp group link from the settings workspace.</p>
-          <Button variant="quiet" disabled>Team chat link not configured</Button>
+          <p className="text-muted">Connect with the doctor team using the hospital’s shared group link.</p>
+          {config.doctorTeamLink
+            ? <a className="btn btn-primary" href={config.doctorTeamLink} target="_blank" rel="noopener noreferrer">Open doctor team chat</a>
+            : <p className="text-muted">The doctor team link has not been added yet. A hospital administrator can add it under Settings → Workplace.</p>}
         </Card>
         <Card>
           <CardHead title="Leave management" />

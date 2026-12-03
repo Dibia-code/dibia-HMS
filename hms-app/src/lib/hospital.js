@@ -53,6 +53,7 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     expiryWindows: source.expiryWindows?.length ? source.expiryWindows : base.expiryWindows,
     notifyLowStock: source.notifyLowStock ?? base.notifyLowStock,
     pharmacyCollectPayments: source.pharmacyCollectPayments ?? base.pharmacyCollectPayments,
+    doctorTeamLink: source.doctorTeamLink || '',
     paymentMethods: { ...base.paymentMethods, ...(source.paymentMethods || {}) },
     receipt: { ...base.receipt, ...(source.receipt || {}) },
     offline: { ...base.offline, ...(source.offline || {}) },
