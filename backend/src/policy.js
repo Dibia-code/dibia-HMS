@@ -94,3 +94,15 @@ export function hasPermission({ permission, roles = [], grants = [], denies = []
   for (const value of denies) held.delete(value)
   return held.has(permission)
 }
+
+// The HTTP sync service uses a privileged DB connection, so table RLS does
+// not decide what may be downloaded by a workstation.
+export function canReadSyncEntity(entity, auth) {
+  const can = (permission) => hasPermission({
+    permission, roles: auth.roles, grants: auth.permGrants, denies: auth.permDenies,
+  })
+  if (entity === 'payments') return can('billing.view')
+  if (entity === 'sales' || entity === 'refunds') return can('pos.sell') || can('pos.refund') || can('reports.view') || can('ceo.view')
+  if (entity === 'shift_reports') return can('report.submit') || can('reports.view') || can('ceo.view')
+  return true
+}

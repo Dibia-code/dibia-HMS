@@ -1,5 +1,5 @@
 import { appendSyncChange, getBranch, getDomainRecord, getProfile, getStaff, listDomainRecordsAfter, query, saveDomainRecord, transaction } from './supabase-store.js'
-import { canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
+import { canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
 
 const tenantEntities = ['hospitals', 'branches', 'staff', 'staff_roles', 'patients', 'visits', 'appointments', 'payments', 'sales', 'products', 'batches', 'stock_movements', 'prescriptions', 'dispensings', 'refunds', 'expenses', 'customers', 'suppliers', 'purchase_orders', 'transfers', 'stock_counts', 'hmo_claims', 'devices', 'shift_reports', 'audit_log', 'complaints', 'hr_actions', 'staff_payments', 'settings']
 const stableValue = (value) => Array.isArray(value) ? value.map(stableValue) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableValue(value[key])])) : value
@@ -178,13 +178,13 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   return { acked, rejected }
 }
 
-export async function readSupabaseChanges({ tenantId, cursor = 0 }) {
+export async function readSupabaseChanges({ tenantId, cursor = 0, auth }) {
   const result = await query('select sequence,entity,record_id,operation,payload,created_at from public.sync_changes where hospital_id = $1 and sequence > $2 order by sequence asc limit 500', [tenantId, Number(cursor || 0)])
-  const changes = result.rows.map((row) => ({ cursor: Number(row.sequence), entity: row.entity, recordId: row.record_id, op: row.operation, payload: row.payload, at: row.created_at }))
-  return { changes, cursor: changes.length ? changes.at(-1).cursor : Number(cursor || 0) }
+  const changes = result.rows.filter((row) => canReadSyncEntity(row.entity, auth)).map((row) => ({ cursor: Number(row.sequence), entity: row.entity, recordId: row.record_id, op: row.operation, payload: row.payload, at: row.created_at }))
+  return { changes, cursor: result.rows.length ? Number(result.rows.at(-1).sequence) : Number(cursor || 0) }
 }
 
-export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSize = 200 }) {
+export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSize = 200, auth }) {
   let highWater = pageState?.highWater
   let afterEntity = ''
   let afterId = ''
@@ -201,7 +201,7 @@ export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSiz
   const page = []
   let hasMore = false
   for (const entity of [...tenantEntities].sort()) {
-    if (afterEntity && entity < afterEntity) continue
+    if ((afterEntity && entity < afterEntity) || !canReadSyncEntity(entity, auth)) continue
     const cursor = entity === afterEntity ? afterId : ''
     const rows = await listDomainRecordsAfter(tenantId, entity, cursor, pageSize - page.length + 1)
     for (const payload of rows) {

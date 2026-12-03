@@ -281,7 +281,7 @@ export default function PrescriptionPage() {
       <div className="row wrap mt-3">
         <Button variant="primary" size="lg" disabled={busy || ready.length === 0} onClick={() => run(ready.map((r) => r.line.id))}>Dispense all</Button>
         {mine.length > 0 && <Button variant="ghost" icon="printer" onClick={() => setLabels(mine)}>Labels for this prescription</Button>}
-        {can(PERM.BILLING_COLLECT) && <Button variant="ghost" icon="payment" onClick={() => navigate(`/${user.hospitalSlug}/cashier?visit=${rx.visitId}`)}>Collect payment</Button>}
+        {can(PERM.BILLING_COLLECT) && can(PERM.BILLING_VIEW) && <Button variant="ghost" icon="payment" onClick={() => navigate(`/${user.hospitalSlug}/cashier?visit=${rx.visitId}`)}>Collect payment</Button>}
       </div>
 
       {suggest && (

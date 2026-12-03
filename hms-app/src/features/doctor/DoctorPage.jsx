@@ -11,13 +11,14 @@ import { useHospital } from '@/hooks/useHospital'
 
 function assignedToDoctor(visit, user, admin) {
   if (admin) return visit.status !== 'closed'
-  return visit.status !== 'closed' && (visit.route?.doctor === user?.name || visit.status === 'with_doctor')
+  return visit.status !== 'closed' && (visit.route?.doctor ? visit.route.doctor === user?.name : visit.status === 'with_doctor')
 }
 
 export default function DoctorPage() {
   const { user } = useAuth()
   const repo = useRepo()
   const { config } = useHospital()
+  const [showWard, setShowWard] = useState(false)
   const [patient, setPatient] = useState(null)
   const isAdmin = (user?.roles || []).some((role) => [ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.SUPER_ADMIN].includes(role))
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -34,6 +35,7 @@ export default function DoctorPage() {
     () => (prescriptions || []).filter((item) => isAdmin || item.prescriber === user?.name || item.createdBy === user?.userId).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
     [prescriptions, user, isAdmin],
   )
+  const worklist = queue.filter((visit) => (visit.type === 'inpatient') === showWard)
   const doctors = (staff || []).filter((member) => member.active !== false && (member.profession || '').toLowerCase().includes('doctor'))
 
   usePageHeader(
@@ -51,21 +53,27 @@ export default function DoctorPage() {
 
       <div className="grid grid-2 mt-3">
         <Card>
-          <CardHead title="Clinical queue">
-            <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue`}>Open queue</Link>
+          <CardHead title={showWard ? "Current admissions" : "Consultation queue"}>
+            <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
-          {queue.length ? (
+          <div className="mb-2">
+            <Button variant={showWard ? 'quiet' : 'primary'} aria-pressed={!showWard} onClick={() => setShowWard(false)}>Consultations</Button>
+            <Button variant={showWard ? 'primary' : 'quiet'} aria-pressed={showWard} onClick={() => setShowWard(true)}>Ward</Button>
+          </div>
+          {worklist.length ? (
             <DataTable
-              rows={queue}
+              rows={worklist}
               onRowClick={(visit) => setPatient(patientById.get(visit.patientId) || null)}
               columns={[
                 { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
-                { key: 'department', header: 'Department', render: (visit) => visit.route?.department || 'Not assigned' },
+                showWard
+                  ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }
+                  : { key: 'department', header: 'Department', render: (visit) => visit.route?.department || 'Not assigned' },
                 { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{visit.status.replace(/_/g, ' ')}</Pill> },
-                { key: 'opened', header: 'Waiting', render: (visit) => relativeTime(visit.openedAt) },
+                { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
               ]}
             />
-          ) : <EmptyState icon="activity" title="No patients in your clinical queue" hint="Assigned visits will appear here when reception routes them to you." />}
+          ) : <EmptyState icon="activity" title={showWard ? "No assigned admissions" : "No patients in your consultation queue"} hint="Assigned visits appear here when they are routed to you." />}
         </Card>
 
         <Card>

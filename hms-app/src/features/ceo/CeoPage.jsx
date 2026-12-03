@@ -7,7 +7,7 @@ import { usePageHeader, Card, SectionLabel, Icon } from '@/components'
 import { naira, nairaCompact } from '@/lib/format'
 
 const DAY = 86_400_000
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
+const startOfToday = () => Math.floor((Date.now() + 3_600_000) / DAY) * DAY - 3_600_000
 const daysUntil = (iso) => (iso ? Math.round((new Date(iso).getTime() - Date.now()) / DAY) : Infinity)
 const isToday = (iso) => iso && new Date(iso).getTime() >= startOfToday()
 
@@ -16,10 +16,13 @@ const isToday = (iso) => iso && new Date(iso).getTime() >= startOfToday()
 // derived from live local data, never hard-coded.
 export default function CeoPage() {
   const { user } = useAuth()
-  const repo = useRepo()
+  const branchRepo = useRepo()
+  const repo = useMemo(() => branchRepo.withScope({ branchId: null }), [branchRepo])
   const slug = user?.hospitalSlug
 
+  const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
+  const { data: refunds } = useLiveQuery(() => repo.list('refunds'), [repo])
   const { data: products } = useLiveQuery(() => repo.list('products'), [repo])
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
   const { data: branches } = useLiveQuery(() => repo.list('branches'), [repo])
@@ -39,12 +42,44 @@ export default function CeoPage() {
   const stats = useMemo(() => {
     const todays = (sales || []).filter((s) => isToday(s.createdAt))
     return {
-      salesToday: todays.reduce((sum, s) => sum + (s.total || 0), 0),
       profitToday: todays.reduce((sum, s) => sum + profitOfSale(s), 0),
       stockValue: (products || []).reduce((sum, p) => sum + (p.quantity || 0) * (p.costPrice || 0), 0),
       staffActive: (staff || []).filter((s) => s.active !== false).length,
     }
   }, [sales, products, staff, profitOfSale])
+
+  const collections = useMemo(() => {
+    const byDesk = new Map()
+    function add(desk, record, amount) {
+      const key = JSON.stringify([desk, record.branchId, record.cashierId || record.cashierName])
+      const row = byDesk.get(key) || {
+        key,
+        desk,
+        branch: branches?.find((branch) => branch.id === record.branchId)?.name || 'Unassigned branch',
+        collector: record.cashierName || (record.cashierId && staff?.find((member) => member.id === record.cashierId)?.name) || 'Unrecorded collector',
+        amount: 0,
+      }
+      row.amount += amount
+      byDesk.set(key, row)
+    }
+    for (const payment of payments || []) {
+      if (!isToday(payment.createdAt)) continue
+      const received = (payment.methods || []).reduce((sum, method) =>
+        ['cash', 'pos', 'transfer'].includes(method.method) ? sum + (Number(method.amount) || 0) : sum, 0)
+      add('Hospital cashier', payment, payment.type === 'refund' ? -received : received)
+    }
+    const salesById = new Map((sales || []).map((sale) => [sale.id, sale]))
+    for (const sale of salesById.values()) {
+      if (!isToday(sale.createdAt) || !['completed', 'refunded'].includes(sale.status) || !['cash', 'pos', 'transfer'].includes(sale.payment)) continue
+      add('Pharmacy counter', sale, Number(sale.total) || 0)
+    }
+    for (const refund of refunds || []) {
+      const sale = salesById.get(refund.saleId)
+      if (!sale || !['cash', 'pos', 'transfer'].includes(sale.payment) || !isToday(refund.createdAt || refund.refundedAt)) continue
+      add('Pharmacy counter', refund, -(Number(refund.amount) || 0))
+    }
+    return [...byDesk.values()].filter((row) => row.amount !== 0).sort((a, b) => b.amount - a.amount)
+  }, [payments, sales, refunds, branches, staff])
 
   const branchPerf = useMemo(
     () =>
@@ -80,7 +115,7 @@ export default function CeoPage() {
   usePageHeader({ title: 'CEO View', subtitle: 'All branches, remote monitoring' }, [])
 
   const actAs = [
-    { label: 'Act as Cashier — New Sale', to: 'pos' },
+    { label: 'Open pharmacy counter', to: 'pos' },
     { label: 'Act as Inventory Officer', to: 'inventory' },
     { label: 'Act as Purchasing', to: 'purchasing' },
     { label: 'Act as Warehouse Manager', to: 'warehouse' },
@@ -90,11 +125,22 @@ export default function CeoPage() {
   return (
     <>
       <div className="stat-row">
-        <div className="stat-card"><div className="label">Total sales today</div><div className="value">{naira(stats.salesToday)}</div></div>
-        <div className="stat-card"><div className="label">Net profit (est.)</div><div className="value">{naira(stats.profitToday)}</div></div>
+        <div className="stat-card"><div className="label">Recorded collections today</div><div className="value">{naira(collections.reduce((total, row) => total + row.amount, 0))}</div></div>
+        <div className="stat-card"><div className="label">Pharmacy gross margin (est.)</div><div className="value">{naira(stats.profitToday)}</div></div>
         <div className="stat-card"><div className="label">Total stock value</div><div className="value">{nairaCompact(stats.stockValue)}</div></div>
         <div className="stat-card"><div className="label">Staff active now</div><div className="value">{stats.staffActive}</div></div>
       </div>
+
+      <Card className="mt-3 mb-3">
+        <SectionLabel>Collections by desk and collector</SectionLabel>
+        <p className="text-muted">Cash, card and bank transfer. Recorded refunds reduce collections on the day of the refund.</p>
+        {collections.length ? collections.map((row) => (
+          <div className="row-line" key={row.key}>
+            <span className="grow"><strong>{row.desk} · {row.collector}</strong><span className="r-sub">{row.branch}</span></span>
+            <strong>{naira(row.amount)}</strong>
+          </div>
+        )) : <p>No collections recorded today.</p>}
+      </Card>
 
       <Card className="mt-3 mb-3">
         <SectionLabel>Act as</SectionLabel>

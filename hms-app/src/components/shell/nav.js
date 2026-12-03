@@ -36,7 +36,6 @@ export const NAV = [
     items: [
       { to: 'cashier', label: 'New payment', icon: 'payment', perm: PERM.BILLING_COLLECT, bottom: true },
       { to: 'bills', label: 'Bills and receipts', icon: 'receipt', perm: PERM.BILLING_VIEW, bottom: true },
-      { to: 'report', label: 'Close shift', icon: 'report', perm: PERM.REPORT_SUBMIT },
     ],
   },
   {
@@ -52,6 +51,11 @@ export const NAV = [
       { to: 'stocktaking', label: 'Stocktaking', icon: 'stocktaking', perm: [PERM.STOCKTAKING_MANAGE, PERM.STOCKTAKING_APPROVE] },
       { to: 'warehouse', label: 'Warehouse', icon: 'warehouse', perm: PERM.WAREHOUSE_MANAGE },
     ],
+  },
+  {
+    module: 'workstation',
+    label: 'Shift',
+    items: [{ to: 'report', label: 'Close shift', icon: 'report', perm: PERM.REPORT_SUBMIT }],
   },
   {
     module: 'admin',
@@ -92,7 +96,7 @@ export function moduleForRoute(segment, can) {
 }
 
 const ITEM_MODULE = {
-  reception: 'reception', queue: 'queue', cashier: 'cashier', bills: 'cashier',
+  doctor: 'emr', reception: 'reception', queue: 'queue', cashier: 'cashier', bills: 'cashier',
   dispensing: 'pharmacy', pos: 'pharmacy', inventory: 'inventory', purchasing: 'inventory',
   stocktaking: 'inventory', warehouse: 'inventory', refund: 'pharmacy', customers: 'inventory',
   hmo: 'billing', expenses: 'billing', reports: 'reports',
@@ -103,6 +107,7 @@ export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCol
   const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
     if (!can(it.perm)) return false
+    if (it.to === 'cashier' && !can(PERM.BILLING_VIEW)) return false
     if (!pharmacyCollectPayments && !can(PERM.SETTINGS_MANAGE) && pharmacyStaff && ['pos', 'refund', 'cashier'].includes(it.to)) return false
     const required = ITEM_MODULE[it.to]
     return !moduleGating || !required || moduleCodes?.includes(required)

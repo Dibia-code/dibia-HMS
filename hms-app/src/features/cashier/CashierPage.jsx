@@ -120,6 +120,8 @@ export default function CashierPage() {
 
   const isFull = advance || collect >= due - 0.005
 
+  if (!can(PERM.BILLING_VIEW)) return <EmptyState title="Patient billing access required" hint="Ask your hospital administrator to review your billing permissions." />
+
   if (collectionBlocked) return <div className="card"><div className="section-label">Pharmacy payment collection is disabled</div><p className="text-muted">The hospital admin has assigned patient bill payments to Cashier staff.</p></div>
 
   function methodsToRecord() {
@@ -215,6 +217,9 @@ export default function CashierPage() {
                 <div>
                   <div className="fw-600" style={{ fontSize: 18 }}>{visit.patientName}</div>
                   <div className="text-muted">{visit.dibiaId} · {visit.visitNo}</div>
+                  {visit.type === 'inpatient' && (
+                    <div className="text-muted">Inpatient · {[visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending'}</div>
+                  )}
                 </div>
                 <div className="row">
                   {visit.hmo && <Pill tone="info" dot={false}>{visit.hmo.scheme || 'HMO'}{visit.hmo.memberId ? ` · ${visit.hmo.memberId}` : ''}</Pill>}

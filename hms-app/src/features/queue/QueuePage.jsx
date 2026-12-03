@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
@@ -21,8 +21,13 @@ export default function QueuePage() {
   const pharmacyStaff = !can(PERM.DASHBOARD_ADMIN) && (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
 
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
+  const [params, setParams] = useSearchParams()
+  const admissionsView = params.get('view') === 'admissions'
   const [admitting, setAdmitting] = useState(null)
   const [ward, setWard] = useState('')
+  const [bed, setBed] = useState('')
+  const [decisionBy, setDecisionBy] = useState('')
+  const [savingAdmission, setSavingAdmission] = useState(false)
   const [closing, setClosing] = useState(null)
   const [reason, setReason] = useState('discharged')
 
@@ -75,18 +80,41 @@ export default function QueuePage() {
     }
   }
 
+  function openAdmission(visit) {
+    setWard(visit.admission?.ward || '')
+    setBed(visit.admission?.bed || '')
+    setDecisionBy(visit.admission?.decisionBy || visit.route?.doctor || '')
+    setAdmitting(visit)
+  }
+
   async function admit() {
+    if (!admitting || savingAdmission) return
+    setSavingAdmission(true)
     try {
+      const now = new Date().toISOString()
+      const previous = admitting.admission || {}
+      const admission = {
+        ...previous,
+        admittedAt: previous.admittedAt || now,
+        recordedBy: previous.recordedBy || user.userId,
+        decisionBy: decisionBy.trim(),
+        ward: ward.trim(),
+        bed: bed.trim(),
+        placementUpdatedAt: now,
+        placementUpdatedBy: user.userId,
+      }
       await repo.updateVisit(
         admitting.id,
-        { type: 'inpatient', admission: { admittedAt: new Date().toISOString(), ward: ward.trim() } },
-        { actorId: user.userId, action: 'visit.admitted' },
+        { type: 'inpatient', admission },
+        { actorId: user.userId, action: admitting.type === 'inpatient' ? 'visit.placement_updated' : 'visit.admitted' },
       )
-      toast.success(`${admitting.patientName} admitted`)
+      toast.success(admitting.type === 'inpatient' ? 'Placement updated' : 'Admission recorded')
       setAdmitting(null)
       setWard('')
     } catch (err) {
-      toast.error(err.message || 'Could not admit the patient')
+      toast.error(err.message || 'Could not record the admission')
+    } finally {
+      setSavingAdmission(false)
     }
   }
 
@@ -107,15 +135,18 @@ export default function QueuePage() {
     }
   }
 
-  if (visits && open.length === 0) {
-    return <EmptyState icon="queue" title="No open visits" hint="Patients appear here as soon as reception opens a visit." />
-  }
+  const visible = admissionsView ? open.filter((visit) => visit.type === 'inpatient') : open
 
   return (
     <>
-      {QUEUE_STATUSES.map((s) => {
-        const rows = open.filter((v) => v.status === s.key)
-        if (!rows.length && s.key !== 'waiting') return null
+      {!pharmacyStaff && <div className="mb-3">
+        <Button variant={admissionsView ? 'quiet' : 'primary'} aria-pressed={!admissionsView} onClick={() => setParams({})}>All visits</Button>
+        <Button variant={admissionsView ? 'primary' : 'quiet'} aria-pressed={admissionsView} onClick={() => setParams({ view: 'admissions' })}>Admissions</Button>
+      </div>}
+      {visits && visible.length === 0 && <EmptyState icon="queue" title={admissionsView ? 'No current admissions' : 'No open visits'} />}
+      {visible.length > 0 && QUEUE_STATUSES.map((s) => {
+        const rows = visible.filter((v) => v.status === s.key)
+        if (!rows.length && (admissionsView || s.key !== 'waiting')) return null
         return (
           <section key={s.key} className="queue-group">
             <div className="section-label row">
@@ -135,7 +166,7 @@ export default function QueuePage() {
                   </div>
                   <div className="q-chips">
                     {v.route?.emergency && <Pill tone="critical">Emergency</Pill>}
-                    {v.type === 'inpatient' && <Pill tone="info" dot={false}>Admitted{v.admission?.ward ? `: ${v.admission.ward}` : ''}</Pill>}
+                    {v.type === 'inpatient' && <Pill tone="info" dot={false}>Admitted{v.admission?.ward ? `: ${v.admission.ward}${v.admission.bed ? ` · ${v.admission.bed}` : ''}` : ' · Placement pending'}</Pill>}
                     {v.hmo && <Pill tone="info" dot={false}>{v.hmo.scheme || 'HMO'}</Pill>}
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
                   </div>
@@ -158,11 +189,16 @@ export default function QueuePage() {
                   {canManage && (
                     <div className="q-actions">
                       <Select aria-label={`Status for ${v.patientName}`} value={v.status} onChange={(e) => setStatus(v, e.target.value)}>
-                        {QUEUE_STATUSES.map((o) => (
+                        {!pharmacyStaff && <div className="mb-3">
+        <Button variant={admissionsView ? 'quiet' : 'primary'} aria-pressed={!admissionsView} onClick={() => setParams({})}>All visits</Button>
+        <Button variant={admissionsView ? 'primary' : 'quiet'} aria-pressed={admissionsView} onClick={() => setParams({ view: 'admissions' })}>Admissions</Button>
+      </div>}
+      {visits && visible.length === 0 && <EmptyState icon="queue" title={admissionsView ? 'No current admissions' : 'No open visits'} />}
+      {visible.length > 0 && QUEUE_STATUSES.map((o) => (
                           <option key={o.key} value={o.key}>{o.label}</option>
                         ))}
                       </Select>
-                      {v.type !== 'inpatient' && <Button size="sm" variant="ghost" onClick={() => { setAdmitting(v); setWard('') }}>Admit</Button>}
+                      {!pharmacyStaff && <Button size="sm" variant="ghost" onClick={() => openAdmission(v)}>{v.type === 'inpatient' ? 'Update placement' : 'Record admission'}</Button>}
                       <Button size="sm" variant="ghost" onClick={() => { setClosing(v); setReason('discharged') }}>
                         Close visit
                       </Button>
@@ -176,9 +212,12 @@ export default function QueuePage() {
       })}
 
       {admitting && (
-        <Modal title={`Admit ${admitting.patientName}?`} onClose={() => setAdmitting(null)} labelledBy="admit-title" actions={<><Button variant="ghost" onClick={() => setAdmitting(null)}>Cancel</Button><Button variant="primary" onClick={admit}>Admit patient</Button></>}>
-          <p className="mb-2">The admission fee, the bed for each day of stay and the daily levy are added to the bill automatically.</p>
-          <Field label="Ward or bed" htmlFor="ward"><Input id="ward" value={ward} onChange={(e) => setWard(e.target.value)} placeholder="e.g. Male ward, bed 4" /></Field>
+        <Modal title={`${admitting.type === 'inpatient' ? 'Update placement for' : 'Record admission for'} ${admitting.patientName}`} onClose={() => !savingAdmission && setAdmitting(null)} labelledBy="admit-title" actions={<><Button variant="ghost" disabled={savingAdmission} onClick={() => setAdmitting(null)}>Cancel</Button><Button variant="primary" disabled={savingAdmission} onClick={admit}>{admitting.type === 'inpatient' ? 'Update placement' : 'Record admission'}</Button></>}>
+          <p className="mb-2">Use this after the clinical decision to admit. You can record a verbal handover and add the placement when a space is available.</p>
+          {admitting.type !== 'inpatient' && <p className="mb-2">Configured admission and stay charges start when the admission is recorded.</p>}
+          <Field label="Admitting clinician (if known)" htmlFor="admission-clinician"><Input id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
+          <Field label="Ward or room (if assigned)" htmlFor="ward"><Input id="ward" value={ward} onChange={(e) => setWard(e.target.value)} /></Field>
+          <Field label="Bed or space (if assigned)" htmlFor="admission-bed"><Input id="admission-bed" value={bed} onChange={(e) => setBed(e.target.value)} /></Field>
         </Modal>
       )}
 
