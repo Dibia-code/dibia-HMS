@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dibia HMS · Ward handoff demo</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#183033;background:#eef4f3;--teal:#075c55;--line:#cbdcd9}
+*{box-sizing:border-box}body{margin:0}header{background:#093d3a;color:white;padding:17px max(20px,calc((100vw - 1100px)/2));display:flex;justify-content:space-between;gap:16px;white-space:nowrap}
+main{max-width:1100px;margin:auto;padding:22px;display:grid;gap:16px}h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
+nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:pointer;padding:9px 15px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--teal);font-weight:600}button[aria-pressed=true],button.primary{background:var(--teal);color:white;border-color:var(--teal)}button:disabled{opacity:.55;cursor:default}
+.grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.5fr);gap:16px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px}.muted{color:#466260}.badge{font-size:.87rem;font-weight:650;width:fit-content;border-radius:5px;padding:3px 8px;background:#e5f1ef;color:#07534d}.attention{background:#fff2d4;color:#714000}.person{border-bottom:1px solid var(--line);padding-bottom:12px}.facts{display:flex;gap:10px;flex-wrap:wrap}.facts span{background:#eef4f3;padding:4px 8px;border-radius:6px}.notice{padding:11px 13px;border-left:4px solid #a6630f;background:#fff5de;color:#653800}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:4px}input,textarea{font:inherit;color:inherit;border:1px solid #94aeaa;border-radius:7px;padding:8px;width:100%;background:#fbfdfd}textarea{min-height:76px;resize:vertical}:focus-visible{outline:3px solid #14796f;outline-offset:2px}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}a{color:var(--teal)}[hidden]{display:none!important}
+@media(max-width:700px){.grid{grid-template-columns:1fr}header{white-space:normal}.fields{grid-template-columns:1fr}}
+</style>
+<header><strong>Dibia HMS · Clinical workspace</strong><span>Fictional demo</span></header>
+<main>
+<div><h1>Ward admission handoff</h1><p class="muted">Placement, nursing intake and first doctor round</p></div>
+<nav aria-label="Demo workflow">
+<button type="button" data-stage="desk">Duty desk</button>
+<button type="button" data-stage="nursing">Nursing intake</button>
+<button type="button" data-stage="doctor">Doctor round</button>
+</nav>
+<div class="grid">
+<aside class="panel" aria-label="Admission worklist">
+<h2>Medical Ward</h2>
+<div><strong>Emeka Nnamdi</strong><p class="muted">DBA-Y5T1-B7HC · Room 1 · Bed A</p></div>
+<span id="work-status" class="badge attention"></span>
+<p id="work-owner" class="muted"></p>
+<button id="resume" type="button"></button>
+</aside>
+<div class="panel">
+<section class="person" aria-label="Patient identity"><h2>Emeka Nnamdi</h2><p class="muted">DOB 22 Jan 1972 · DBA-Y5T1-B7HC</p><p class="muted">Medical Ward · Room 1 · Bed A · Admitting clinician Dr. Okafor</p></section>
+<section class="panel" id="desk">
+<h2>Placement confirmed</h2>
+<p>The duty desk recorded Dr. Okafor’s verbal admission decision and assigned Bed A.</p>
+<div class="notice" id="coverage-message" role="status"></div>
+<div class="actions"><button class="primary" id="cover" type="button">Simulate nurse coming on duty</button></div>
+</section>
+<section class="panel" id="nursing" hidden>
+<h2>Nursing intake</h2>
+<p id="nurse-status" class="muted"></p>
+<form id="intake" class="panel">
+<div class="fields">
+<label>Pulse (beats/min)<input required name="pulse" type="number" min="1" max="300"></label>
+<label>Temperature (°C)<input required name="temperature" type="number" min="25" max="50" step="0.1"></label>
+<label>Observed at (WAT)<input required name="observed" type="time"></label>
+<label>Allergy status<select name="allergy" required><option value="">Choose status</option><option>Unknown</option><option>No known allergies reported</option><option>Documented allergy</option></select></label>
+</div>
+<label>Intake and handover note<textarea name="note" required></textarea></label>
+<div class="actions"><button type="submit" class="primary">Sign nursing intake</button></div>
+</form>
+</section>
+<section class="panel" id="doctor" hidden>
+<h2>First doctor round</h2>
+<div id="clinical-handoff" aria-live="polite"></div>
+<label>Round assessment and plan<textarea id="round-note"></textarea></label>
+<button id="sign-round" class="primary" type="button">Sign round note</button>
+</section>
+<p id="save-state" class="muted" role="status"></p>
+</div>
+</div>
+<a href="/demohospital/doctor">Back to Doctor workspace</a>
+</main>
+<script type="module">
+const key = 'dibia.fictional-ward-handoff.emeka.v1';
+const get = (id) => document.getElementById(id);
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* Begin with a fresh demo. */ }
+const state = { covered: false, intake: {}, round: '', ...saved };
+let stage = 'desk';
+const form = get('intake');
+const round = get('round-note');
+const handoff = get('clinical-handoff');
+function store() {
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
+    get('save-state').textContent = 'Saved on this device · fictional demo';
+  } catch {
+    get('save-state').textContent = 'Could not save on this device. Keep this tab open.';
+  }
+}
+function show(next, resume = false) {
+  stage = next;
+  for (const button of document.querySelectorAll('[data-stage]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.stage === stage));
+    get(button.dataset.stage).hidden = button.dataset.stage !== stage;
+  }
+  get('coverage-message').textContent = state.covered
+    ? 'Nursing coverage assigned · Ada Nwosu, RN'
+    : 'No registered nurse on duty · Nursing intake outstanding · Escalation owner: duty lead';
+  get('cover').hidden = state.covered;
+  get('work-status').textContent = state.signed ? (state.roundSigned ? 'Round signed' : 'First round due') : 'Nursing intake due';
+  get('work-status').classList.toggle('attention', !state.roundSigned);
+  get('work-owner').textContent = state.signed ? 'Dr. Okafor · review signed handover' : state.covered ? 'Ada Nwosu, RN · Intake pending' : 'Duty lead · arrange registered nursing cover';
+  get('resume').textContent = state.signed ? 'Open first round' : state.covered ? 'Resume intake' : 'View coverage gap';
+  get('nurse-status').textContent = state.signed ? 'Signed by Ada Nwosu, RN' : state.covered ? 'Ada Nwosu, RN · Draft autosaves as you type' : 'Registered nursing coverage is required to complete intake.';
+  for (const control of form.elements) control.disabled = !state.covered || Boolean(state.signed);
+  get('sign-round').disabled = !round.value.trim() || Boolean(state.roundSigned);
+  round.readOnly = Boolean(state.roundSigned);
+  handoff.replaceChildren();
+  if (state.signed) {
+    const title = document.createElement('h3');
+    title.textContent = 'Signed nursing handover · Ada Nwosu, RN';
+    const facts = document.createElement('dl');
+    for (const [label, value] of [
+      ['Observed at', state.intake.observed + ' WAT'], ['Pulse', state.intake.pulse + ' beats/min'],
+      ['Temperature', state.intake.temperature + ' °C'], ['Allergies', state.intake.allergy], ['Handover', state.intake.note],
+    ]) {
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      facts.append(term, detail);
+    }
+    handoff.append(title, facts);
+  } else {
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.textContent = 'Nursing intake outstanding. Signed observations will appear here. Doctor review is available.';
+    handoff.append(notice);
+  }
+  if (resume && next === 'nursing' && state.covered && !state.signed) {
+    const field = form.elements.namedItem(state.lastField || 'pulse');
+    field?.focus();
+    if (field instanceof HTMLTextAreaElement) field.setSelectionRange(field.value.length, field.value.length);
+  }
+}
+for (const field of form.elements) if (field.name) field.value = state.intake[field.name] || '';
+round.value = state.round;
+for (const button of document.querySelectorAll('[data-stage]')) button.addEventListener('click', () => show(button.dataset.stage));
+get('cover').addEventListener('click', () => { state.covered = true; store(); show('nursing'); });
+get('resume').addEventListener('click', () => show(state.signed ? 'doctor' : state.covered ? 'nursing' : 'desk', true));
+form.addEventListener('input', (event) => {
+  if (!state.covered || state.signed || !event.target.name) return;
+  state.lastField = event.target.name;
+  state.intake[event.target.name] = event.target.value;
+  store();
+});
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!state.covered || state.signed || !form.reportValidity()) return;
+  state.signed = new Date().toISOString();
+  store();
+  show('doctor');
+});
+round.addEventListener('input', () => {
+  state.round = round.value;
+  get('sign-round').disabled = !round.value.trim();
+  store();
+});
+get('sign-round').addEventListener('click', () => {
+  if (!round.value.trim() || state.roundSigned) return;
+  state.roundSigned = new Date().toISOString();
+  store();
+  show('doctor');
+});
+show(stage);
+</script>
+</html>
