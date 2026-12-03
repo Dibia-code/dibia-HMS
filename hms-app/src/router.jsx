@@ -54,6 +54,7 @@ const guarded = (path, element, anyOf, moduleCode) => ({
 // the public marketing landing, whose CTAs route into /login and /register.
 export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, children: [
   { path: '/', element: <LandingPage /> },
+  { path: '/demo', element: <Login /> },
   { path: '/login', element: <Login /> },
   { path: '/reset-password', element: <PasswordReset /> },
   { path: '/change-password', element: <ChangePassword /> },

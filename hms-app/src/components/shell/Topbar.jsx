@@ -4,6 +4,8 @@ import { SyncChip } from './SyncChip'
 import { ProfileMenu } from './ProfileMenu'
 import { useModule } from './useModule'
 import { Button } from '../ui/Button'
+import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
+import DemoGuide from '@/features/demo/DemoGuide'
 
 export function Topbar({ onMenu, menuOpen }) {
   const { user } = useAuth()
@@ -17,6 +19,7 @@ export function Topbar({ onMenu, menuOpen }) {
       <div className="mb-module">{mod.label}</div>
       {user?.hospitalName && <div className="mb-hospital">{user.hospitalName}</div>}
       <div className="mb-right">
+        {hmsDemoModeEnabled() && <DemoGuide triggerLabel="Demo guide" />}
         <SyncChip />
         <div className="mb-who">
           <div className="n">{user?.name}</div>

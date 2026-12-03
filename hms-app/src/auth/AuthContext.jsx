@@ -4,7 +4,7 @@ import { dataBus } from '@/data/repository'
 import { hashPin } from '@/lib/pin'
 import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders } from '@/lib/deviceCredential'
-import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
+import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import { DEMO_MODULE_CODES } from '@/data/modules'
 import { permissionsFor, can as canDo, landingPath } from './permissions'
 
@@ -12,8 +12,10 @@ import { permissionsFor, can as canDo, landingPath } from './permissions'
 // Local demo mode resolves seeded staff from IndexedDB.
 
 const SESSION_KEY = 'dibia.session'
+const DEMO_SESSION_KEY = 'dibia.demo.session'
 const Ctx = createContext(null)
 const backendAuthEnabled = hmsBackendAuthEnabled
+const activeSessionKey = () => hmsDemoModeEnabled() ? DEMO_SESSION_KEY : SESSION_KEY
 function fromBackend(result) {
   const user = result?.user || {}
   return {
@@ -44,7 +46,7 @@ async function loadBackendModules(remote) {
 
 function loadSession() {
   try {
-    const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+    const session = JSON.parse(localStorage.getItem(activeSessionKey()) || 'null')
     if (!session) return null
     if (!session.hospitalId && session.pharmacyId) {
       session.hospitalId = session.pharmacyId
@@ -53,7 +55,7 @@ function loadSession() {
       delete session.pharmacyId
       delete session.pharmacySlug
       delete session.pharmacyName
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+      localStorage.setItem(activeSessionKey(), JSON.stringify(session))
     }
     return session
   } catch {
@@ -71,7 +73,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const expireSession = () => {
       sync.remote?.setAccessToken?.(null)
-      localStorage.removeItem(SESSION_KEY)
+      localStorage.removeItem(activeSessionKey())
       setSession(null)
     }
     window.addEventListener('dibia:session-expired', expireSession)
@@ -102,7 +104,7 @@ export function AuthProvider({ children }) {
           sync.remote?.setAccessToken?.(result.accessToken, next.hospitalId, next.backendBranchId)
           const moduleCodes = await loadBackendModules(sync.remote)
           next.moduleCodes = moduleCodes ?? (cached?.userId === next.userId ? cached.moduleCodes || [] : [])
-          localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+          localStorage.setItem(activeSessionKey(), JSON.stringify(next))
           setSession(next)
           setScope({ hospitalId: next.hospitalId, branchId: next.branchId })
           sync.drain()
@@ -110,7 +112,7 @@ export function AuthProvider({ children }) {
           if (!cancelled) {
             sync.remote?.setAccessToken?.(null)
             if (error.status === 401) {
-              localStorage.removeItem(SESSION_KEY)
+              localStorage.removeItem(activeSessionKey())
               setSession(null)
             } else {
               // Preserve the cached identity during a temporary outage. Data
@@ -164,7 +166,7 @@ export function AuthProvider({ children }) {
         const moduleCodes = await loadBackendModules(sync.remote)
         const cached = loadSession()
         next.moduleCodes = moduleCodes ?? (cached?.userId === next.userId ? cached.moduleCodes || [] : [])
-        localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+        localStorage.setItem(activeSessionKey(), JSON.stringify(next))
         setSession(next)
         setScope({ hospitalId: next.hospitalId, branchId: next.branchId })
         sync.drain()
@@ -213,7 +215,7 @@ export function AuthProvider({ children }) {
         permDenies: staff.permDenies || [],
         moduleCodes: hospital?.moduleCodes || (hospital?.slug === 'demohospital' ? DEMO_MODULE_CODES : undefined),
       }
-      localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+      localStorage.setItem(activeSessionKey(), JSON.stringify(next))
       setSession(next)
       setScope({ hospitalId: next.hospitalId, branchId: next.branchId })
       if (hospital) localStorage.setItem('dibia.hospital', JSON.stringify({ name: hospital.name, address: hospital.address || '' }))
@@ -234,12 +236,12 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     const id = (() => {
-      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')?.userId } catch { return null }
+      try { return JSON.parse(localStorage.getItem(activeSessionKey()) || 'null')?.userId } catch { return null }
     })()
     if (id) baseRepo.update('staff', id, { lastActiveAt: null }).catch(() => {})
     if (backendAuthEnabled()) fetch(`${apiBase()}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {})
     sync.remote?.setAccessToken?.(null)
-    localStorage.removeItem(SESSION_KEY)
+    localStorage.removeItem(activeSessionKey())
     setSession(null)
     setScope({ hospitalId: null, branchId: null })
   }, [setScope, baseRepo, sync])
@@ -266,7 +268,7 @@ export function AuthProvider({ children }) {
       const staff = await baseRepo.get('staff', session.userId)
       if (cancelled) return
       if (!staff || staff.active === false) {
-        localStorage.removeItem(SESSION_KEY)
+        localStorage.removeItem(activeSessionKey())
         setSession(null)
         setScope({ hospitalId: null, branchId: null })
         return
@@ -279,7 +281,7 @@ export function AuthProvider({ children }) {
         if (!prev) return prev
         if (same(prev.roles, roles) && same(prev.permGrants || [], grants) && same(prev.permDenies || [], denies)) return prev
         const next = { ...prev, roles, permGrants: grants, permDenies: denies }
-        localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+        localStorage.setItem(activeSessionKey(), JSON.stringify(next))
         return next
       })
     }
@@ -303,7 +305,7 @@ export function AuthProvider({ children }) {
       setSession((previous) => {
         if (!previous || previous.moduleCodes?.length === moduleCodes.length && moduleCodes.every((code) => previous.moduleCodes.includes(code))) return previous
         const next = { ...previous, moduleCodes }
-        localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+        localStorage.setItem(activeSessionKey(), JSON.stringify(next))
         return next
       })
     }
@@ -340,7 +342,7 @@ export function AuthProvider({ children }) {
             same(previous.permDenies, next.permDenies) &&
             same(previous.moduleCodes, next.moduleCodes)
           ) return previous
-          localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+          localStorage.setItem(activeSessionKey(), JSON.stringify(next))
           return next
         })
       } catch {
@@ -365,7 +367,7 @@ export function AuthProvider({ children }) {
     setSession((prev) => {
       if (!prev) return prev
       const next = { ...prev, ...patch }
-      localStorage.setItem(SESSION_KEY, JSON.stringify(next))
+      localStorage.setItem(activeSessionKey(), JSON.stringify(next))
       return next
     })
   }, [])

@@ -1,0 +1,21 @@
+export const DEMO_ROLES = [
+  { id: 'st_h_admin', label: 'Hospital Admin', email: 'admin@demohospital.ng', note: 'Set up the hospital, manage staff and review operations', route: 'dashboard' },
+  { id: 'st_h_recep', label: 'Receptionist', email: 'reception@demohospital.ng', note: 'Register patients and manage appointments and queue', route: 'reception' },
+  { id: 'st_h_cash', label: 'Cashier', email: 'cashier@demohospital.ng', note: 'Review bills and record patient payments', route: 'cashier' },
+  { id: 'st_h_pharm', label: 'Pharmacist', email: 'pharmacy@demohospital.ng', note: 'Manage medicine stock and dispense prescriptions', route: 'inventory' },
+  { id: 'st_h_doctor', label: 'Doctor', email: 'doctor@demohospital.ng', note: 'Review patients and clinical work', route: 'doctor' },
+]
+
+export const DEMO_TOUR = [
+  { title: 'Start as the hospital admin', detail: 'Review the hospital overview and its current activity.', role: 'st_h_admin', route: 'dashboard', action: 'Open dashboard' },
+  { title: 'Set up the hospital', detail: 'Review departments, workspace settings and hospital preferences.', role: 'st_h_admin', route: 'settings', action: 'Open settings' },
+  { title: 'Manage staff access', detail: 'Review staff roles, permissions and account status.', role: 'st_h_admin', route: 'staff', action: 'Open staff' },
+  { title: 'Review device access', detail: 'See how hospital admins review and manage device access.', role: 'st_h_admin', route: 'devices', action: 'Open devices' },
+  { title: 'Register a patient', detail: 'Use reception to find or register a patient and start a visit.', role: 'st_h_recep', route: 'reception', action: 'Open reception' },
+  { title: 'Follow a patient through the queue', detail: 'Review patient flow between reception, clinical care and other departments.', role: 'st_h_recep', route: 'queue', action: 'Open queue' },
+  { title: 'Review a clinical visit', detail: 'Open the doctor workspace to review patient visits and clinical records.', role: 'st_h_doctor', route: 'doctor', action: 'Open doctor workspace' },
+  { title: 'Manage medicine stock', detail: 'Review the sample medicines and inventory levels.', role: 'st_h_pharm', route: 'inventory', action: 'Open inventory' },
+  { title: 'Dispense a prescription', detail: 'Open the pharmacy dispensing workflow and review pending prescriptions.', role: 'st_h_pharm', route: 'dispensing', action: 'Open dispensing' },
+  { title: 'Review bills and payments', detail: 'Use the cashier workspace to review bills and sample payment records.', role: 'st_h_cash', route: 'cashier', action: 'Open cashier' },
+  { title: 'Explore reports', detail: 'Return to the admin role and review operational reports.', role: 'st_h_admin', route: 'reports', action: 'Open reports' },
+]

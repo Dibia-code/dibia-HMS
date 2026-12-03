@@ -7,16 +7,9 @@ import { Icon } from '@/components/Icon'
 import LegalFooter from '@/components/LegalFooter'
 import { apiBase } from '@/lib/apiBase'
 import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
-
-const DEMO = [
-  { id: 'st_h_admin', label: 'Hospital Admin', note: 'Demo Hospital workspace' },
-  { id: 'st_h_recep', label: 'Receptionist', note: 'Register patients and manage queue' },
-  { id: 'st_h_cash', label: 'Cashier', note: 'Collect patient payments' },
-  { id: 'st_h_pharm', label: 'Pharmacist', note: 'Dispense prescriptions and manage stock' },
-  { id: 'st_h_doctor', label: 'Doctor', note: 'Review patients and clinical work' },
-]
+import DemoGuide from '@/features/demo/DemoGuide'
+import { DEMO_ROLES } from '@/features/demo/demoData'
 const backendAuthEnabled = hmsBackendAuthEnabled
-const demoAccessEnabled = () => !backendAuthEnabled() && (import.meta.env.DEV || hmsDemoModeEnabled())
 
 export default function Login() {
   const { login, loginDemoAccount, isAuthed, user, landingPath: currentLanding } = useAuth()
@@ -34,6 +27,7 @@ export default function Login() {
   const [resetError, setResetError] = useState('')
   const [resetNotice, setResetNotice] = useState('')
   const [resetBusy, setResetBusy] = useState(false)
+  const [demoRoleId, setDemoRoleId] = useState(DEMO_ROLES[0].id)
   const hospital = (() => {
     try { return JSON.parse(localStorage.getItem('dibia.hospital') || localStorage.getItem('dibia.facility') || 'null') } catch { return null }
   })()
@@ -41,7 +35,7 @@ export default function Login() {
 
   // Already signed in? Skip the form.
   useEffect(() => {
-    if (isAuthed && user?.hospitalSlug) {
+    if (!demoMode && isAuthed && user?.hospitalSlug) {
       if (user.mustChangePassword && !user.passwordChangeSkipped) {
         navigate('/change-password', { replace: true })
         return
@@ -49,7 +43,7 @@ export default function Login() {
       navigate(`/${user.hospitalSlug}/${currentLanding()}`, { replace: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthed])
+  }, [isAuthed, demoMode])
 
   async function submit(nextEmail) {
     const em = (nextEmail ?? email).trim().toLowerCase()
@@ -85,19 +79,30 @@ export default function Login() {
     }
   }
 
-  async function submitDemo(staffId) {
+  async function submitDemo(staffId, route) {
     setBusy(true)
     setError('')
     try {
       const session = await loginDemoAccount(staffId)
-      const perms = permissionsFor(session.roles)
-      const landing = landingPath(perms)
       toast.success(`Welcome to the demo, ${session.name.split(' ')[0]}`)
-      navigate(`/${session.hospitalSlug}/${landing}`, { replace: true })
+      const destination = route || landingPath(permissionsFor(session.roles))
+      navigate(`/${session.hospitalSlug}/${destination}`, { replace: true })
     } catch (err) {
       setError(err.message || 'Could not open the demo account')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function copyDemoEmail() {
+    const account = DEMO_ROLES.find((role) => role.id === demoRoleId)
+    if (!account) return
+    try {
+      await navigator.clipboard.writeText(account.email)
+      toast.success('Demo email copied')
+    } catch {
+      setEmail(account.email)
+      toast.info('Demo email added to the sign-in field')
     }
   }
 
@@ -133,115 +138,67 @@ export default function Login() {
           </span>
           <span className="name">Dibia</span>
         </div>
-        <h1>Sign in</h1>
-        <div className="sub">{hospital?.name ? hospital.name : 'Hospital management that keeps working offline.'}</div>
+        <h1>{demoMode ? 'Explore Dibia HMS' : 'Sign in'}</h1>
+        <div className="sub">{demoMode ? 'Choose a sample role and explore the hospital workflows.' : hospital?.name ? hospital.name : 'Hospital management that keeps working offline.'}</div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-        >
-          <Field label="Phone number or email" htmlFor="email" error={error}>
-            <Input
-              id="email"
-              type="text"
-              inputMode="email"
-              autoComplete="username"
-              placeholder="0803 000 0000 or you@hospital.ng"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoFocus
-            />
-          </Field>
-          <Field label={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'} htmlFor="password" hint={backendAuthEnabled() ? 'New staff use the temporary access code from their admin. Change it with Forgot password.' : 'Use any password or PIN in this preview.'}>
-            <div className="password-input-wrap">
-              <Input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((visible) => !visible)}
-              >
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
-            </div>
-          </Field>
-          <div style={{ textAlign: 'right', marginTop: -6, marginBottom: 12 }}>
-            <Button type="button" variant="quiet" size="sm" onClick={() => { setResetEmail(email.includes('@') ? email.trim() : ''); setResetError(''); setResetNotice(''); setForgot(true) }}>Forgot your password or PIN?</Button>
-          </div>
-          <Button variant="primary" size="lg" type="submit" block disabled={busy}>
-            {busy ? 'Signing in...' : 'Sign in'}
-          </Button>
-        </form>
+        <>
+            {demoMode && <section className="demo-entry" aria-label="Demo sign in">
+              <div>
+                <div className="section-label">Preview the hospital</div>
+                <p>Choose a role to open the matching workspace. Demo records stay in this browser and do not sync to a real hospital.</p>
+              </div>
+              <Field label="Demo role" htmlFor="demo-role">
+                <select id="demo-role" value={demoRoleId} onChange={(event) => setDemoRoleId(event.target.value)}>
+                  {DEMO_ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+                </select>
+              </Field>
+              <div className="demo-login-account">
+                <span><span className="demo-login-label">Email</span><code>{DEMO_ROLES.find((role) => role.id === demoRoleId)?.email}</code></span>
+                <Button variant="quiet" size="sm" onClick={copyDemoEmail}>Copy</Button>
+              </div>
+              <p className="demo-password-note">No password is needed for this browser-only guest preview.</p>
+              <p className="demo-role-description">{DEMO_ROLES.find((role) => role.id === demoRoleId)?.note}</p>
+              <div className="demo-login-actions">
+                <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
+                <DemoGuide autoOpen={new URLSearchParams(location.search).get('guide') === '1'} />
+              </div>
+            </section>}
+            {!demoMode && <form onSubmit={(e) => { e.preventDefault(); submit() }}>
+              <Field label="Phone number or email" htmlFor="email" error={error}>
+                <Input id="email" type="text" inputMode="email" autoComplete="username" placeholder="0803 000 0000 or you@hospital.ng" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+              </Field>
+              <Field label={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'} htmlFor="password" hint={backendAuthEnabled() ? 'New staff use the temporary access code from their admin. Change it with Forgot password.' : 'Use any password or PIN in this preview.'}>
+                <div className="password-input-wrap">
+                  <Input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder={backendAuthEnabled() ? 'Access code or password' : 'Password or PIN'} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? 'Hide' : 'Show'}</button>
+                </div>
+              </Field>
+              <div style={{ textAlign: 'right', marginTop: -6, marginBottom: 12 }}>
+                <Button type="button" variant="quiet" size="sm" onClick={() => { setResetEmail(email.includes('@') ? email.trim() : ''); setResetError(''); setResetNotice(''); setForgot(true) }}>Forgot your password or PIN?</Button>
+              </div>
+              <Button variant="primary" size="lg" type="submit" block disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</Button>
+            </form>}
 
-        {hospital && (
-          <div className="addr">
-            <b>{hospital.name}</b>{hospital.address ? <><br />{hospital.address}</> : null}
-          </div>
-        )}
-        {forgot && (
-          <Modal title="Reset your password" onClose={() => setForgot(false)} labelledBy="forgot-title" actions={<><Button variant="quiet" onClick={() => setForgot(false)}>Close</Button><Button variant="primary" disabled={resetBusy || !resetEmail.trim()} onClick={sendPasswordReset}>{resetBusy ? 'Sending...' : 'Send reset link'}</Button></>}>
-            <p>Enter the email address on your staff account. We will email a secure link to reset its password. The same reset works for hospital admins and staff.</p>
-            <Field label="Account email" htmlFor="reset-email"><Input id="reset-email" type="email" autoComplete="email" value={resetEmail} onChange={(event) => setResetEmail(event.target.value)} placeholder="you@hospital.ng" /></Field>
-            {resetError && <div role="alert" style={{ color: 'var(--critical)', fontSize: 13 }}>{resetError}</div>}
-            {resetNotice && <div role="status" className="text-muted">{resetNotice}</div>}
-          </Modal>
-        )}
-        <div className="foot">
-          New hospital? <Link to="/register">Create an account</Link>
-        </div>
+            {!demoMode && hospital && <div className="addr"><b>{hospital.name}</b>{hospital.address ? <><br />{hospital.address}</> : null}</div>}
+            {forgot && (
+              <Modal title="Reset your password" onClose={() => setForgot(false)} labelledBy="forgot-title" actions={<><Button variant="quiet" onClick={() => setForgot(false)}>Close</Button><Button variant="primary" disabled={resetBusy || !resetEmail.trim()} onClick={sendPasswordReset}>{resetBusy ? 'Sending...' : 'Send reset link'}</Button></>}>
+                <p>Enter the email address on your staff account. We will email a secure link to reset its password. The same reset works for hospital admins and staff.</p>
+                <Field label="Account email" htmlFor="reset-email"><Input id="reset-email" type="email" autoComplete="email" value={resetEmail} onChange={(event) => setResetEmail(event.target.value)} placeholder="you@hospital.ng" /></Field>
+                {resetError && <div role="alert" style={{ color: 'var(--critical)', fontSize: 13 }}>{resetError}</div>}
+                {resetNotice && <div role="status" className="text-muted">{resetNotice}</div>}
+              </Modal>
+            )}
+            {!demoMode && <div className="foot">New hospital? <Link to="/register">Create an account</Link></div>}
+            {!demoMode && <div className="demo-entry">
+              <div>
+                <div className="section-label">Want to look around first?</div>
+                <p>Explore the sample hospital as a guest. Demo data stays in this browser.</p>
+              </div>
+              <a className="btn btn-amber" href="/demo">Preview demo</a>
+            </div>}
+            {demoMode && <p className="foot"><a href="/login">Return to hospital sign in</a></p>}
+        </>
         <LegalFooter />
-
-        {!demoMode && <div className="demo-entry">
-          <div>
-            <div className="section-label">Demo Hospital</div>
-            <p>Open the offline showcase with its own demo accounts and synthetic hospital records.</p>
-          </div>
-          <Button variant="amber" block type="button" disabled={busy} onClick={() => navigate('/login?demo=1')}>
-            Switch to demo
-          </Button>
-        </div>}
-
-        {demoAccessEnabled() && <div className="demo-entry">
-          <div>
-            <div className="section-label">Preview the platform</div>
-            <p>Explore Demo Hospital with no email or password. The regular sign-in form above remains available for staff accounts.</p>
-          </div>
-          <Button variant="amber" block type="button" disabled={busy} onClick={() => submitDemo('st_h_admin')}>
-            {busy ? 'Opening demo...' : 'Explore Demo Hospital'}
-          </Button>
-        </div>}
-
-        {!backendAuthEnabled() && import.meta.env.DEV && <div className="mt-3">
-          <div className="section-label" style={{ margin: '0 0 8px' }}>Demo accounts</div>
-          <div className="grid" style={{ gap: 8 }}>
-            {DEMO.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                className="row-line"
-                style={{ padding: '8px 14px', minHeight: 56, border: '1px solid var(--hairline)', borderRadius: 'var(--r-btn)', background: 'var(--surface)', cursor: 'pointer', textAlign: 'left', color: 'inherit' }}
-                onClick={() => submitDemo(d.id)}
-                disabled={busy}
-              >
-                <span className="grow">
-                  <span className="r-title">{d.label}</span>
-                  <span className="r-sub">{d.note}</span>
-                </span>
-                <Icon name="arrowRight" />
-              </button>
-            ))}
-          </div>
-        </div>}
       </div>
     </div>
   )

@@ -172,14 +172,24 @@ export async function ensureHospitalSeed() {
 export async function ensureHospitalDemoStaff() {
   const db = await getDB()
   if (!(await db.get('hospitals', HOSPITAL_ID))) return false
-  const existing = await db.get('staff', 'st_h_doctor')
-  const roleId = 'st_h_doctor__doctor'
-  const role = await db.get('staff_roles', roleId)
-  if (existing && role) return false
-
+  const accounts = [
+    { staff: { id: 'st_h_admin', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true }, role: ROLE.FACILITY_ADMIN },
+    { staff: { id: 'st_h_recep', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true }, role: ROLE.RECEPTIONIST },
+    { staff: { id: 'st_h_cash', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true }, role: ROLE.CASHIER },
+    { staff: { id: 'st_h_pharm', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true }, role: ROLE.PHARMACIST },
+    { staff: { id: 'st_h_doctor', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true }, role: ROLE.DOCTOR },
+  ]
+  const missingStaff = []
+  const missingRoles = []
+  for (const account of accounts) {
+    if (!(await db.get('staff', account.staff.id))) missingStaff.push(account.staff)
+    const roleId = `${account.staff.id}__${account.role}`
+    if (!(await db.get('staff_roles', roleId))) missingRoles.push({ id: roleId, staffId: account.staff.id, role: account.role })
+  }
+  if (!missingStaff.length && !missingRoles.length) return false
   const tx = db.transaction(['staff', 'staff_roles'], 'readwrite')
-  if (!existing) await tx.objectStore('staff').put({ id: 'st_h_doctor', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true })
-  if (!role) await tx.objectStore('staff_roles').put({ id: roleId, staffId: 'st_h_doctor', role: ROLE.DOCTOR })
+  for (const staff of missingStaff) await tx.objectStore('staff').put(staff)
+  for (const role of missingRoles) await tx.objectStore('staff_roles').put(role)
   await tx.done
   return true
 }

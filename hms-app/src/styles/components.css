@@ -375,6 +375,32 @@
 .demo-entry { display: grid; gap: 12px; margin-top: 18px; padding: 16px; border: 1px solid var(--accent-tint); border-radius: var(--r-card); background: var(--accent-tint); }
 .demo-entry .section-label { margin: 0 0 4px; color: var(--teal-dark); }
 .demo-entry p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted-1); }
+.demo-data-notice { margin: 18px 0; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); color: var(--muted-1); font-size: 13px; line-height: 1.5; }
+.demo-login-error { margin: 12px 0; color: var(--critical); font-size: 13px; }
+.demo-role-list { display: grid; gap: 10px; }
+.demo-role-option { width: 100%; padding: 14px; text-align: left; cursor: pointer; }
+.demo-role-option:disabled { cursor: progress; opacity: 0.65; }
+.demo-role-option .grow { display: grid; gap: 4px; }
+.demo-role-option .r-title { color: var(--slate); font-weight: 600; }
+.demo-role-option .r-sub { color: var(--muted-2); font-size: 13px; }
+.demo-role-description { margin: -4px 0 0; color: var(--muted-2); font-size: 13px; }
+.demo-login-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.demo-login-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-btn); background: var(--surface); }
+.demo-login-account > span { display: grid; gap: 4px; min-width: 0; }
+.demo-login-label { color: var(--muted-2); font-size: 11px; }
+.demo-login-account code { color: var(--slate); font-size: 13px; overflow-wrap: anywhere; }
+.demo-password-note { margin: -4px 0 0; color: var(--muted-2); font-size: 12px; }
+.demo-tour-list { display: grid; gap: 10px; max-height: min(60vh, 620px); overflow: auto; }
+.demo-tour-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px; border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.demo-tour-step { flex: 0 0 auto; padding-top: 2px; color: var(--teal); font-size: 12px; font-weight: 700; }
+.demo-tour-item h3 { margin: 0 0 5px; font-size: 15px; }
+.demo-tour-item p { margin: 0 0 6px; color: var(--muted-1); font-size: 13px; line-height: 1.5; }
+.demo-tour-item .btn { flex: 0 0 auto; }
+.demo-account-list { margin-top: 20px; }
+.demo-account-list h3 { margin-bottom: 5px; }
+.demo-account-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--hairline); }
+.demo-account-row > div { display: grid; gap: 3px; min-width: 0; }
+.demo-account-row span, .demo-account-row small { color: var(--muted-2); font-size: 12px; overflow-wrap: anywhere; }
 
 /* --------------------------------------------------------------------- Grid */
 .grid { display: grid; gap: 16px; }
