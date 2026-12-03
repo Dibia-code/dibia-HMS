@@ -25,6 +25,7 @@ export default function QueuePage() {
   const admissionsView = params.get('view') === 'admissions'
   const [admitting, setAdmitting] = useState(null)
   const [ward, setWard] = useState('')
+  const wardSpaces = config.wards.find((item) => item.name === ward.trim())?.spaces || []
   const [bed, setBed] = useState('')
   const [decisionBy, setDecisionBy] = useState('')
   const [savingAdmission, setSavingAdmission] = useState(false)
@@ -216,8 +217,8 @@ export default function QueuePage() {
           <p className="mb-2">Use this after the clinical decision to admit. You can record a verbal handover and add the placement when a space is available.</p>
           {admitting.type !== 'inpatient' && <p className="mb-2">Configured admission and stay charges start when the admission is recorded.</p>}
           <Field label="Admitting clinician (if known)" htmlFor="admission-clinician"><Input id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
-          <Field label="Ward or room (if assigned)" htmlFor="ward"><Input id="ward" value={ward} onChange={(e) => setWard(e.target.value)} /></Field>
-          <Field label="Bed or space (if assigned)" htmlFor="admission-bed"><Input id="admission-bed" value={bed} onChange={(e) => setBed(e.target.value)} /></Field>
+          <Field label="Ward or room (if assigned)" htmlFor="ward"><Input id="ward" list="admission-wards" value={ward} onChange={(e) => setWard(e.target.value)} /><datalist id="admission-wards">{config.wards.map((item) => <option key={item.id} value={item.name} />)}</datalist></Field>
+          <Field label="Bed or space (if assigned)" htmlFor="admission-bed"><Input id="admission-bed" list="admission-spaces" value={bed} onChange={(e) => setBed(e.target.value)} /><datalist id="admission-spaces">{wardSpaces.map((space) => <option key={space} value={space} />)}</datalist></Field>
         </Modal>
       )}
 

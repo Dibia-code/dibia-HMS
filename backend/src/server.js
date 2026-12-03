@@ -198,7 +198,7 @@ app.get('/health', (_req, res) => res.json({ ok: true, service: 'dibia-hms-backe
 app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
   const result = await query('select value from public.hospital_settings where hospital_id=$1', [req.auth.tenantId])
   const settings = result.rows[0]?.value || {}
-  res.json({ settings: { pharmacyCollectPayments: settings.pharmacyCollectPayments !== false, doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '' } })
+  res.json({ settings: { pharmacyCollectPayments: settings.pharmacyCollectPayments !== false, doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '', wards: Object.values(settings.wards || {}) } })
 }))
 app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
   const settings = {}
@@ -225,7 +225,49 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
   if (Object.hasOwn(settings, 'doctorTeamLink')) audit.doctorTeamLinkConfigured = Boolean(settings.doctorTeamLink)
   await recordAudit(req.auth.tenantId, req.auth.sub, 'settings.hospital.updated', 'hospital_settings', req.auth.tenantId, audit)
   const saved = result.rows[0]?.value || {}
-  res.json({ settings: { pharmacyCollectPayments: saved.pharmacyCollectPayments !== false, doctorTeamLink: typeof saved.doctorTeamLink === 'string' ? saved.doctorTeamLink : '' } })
+  res.json({ settings: { pharmacyCollectPayments: saved.pharmacyCollectPayments !== false, doctorTeamLink: typeof saved.doctorTeamLink === 'string' ? saved.doctorTeamLink : '', wards: Object.values(saved.wards || {}) } })
+}))
+app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
+  const { id } = req.params
+  const { name, spaces, leadId } = req.body || {}
+  const { tenantId, sub, roles } = req.auth
+  const admin = roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))
+  if (!admin && !roles.includes('nurse')) return apiError(res, 'Ward settings access required', 403)
+  const cleanName = typeof name === 'string' ? name.trim() : ''
+  const cleanSpaces = Array.isArray(spaces) ? spaces.map((space) => typeof space === 'string' ? space.trim() : '') : null
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !cleanName || cleanName.length > 80 || !cleanSpaces || cleanSpaces.length > 200 ||
+      cleanSpaces.some((space) => !space || space.length > 80) ||
+      new Set(cleanSpaces.map((space) => space.toLowerCase())).size !== cleanSpaces.length ||
+      (leadId != null && (typeof leadId !== 'string' || leadId.length > 100))) {
+    return apiError(res, 'Enter a ward name and unique room or bed labels', 400)
+  }
+  const result = await transaction(async (client) => {
+    await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
+    const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
+    const value = rows[0]?.value || {}
+    const wards = value.wards || {}
+    const previous = wards[id]
+    if (!admin && previous?.leadId !== sub) return { status: 403, error: 'Only the assigned ward lead can edit this ward' }
+    const nextLead = admin ? leadId || null : previous.leadId
+    if (admin && nextLead) {
+      const eligible = await client.query("select 1 from public.profiles where hospital_id=$1 and id::text=$2 and active and 'nurse'=any(roles)", [tenantId, nextLead])
+      if (!eligible.rowCount) return { status: 400, error: 'Choose an active nursing account in this hospital' }
+    }
+    if (Object.values(wards).some((ward) => ward.id !== id && ward.name.toLowerCase() === cleanName.toLowerCase())) {
+      return { status: 409, error: 'A ward already uses this name' }
+    }
+    const ward = { id, name: cleanName, spaces: cleanSpaces, leadId: nextLead }
+    const nextWards = { ...wards, [id]: ward }
+    await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify({ ...value, wards: nextWards })])
+    return { ward, settings: { ...value, wards: Object.values(nextWards) } }
+  })
+  if (result.error) return apiError(res, result.error, result.status)
+  await recordAudit(tenantId, sub, 'settings.ward.updated', 'hospital_settings', id, { ward: result.ward.name, leadId: result.ward.leadId })
+  res.json({ settings: {
+    pharmacyCollectPayments: result.settings.pharmacyCollectPayments !== false,
+    doctorTeamLink: result.settings.doctorTeamLink || '',
+    wards: result.settings.wards,
+  } })
 }))
 app.get('/health/ready', asyncRoute(async (_req, res) => {
   const checks = await Promise.allSettled([checkSupabaseDatabase(), supabaseAuthReady(), (async () => { const result = await query("select exists(select 1 from public.profiles where active and roles @> array['platform_super_admin']::text[]) as ready"); return result.rows[0].ready })()])

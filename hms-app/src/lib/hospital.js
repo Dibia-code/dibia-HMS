@@ -54,6 +54,7 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     notifyLowStock: source.notifyLowStock ?? base.notifyLowStock,
     pharmacyCollectPayments: source.pharmacyCollectPayments ?? base.pharmacyCollectPayments,
     doctorTeamLink: source.doctorTeamLink || '',
+    wards: Array.isArray(source.wards) ? source.wards : [],
     paymentMethods: { ...base.paymentMethods, ...(source.paymentMethods || {}) },
     receipt: { ...base.receipt, ...(source.receipt || {}) },
     offline: { ...base.offline, ...(source.offline || {}) },

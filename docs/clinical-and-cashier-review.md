@@ -36,3 +36,13 @@
 - A doctor sees a visit assigned to another doctor only through an explicitly authorised coverage workflow. The assigned patient's admission appears in the ward list.
 - The owner can trace a recorded collection to its desk, branch and collector, and reconcile refunds separately from HMO or credit balances.
 - Test these scenarios with staff at the first private hospital, including an interruption, a shift change without a nurse present, and two staff working from the same workstation.
+
+## Ward setup and Nigerian staff titles
+
+The owner or hospital administrator creates wards and configures room and bed labels. They can appoint an active nursing account as ward lead after checking the person's registration and current licence. The assigned lead can edit the details of that ward. Ward leadership is an assignment in Dibia, and the staff member can separately hold a professional appointment such as Chief Nursing Officer or Nursing Officer in Charge. The facility retains responsibility for verifying credentials.
+
+Staff administration now shows professional title and workspace roles separately. Selecting House Officer, Medical Officer, Resident Doctor, Registrar, Senior Registrar, Consultant, or a nursing title does not automatically grant clinical rights. House Officer should be a supervised workflow at an accredited training institution. A Healthcare Assistant (Auxiliary) or Ward Clerk should have a support workspace limited to delegated operational tasks. A separate nursing workflow should maintain named ownership for assessments, nursing intake, and sign-off. If no registered nurse is available, record the coverage gap, route operational placement to authorised duty staff, and escalate the outstanding clinical work through facility policy. A title and licensing record do not replace local approval or credential checks.
+
+Room and bed labels now appear as admission suggestions. This is the configuration stage. Stable bed identifiers, live occupancy, transfer history, shift-level clinical cover, support-only permissions, training supervision, and licence verification remain planned. Admission placement continues to allow manual labels and an unassigned state.
+
+Sources: [MDCN guidance for House Officers](https://mdcn.gov.ng/page/recent-news/press-release-on-professional-ethics-for-house-officers), [NMCN registration](https://www.nmcn.gov.ng/unitreg.html), [NMCN licensing](https://www.nmcn.gov.ng/licensing.html), [National Orthopaedic Hospital Benin staffing cadres](https://nohbenin.gov.ng/careers.php), and [Federal Teaching Hospital Ido Ekiti recruitment](https://fethi.gov.ng/docs/fethi2025advert.pdf).

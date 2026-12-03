@@ -25,6 +25,7 @@ export default function DoctorPage() {
   const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
   const { data: prescriptions } = useLiveQuery(() => repo.list('prescriptions'), [repo])
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
+  const { data: staffRoles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
 
   const patientById = useMemo(() => new Map((patients || []).map((item) => [item.id, item])), [patients])
   const queue = useMemo(
@@ -36,12 +37,17 @@ export default function DoctorPage() {
     [prescriptions, user, isAdmin],
   )
   const worklist = queue.filter((visit) => (visit.type === 'inpatient') === showWard)
-  const doctors = (staff || []).filter((member) => member.active !== false && (member.profession || '').toLowerCase().includes('doctor'))
+  const doctorIds = new Set((staffRoles || []).filter((link) => link.role === ROLE.DOCTOR).map((link) => link.staffId))
+  const doctors = (staff || []).filter((member) => member.active !== false && doctorIds.has(member.id))
 
   usePageHeader(
     { title: 'Doctor workspace', subtitle: `${user?.hospitalName || 'Hospital'} · clinical work at a glance` },
     [user?.hospitalName],
   )
+
+  if (!isAdmin && !user?.roles?.includes(ROLE.DOCTOR)) {
+    return <EmptyState icon="activity" title="Doctor workspace access required" />
+  }
 
   return (
     <>

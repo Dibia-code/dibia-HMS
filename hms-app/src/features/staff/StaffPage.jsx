@@ -14,6 +14,18 @@ import {
   Avatar, RoleBadges, Pill, FormPanel, FormGrid, Field, Input, Select, Switch, RoleChipPicker,
 } from '@/components'
 
+const STAFF_TITLES = [
+  'House Officer', 'Medical Officer', 'Senior Medical Officer', 'Resident Doctor',
+  'Registrar', 'Senior Registrar', 'Consultant',
+  'Registered Nurse (RN)', 'Registered Midwife (RM)', 'Nursing Officer II', 'Nursing Officer I',
+  'Senior Nursing Officer', 'Principal Nursing Officer', 'Assistant Chief Nursing Officer',
+  'Chief Nursing Officer', 'Assistant Director of Nursing', 'Deputy Director of Nursing',
+  'Director of Nursing Services', 'Healthcare Assistant (Auxiliary)', 'Ward Clerk',
+  'Community Health Officer (CHO)', 'Community Health Extension Worker (CHEW)',
+  'Junior Community Health Extension Worker (JCHEW)', 'Medical Laboratory Scientist',
+  'Medical Laboratory Technician', 'Pharmacist', 'Pharmacy Technician',
+]
+
 const emptyDraft = () => ({ id: null, firstName: '', surname: '', otherNames: '', profession: '', email: '', phone: '', branchId: '', active: true, roleSlugs: [], permGrants: [], permDenies: [], pin: '', accessCode: '', needsAccount: false, createDeviceLink: false, deviceName: '' })
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const backendAuthEnabled = hmsBackendAuthEnabled
@@ -218,7 +230,7 @@ export default function StaffPage() {
               <Field label="First name" htmlFor="s-first" error={errors.name}><Input id="s-first" value={draft.firstName} onChange={(e) => set('firstName', e.target.value)} /></Field>
               <Field label="Surname" htmlFor="s-surname"><Input id="s-surname" value={draft.surname} onChange={(e) => set('surname', e.target.value)} /></Field>
               <Field label="Other names" htmlFor="s-other"><Input id="s-other" value={draft.otherNames} onChange={(e) => set('otherNames', e.target.value)} /></Field>
-              <Field label="Professional title" htmlFor="s-profession" hint="For example doctor, nurse, pharmacist"><Input id="s-profession" value={draft.profession} onChange={(e) => set('profession', e.target.value)} placeholder="e.g. Doctor" /></Field>
+              <Field label="Professional title" htmlFor="s-profession" hint="Choose a suggested title or enter the staff member’s appointment. Workspace roles control access separately."><Input id="s-profession" list="staff-titles" value={draft.profession} onChange={(e) => set('profession', e.target.value)} placeholder="e.g. Medical Officer" /><datalist id="staff-titles">{STAFF_TITLES.map((title) => <option value={title} key={title} />)}</datalist></Field>
               <Field label="Email" htmlFor="s-email" error={errors.email}>
                 <Input id="s-email" type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} placeholder="name@hospital.ng" />
               </Field>
@@ -329,7 +341,8 @@ export default function StaffPage() {
             },
             { key: 'phone', header: 'Phone', render: (r) => r.phone || '—' },
             { key: 'branchId', header: 'Branch', render: (r) => branchName(r.branchId) },
-            { key: 'roles', header: 'Roles', render: (r) => <RoleBadges roles={r.roles} /> },
+            { key: 'profession', header: 'Professional title', render: (r) => r.profession || '—' },
+            { key: 'roles', header: 'Workspace roles', render: (r) => <RoleBadges roles={r.roles} /> },
             {
               key: 'status',
               header: 'Status',

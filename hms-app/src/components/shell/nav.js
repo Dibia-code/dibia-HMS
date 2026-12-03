@@ -27,6 +27,7 @@ export const NAV = [
     module: 'clinical',
     label: 'Clinical',
     items: [
+      { to: 'ward-settings', label: 'Ward settings', icon: 'settings', perm: [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW] },
       { to: 'doctor', label: 'Doctor workspace', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
     ],
   },
@@ -106,6 +107,8 @@ export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCol
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
+    if (it.to === 'doctor' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('doctor')) return false
+    if (it.to === 'ward-settings' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('nurse')) return false
     if (!can(it.perm)) return false
     if (it.to === 'cashier' && !can(PERM.BILLING_VIEW)) return false
     if (!pharmacyCollectPayments && !can(PERM.SETTINGS_MANAGE) && pharmacyStaff && ['pos', 'refund', 'cashier'].includes(it.to)) return false
