@@ -46,3 +46,11 @@ Staff administration now shows professional title and workspace roles separately
 Room and bed labels now appear as admission suggestions. This is the configuration stage. Stable bed identifiers, live occupancy, transfer history, shift-level clinical cover, support-only permissions, training supervision, and licence verification remain planned. Admission placement continues to allow manual labels and an unassigned state.
 
 Sources: [MDCN guidance for House Officers](https://mdcn.gov.ng/page/recent-news/press-release-on-professional-ethics-for-house-officers), [NMCN registration](https://www.nmcn.gov.ng/unitreg.html), [NMCN licensing](https://www.nmcn.gov.ng/licensing.html), [National Orthopaedic Hospital Benin staffing cadres](https://nohbenin.gov.ng/careers.php), and [Federal Teaching Hospital Ido Ekiti recruitment](https://fethi.gov.ng/docs/fethi2025advert.pdf).
+
+### Demo decision: staffing and shift handover
+
+- Staff and ward setup: keep verified nursing credentials, staff membership, ward assignment, and actual duty coverage distinct. Show the next rostered RN and expected shift start in WAT when known.
+- Admissions and support: preserve placement and allow authorised staff to send operational notes under their own name and role in both staffing scenarios. Doctor review remains available while nursing intake is open.
+- Nursing worklist: keep the duty lead responsible while the rostered RN is off duty. At confirmed handover, route the open intake to the incoming authorised RN. A scheduled start alone does not confirm cover. Keep escalation with the duty lead if no eligible RN is confirmed.
+- Doctor worklist: show the coverage gap and any shared support note separately from signed nursing observations. A signed doctor round does not close outstanding nursing intake.
+- The standalone prototype shows a fictional roster and a manual shift handover. Automatic routing requires live roster, credential, ward assignment and task services.

@@ -18,7 +18,7 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 </nav>
 <nav aria-label="Demo workflow">
 <button type="button" data-stage="desk">Duty desk</button>
-<button type="button" data-stage="support" id="support-tab" hidden>Support handover</button>
+<button type="button" data-stage="support" id="support-tab">Support handover</button>
 <button type="button" data-stage="nursing" id="nursing-tab">Nursing intake</button>
 <button type="button" data-stage="doctor">Doctor round</button>
 </nav>
@@ -36,7 +36,7 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <h2>Placement confirmed</h2>
 <p>The duty desk recorded Dr. Okafor’s verbal admission decision and assigned Bed A.</p>
 <div class="notice" id="coverage-message" role="status"></div>
-<div class="actions"><button class="primary" id="open-support" type="button" hidden>Open support handover</button><button class="primary" id="cover" type="button">Simulate nurse coming on duty</button></div>
+<div class="actions"><button class="primary" id="open-support" type="button">Open support handover</button><button class="primary" id="cover" type="button">Simulate 14:00 shift handover</button></div>
 </section>
 <section class="panel" id="support" hidden>
 <h2>Support handover</h2>
@@ -98,18 +98,16 @@ function show(next, resume = false) {
     button.setAttribute('aria-pressed', String(button.dataset.stage === stage));
     get(button.dataset.stage).hidden = button.dataset.stage !== stage;
   }
-  get('support-tab').hidden = !noRn;
   get('nursing-tab').hidden = noRn;
-  get('open-support').hidden = !noRn;
   get('coverage-message').textContent = noRn
     ? 'No registered nurse on staff · Nursing intake outstanding · Dr. Okafor to review · Duty lead to arrange qualified cover or coordinate referral as directed'
     : state.covered
     ? 'Nursing coverage assigned · Ada Nwosu, RN'
-    : 'No registered nurse on duty · Nursing intake outstanding · Escalation owner: duty lead';
+    : 'Ada Nwosu, RN · Rostered for Medical Ward at 14:00 WAT · Off duty now · Nursing intake outstanding · Duty lead owns the gap';
   get('cover').hidden = noRn || state.covered;
   get('work-status').textContent = state.signed ? (state.roundSigned ? 'Round signed' : 'First round due') : 'Nursing intake due';
   get('work-status').classList.toggle('attention', !state.roundSigned);
-  get('work-owner').textContent = state.signed ? 'Dr. Okafor · review signed handover' : state.covered ? 'Ada Nwosu, RN · Intake pending' : 'Duty lead · arrange registered nursing cover';
+  get('work-owner').textContent = state.signed ? 'Dr. Okafor · review signed handover' : state.covered ? 'Ada Nwosu, RN · Intake pending' : 'Duty lead until shift handover · Ada Nwosu, RN expected at 14:00 WAT';
   if (noRn) {
     get('work-status').textContent = state.roundSigned ? 'Doctor round signed · Nursing intake outstanding' : 'Doctor review needed · Nursing intake outstanding';
     get('work-status').classList.add('attention');
@@ -130,13 +128,6 @@ function show(next, resume = false) {
     notice.className = 'notice';
     notice.textContent = 'No registered nurse on staff. Nursing intake is outstanding. Use the round note to document your assessment and the coverage or referral plan.';
     handoff.append(notice);
-    if (state.supportShared) {
-      const title = document.createElement('h3');
-      title.textContent = 'Support handover · Chika Eze, Healthcare Assistant (Auxiliary)';
-      const note = document.createElement('p');
-      note.textContent = state.support;
-      handoff.append(title, note);
-    }
   } else if (state.signed) {
     const title = document.createElement('h3');
     title.textContent = 'Signed nursing handover · Ada Nwosu, RN';
@@ -155,8 +146,15 @@ function show(next, resume = false) {
   } else {
     const notice = document.createElement('p');
     notice.className = 'notice';
-    notice.textContent = 'Nursing intake outstanding. Signed observations will appear here. Doctor review is available.';
+    notice.textContent = state.covered ? 'Nursing intake outstanding. Ada Nwosu, RN is on duty. Doctor review is available.' : 'Nursing intake outstanding. Ada Nwosu, RN is rostered at 14:00 WAT. Doctor review is available now.';
     handoff.append(notice);
+  }
+  if (state.supportShared) {
+    const title = document.createElement('h3');
+    title.textContent = 'Support handover · Chika Eze, Healthcare Assistant (Auxiliary)';
+    const note = document.createElement('p');
+    note.textContent = state.support;
+    handoff.append(title, note);
   }
   if (resume && next === 'nursing' && state.covered && !state.signed) {
     const field = form.elements.namedItem(state.lastField || 'pulse');
@@ -175,7 +173,7 @@ support.addEventListener('input', () => {
   store();
 });
 get('share-support').addEventListener('click', () => {
-  if (!noRn || !support.value.trim() || state.supportShared) return;
+  if (!support.value.trim() || state.supportShared) return;
   state.supportShared = true;
   store();
   show('doctor');
