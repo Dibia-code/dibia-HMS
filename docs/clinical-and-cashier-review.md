@@ -58,3 +58,10 @@ Sources: [MDCN guidance for House Officers](https://mdcn.gov.ng/page/recent-news
 ### Demo decision: note-writing guidance
 
 Use a short prompt and a faint example in empty support, nursing, and doctor notes. Keep the prompt visible while typing. Examples should show the expected structure and never populate, autosave, or count as a signed entry. Use role-specific prompts when extending this pattern to live charting.
+
+### Demo decision: information available during a ward round
+
+- Show admission observations alongside later nursing observations, with source, author and time. Use age- and service-appropriate observation sets and preserve missing values explicitly. The adult example follows the [NICE CG50 observations guidance](https://www.nice.org.uk/guidance/cg50/chapter/recommendations) as a design reference.
+- Show active, held and discontinued orders separately from administration events, including last dose, omitted doses and reasons when applicable. Keep admission medication reconciliation visible. [WHO medication safety in transitions of care](https://www.who.int/publications/i/item/WHO-UHC-SDS-2019.9)
+- Track pending, final and amended results with review ownership and follow-up. [SAFER test results reporting and follow-up](https://healthit.gov/wp-content/uploads/2025/06/SAFER-Guide-8.-Test-Results-Reporting-Final.pdf)
+- Nursing owns its flowsheet and entries. Surface signed nursing observations and handover read-only to authorised doctors, with drafts visible only within their permitted workflow. Support notes retain separate authorship. The prototype uses sample orders, labs and initial vitals and stores nursing intake locally. Live feeds, repeated observations, medication administration and result acknowledgement remain implementation work.

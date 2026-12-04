@@ -7,6 +7,7 @@
 main{max-width:1100px;margin:auto;padding:22px;display:grid;gap:16px}h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
 nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:pointer;padding:9px 15px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--teal);font-weight:600}button[aria-pressed=true],button.primary{background:var(--teal);color:white;border-color:var(--teal)}button:disabled{opacity:.55;cursor:default}
 .grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.5fr);gap:16px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px}.muted{color:#466260}.badge{font-size:.87rem;font-weight:650;width:fit-content;border-radius:5px;padding:3px 8px;background:#e5f1ef;color:#07534d}.attention{background:#fff2d4;color:#714000}.person{border-bottom:1px solid var(--line);padding-bottom:12px}.facts{display:flex;gap:10px;flex-wrap:wrap}.facts span{background:#eef4f3;padding:4px 8px;border-radius:6px}.notice{padding:11px 13px;border-left:4px solid #a6630f;background:#fff5de;color:#653800}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:4px}input,textarea{font:inherit;color:inherit;border:1px solid #94aeaa;border-radius:7px;padding:8px;width:100%;background:#fbfdfd}textarea{min-height:76px;resize:vertical}textarea::placeholder{color:#526c69;opacity:1}.field-hint{font-size:.875rem;color:#466260}:focus-visible{outline:3px solid #14796f;outline-offset:2px}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}a{color:var(--teal)}nav a{padding:4px 8px}nav a[aria-current=page]{font-weight:700}[hidden]{display:none!important}
+.chart-panel{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.chart-panel summary{font-weight:650;cursor:pointer}.chart-panel[open]>*+*{margin-top:8px}
 @media(max-width:700px){.grid{grid-template-columns:1fr}header{white-space:normal}.fields{grid-template-columns:1fr}}
 </style>
 <header><strong>Dibia HMS · Clinical workspace</strong><span>Fictional demo</span></header>
@@ -46,10 +47,15 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <div class="actions"><button class="primary" id="share-support" type="button">Send to doctor</button></div>
 </section>
 <section class="panel" id="nursing" hidden>
-<h2>Nursing intake</h2>
+<h2>Nursing chart · Intake</h2>
 <p id="nurse-status" class="muted"></p>
 <form id="intake" class="panel">
 <div class="fields">
+<label>Blood pressure (mmHg)<input name="bloodPressure" placeholder="e.g., 124/78"></label>
+<label>Respiratory rate (breaths/min)<input name="respiratoryRate" type="number" min="1"></label>
+<label>Oxygen saturation (%)<input name="oxygenSaturation" type="number" min="0" max="100"></label>
+<label>Oxygen support<input name="oxygenSupport" placeholder="e.g., Room air"></label>
+<label>Level of consciousness<input name="consciousness" placeholder="e.g., Alert"></label>
 <label>Pulse (beats/min)<input required name="pulse" type="number" min="1" max="300"></label>
 <label>Temperature (°C)<input required name="temperature" type="number" min="25" max="50" step="0.1"></label>
 <label>Observed at (WAT)<input required name="observed" type="time"></label>
@@ -61,6 +67,26 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 </section>
 <section class="panel" id="doctor" hidden>
 <h2>First doctor round</h2>
+<p class="muted">Doctor view · Dr. Okafor</p>
+<details open class="chart-panel">
+<summary>Admission observations</summary>
+<p class="muted">09:50 WAT · Dr. Okafor · Initial assessment</p>
+<div class="facts"><span>BP 124/78 mmHg</span><span>Pulse 82 beats/min</span><span>Respiratory rate 18 breaths/min</span><span>SpO₂ 97% on room air</span><span>Temperature 37.1 °C</span><span>Alert</span></div>
+</details>
+<details class="chart-panel">
+<summary>Medication orders · 1 active</summary>
+<p class="muted">Sample orders and administration history</p>
+<dl><dt>Active order</dt><dd>Paracetamol · oral · prescribed as needed · Dr. Okafor</dd>
+<dt>Administration</dt><dd>No dose recorded for this admission</dd>
+<dt>Home medicines</dt><dd>Reconciliation pending · Dr. Okafor</dd></dl>
+</details>
+<details class="chart-panel">
+<summary>Lab results · 1 awaiting review, 1 pending</summary>
+<dl><dt>Full blood count</dt><dd>Final at 11:20 WAT · Awaiting review by Dr. Okafor</dd>
+<dt>Sample result</dt><dd>Haemoglobin 13.6 g/dL · Demo laboratory range 13.0–17.0 g/dL</dd>
+<dt>Urea and electrolytes</dt><dd>Sample received · Result pending</dd></dl>
+</details>
+<h3>Nursing chart and handover</h3>
 <div id="clinical-handoff" aria-live="polite"></div>
 <label>Round assessment and plan<span class="field-hint" id="round-hint">Summarise your assessment, the plan, and who is responsible for follow-up.</span><textarea id="round-note" aria-label="Round assessment and plan" aria-describedby="round-hint" placeholder="e.g., Assessment: … Plan: … Follow-up owner and timing: …"></textarea></label>
 <button id="sign-round" class="primary" type="button">Sign round note</button>
@@ -133,7 +159,13 @@ function show(next, resume = false) {
     title.textContent = 'Signed nursing handover · Ada Nwosu, RN';
     const facts = document.createElement('dl');
     for (const [label, value] of [
-      ['Observed at', state.intake.observed + ' WAT'], ['Pulse', state.intake.pulse + ' beats/min'],
+      ['Observed at', state.intake.observed + ' WAT'],
+      ['Blood pressure', state.intake.bloodPressure ? state.intake.bloodPressure + ' mmHg' : 'Not recorded'],
+      ['Respiratory rate', state.intake.respiratoryRate ? state.intake.respiratoryRate + ' breaths/min' : 'Not recorded'],
+      ['Oxygen saturation', state.intake.oxygenSaturation ? state.intake.oxygenSaturation + '%' : 'Not recorded'],
+      ['Oxygen support', state.intake.oxygenSupport || 'Not recorded'],
+      ['Level of consciousness', state.intake.consciousness || 'Not recorded'],
+      ['Pulse', state.intake.pulse + ' beats/min'],
       ['Temperature', state.intake.temperature + ' °C'], ['Allergies', state.intake.allergy], ['Handover', state.intake.note],
     ]) {
       const term = document.createElement('dt');
