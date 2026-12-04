@@ -7,7 +7,7 @@
 main{max-width:1100px;margin:auto;padding:22px;display:grid;gap:16px}h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
 nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:pointer;padding:9px 15px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--teal);font-weight:600}button[aria-pressed=true],button.primary{background:var(--teal);color:white;border-color:var(--teal)}button:disabled{opacity:.55;cursor:default}
 .grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.5fr);gap:16px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px}.muted{color:#466260}.badge{font-size:.87rem;font-weight:650;width:fit-content;border-radius:5px;padding:3px 8px;background:#e5f1ef;color:#07534d}.attention{background:#fff2d4;color:#714000}.person{border-bottom:1px solid var(--line);padding-bottom:12px}.facts{display:flex;gap:10px;flex-wrap:wrap}.facts span{background:#eef4f3;padding:4px 8px;border-radius:6px}.notice{padding:11px 13px;border-left:4px solid #a6630f;background:#fff5de;color:#653800}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:4px}input,textarea{font:inherit;color:inherit;border:1px solid #94aeaa;border-radius:7px;padding:8px;width:100%;background:#fbfdfd}textarea{min-height:76px;resize:vertical}textarea::placeholder{color:#526c69;opacity:1}.field-hint{font-size:.875rem;color:#466260}:focus-visible{outline:3px solid #14796f;outline-offset:2px}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}a{color:var(--teal)}nav a{padding:4px 8px}nav a[aria-current=page]{font-weight:700}[hidden]{display:none!important}
-.chart-panel{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.chart-panel summary{font-weight:650;cursor:pointer}.chart-panel[open]>*+*{margin-top:8px}
+.chart-panel{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.chart-panel summary{font-weight:650;cursor:pointer;color:var(--teal)}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}caption{text-align:left;font-weight:650}th,td{padding:7px;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{min-width:110px}#request-form{display:grid;gap:9px}.chart-panel[open]>*+*{margin-top:8px}
 @media(max-width:700px){.grid{grid-template-columns:1fr}header{white-space:normal}.fields{grid-template-columns:1fr}}
 </style>
 <header><strong>Dibia HMS · Clinical workspace</strong><span>Fictional demo</span></header>
@@ -49,6 +49,7 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <section class="panel" id="nursing" hidden>
 <h2>Nursing chart · Intake</h2>
 <p id="nurse-status" class="muted"></p>
+<p><strong>Monitoring plan</strong> · Every 4 hours · Next due 13:50 WAT · Sample clinician order</p>
 <form id="intake" class="panel">
 <div class="fields">
 <label>Blood pressure (mmHg)<input name="bloodPressure" placeholder="e.g., 124/78"></label>
@@ -64,6 +65,21 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <label>Intake and handover note<span class="field-hint" id="intake-hint">Include key observations, outstanding checks, and who needs to follow up.</span><textarea name="note" aria-label="Intake and handover note" aria-describedby="intake-hint" required placeholder="e.g., Received in Bed A. Admission details checked. Allergy history still to be confirmed."></textarea></label>
 <div class="actions"><button type="submit" class="primary">Sign nursing intake</button></div>
 </form>
+<form id="repeat-observation" class="panel" hidden>
+<h3>Record repeat observations</h3>
+<div class="fields">
+<label>Repeat observed at (WAT)<input name="observed" type="datetime-local" required></label>
+<label>Blood pressure (mmHg)<input name="bloodPressure" placeholder="e.g., 124/78"></label>
+<label>Pulse (beats/min)<input name="pulse" type="number" min="1"></label>
+<label>Respiratory rate (breaths/min)<input name="respiratoryRate" type="number" min="1"></label>
+<label>Oxygen saturation (%)<input name="oxygenSaturation" type="number" min="0" max="100"></label>
+<label>Oxygen support<input name="oxygenSupport" placeholder="e.g., Room air"></label>
+<label>Temperature (°C)<input name="temperature" type="number" step="0.1"></label>
+<label>Level of consciousness<input name="consciousness" placeholder="e.g., Alert"></label>
+</div>
+<button type="submit">Record observations</button>
+<p class="muted" id="repeat-status" role="status"></p>
+</form>
 </section>
 <section class="panel" id="doctor" hidden>
 <h2>First doctor round</h2>
@@ -71,20 +87,49 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <details open class="chart-panel">
 <summary>Admission observations</summary>
 <p class="muted">09:50 WAT · Dr. Okafor · Initial assessment</p>
-<div class="facts"><span>BP 124/78 mmHg</span><span>Pulse 82 beats/min</span><span>Respiratory rate 18 breaths/min</span><span>SpO₂ 97% on room air</span><span>Temperature 37.1 °C</span><span>Alert</span></div>
+<div class="facts"><span>BP 124/78 mmHg</span><span>Pulse 82 beats/min</span><span>Respiratory rate 18 breaths/min</span><span>SpO₂ 97% on room air</span><span>Temperature 37.1 °C</span><span>Consciousness: Alert</span></div>
 </details>
 <details class="chart-panel">
-<summary>Medication orders · 1 active</summary>
-<p class="muted">Sample orders and administration history</p>
-<dl><dt>Active order</dt><dd>Paracetamol · oral · prescribed as needed · Dr. Okafor</dd>
-<dt>Administration</dt><dd>No dose recorded for this admission</dd>
-<dt>Home medicines</dt><dd>Reconciliation pending · Dr. Okafor</dd></dl>
+<summary>Open observation chart</summary>
+<p><strong>Monitoring plan</strong> · Every 4 hours (sample clinician order) · Next due 13:50 WAT</p>
+<p class="muted">Adult baseline template: at least every 12 hours, with frequency adjusted by clinical assessment and facility protocol.</p>
+<div class="table-scroll"><table><caption>All signed observations in this admission</caption><thead><tr><th scope="col">Time / author</th><th scope="col">BP (mmHg)</th><th scope="col">Pulse /min</th><th scope="col">Resp. /min</th><th scope="col">SpO₂ / support</th><th scope="col">Temp °C</th><th scope="col">Consciousness</th></tr></thead><tbody id="observation-rows"></tbody></table></div>
 </details>
 <details class="chart-panel">
-<summary>Lab results · 1 awaiting review, 1 pending</summary>
-<dl><dt>Full blood count</dt><dd>Final at 11:20 WAT · Awaiting review by Dr. Okafor</dd>
-<dt>Sample result</dt><dd>Haemoglobin 13.6 g/dL · Demo laboratory range 13.0–17.0 g/dL</dd>
-<dt>Urea and electrolytes</dt><dd>Sample received · Result pending</dd></dl>
+<summary>Open medication chart · 1 active order</summary>
+<p class="muted">Prescribed orders and administration are recorded separately.</p>
+<div class="table-scroll"><table><caption>Inpatient orders</caption><thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Administration record</th></tr></thead><tbody><tr><td>Paracetamol 500 mg orally, as needed · Sample order · Dr. Okafor</td><td>Active</td><td>No administration recorded</td></tr></tbody></table></div>
+<details class="chart-panel"><summary>Open home medicines and reconciliation</summary>
+<p>Reconciliation pending · Dr. Okafor · Patient report and brought-in supply to verify.</p>
+<p class="muted">Document the reported list and supply. If the patient’s own medicines are approved for inpatient use, link them to a signed inpatient order and record each administration in the medication chart.</p>
+</details>
+<p class="notice">Medication safety check unavailable in this demo · Allergy history unverified</p>
+</details>
+<details class="chart-panel">
+<summary>Open lab results · 1 awaiting review, 1 pending</summary>
+<details class="chart-panel"><summary>Full blood count · Final · Awaiting review</summary>
+<p class="muted">Specimen: EDTA whole blood · Collected 10:40 WAT · Verified 11:20 WAT · Demo laboratory</p>
+<div class="table-scroll"><table><caption>Report components · Example laboratory ranges</caption><thead><tr><th scope="col">Component</th><th scope="col">Result</th><th scope="col">Reference range</th><th scope="col">Flag</th></tr></thead><tbody>
+<tr><td>Haemoglobin</td><td>13.6 g/dL</td><td>13.0–17.0 g/dL</td><td>Within range</td></tr>
+<tr><td>White cell count</td><td>11.4 × 10⁹/L</td><td>4.0–11.0 × 10⁹/L</td><td>High</td></tr>
+<tr><td>Platelets</td><td>265 × 10⁹/L</td><td>150–400 × 10⁹/L</td><td>Within range</td></tr>
+</tbody></table></div>
+<p>Review owner: Dr. Okafor</p>
+</details>
+<details class="chart-panel"><summary>Urea and electrolytes · Pending</summary><p>Blood specimen received at 10:50 WAT. No result released.</p></details>
+</details>
+<details class="chart-panel"><summary>Open doctor chart</summary>
+<div id="doctor-history"></div>
+</details>
+<details class="chart-panel"><summary>Draft an order or handoff</summary>
+<form id="request-form">
+<label>Action<select name="kind" required><option>Medication order</option><option>Laboratory request</option><option>Consult / co-management</option><option>Transfer of care</option></select></label>
+<label>Receiving clinician or service<input name="recipient" required placeholder="e.g., Dr. Bello or Laboratory"></label>
+<label>Order details or reason for handoff<textarea name="details" required placeholder="e.g., Reason for review, relevant findings, and requested action"></textarea></label>
+<label>Phone discussion or other communication<input name="contact" placeholder="e.g., Spoke with Dr. Bello at 11:30 WAT"></label>
+<button type="submit">Keep request as draft</button>
+</form>
+<p class="muted" id="request-status" role="status">Demo drafts stay on this device. A transfer needs acceptance from the receiving clinician.</p>
 </details>
 <h3>Nursing chart and handover</h3>
 <div id="clinical-handoff" aria-live="polite"></div>
@@ -110,6 +155,46 @@ const round = get('round-note');
 const support = get('support-note');
 support.value = state.support || '';
 const handoff = get('clinical-handoff');
+const requestForm = get('request-form');
+for (const [name, value] of Object.entries(state.request || {})) {
+  const field = requestForm.elements.namedItem(name);
+  if (field) field.value = value;
+}
+if (state.request) get('request-status').textContent = 'Draft saved on this device · No request sent';
+requestForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  state.request = Object.fromEntries(new FormData(requestForm));
+  store();
+  get('request-status').textContent = 'Draft saved on this device · No request sent';
+});
+function renderCharts() {
+  const observations = [['09:50 WAT · Dr. Okafor (admission)', '124/78', '82', '18', '97% · Room air', '37.1', 'Alert']];
+  for (const entry of [state.signed ? state.intake : null, ...(state.observations || [])].filter(Boolean)) {
+    observations.push([
+      entry.observed.replace('T', ' ') + ' WAT · Ada Nwosu, RN', entry.bloodPressure,
+      entry.pulse, entry.respiratoryRate,
+      [entry.oxygenSaturation && entry.oxygenSaturation + '%', entry.oxygenSupport].filter(Boolean).join(' · '),
+      entry.temperature, entry.consciousness,
+    ]);
+  }
+  const rows = get('observation-rows');
+  rows.replaceChildren();
+  for (const observation of observations) {
+    const row = rows.insertRow();
+    for (const value of observation) row.insertCell().textContent = value || 'Not recorded';
+  }
+  const history = get('doctor-history');
+  history.replaceChildren();
+  const admission = document.createElement('p');
+  admission.textContent = '09:50 WAT · Dr. Okafor · Initial assessment and admission observations recorded.';
+  history.append(admission);
+  if (state.roundSigned) {
+    const entry = document.createElement('p');
+    const signedAt = new Date(state.roundSigned).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' });
+    entry.textContent = signedAt + ' WAT · Dr. Okafor · Signed round: ' + state.round;
+    history.append(entry);
+  }
+}
 function store() {
   try {
     localStorage.setItem(key, JSON.stringify(state));
@@ -125,6 +210,7 @@ function show(next, resume = false) {
     get(button.dataset.stage).hidden = button.dataset.stage !== stage;
   }
   get('nursing-tab').hidden = noRn;
+  get('repeat-observation').hidden = noRn || !state.covered || !state.signed;
   get('coverage-message').textContent = noRn
     ? 'No registered nurse on staff · Nursing intake outstanding · Dr. Okafor to review · Duty lead to arrange qualified cover or coordinate referral as directed'
     : state.covered
@@ -148,6 +234,7 @@ function show(next, resume = false) {
   get('sign-round').disabled = !round.value.trim() || Boolean(state.roundSigned);
   round.readOnly = Boolean(state.roundSigned);
   get('sign-round').textContent = state.roundSigned ? 'Round note signed' : 'Sign round note';
+  renderCharts();
   handoff.replaceChildren();
   if (noRn) {
     const notice = document.createElement('p');
@@ -223,6 +310,21 @@ form.addEventListener('submit', (event) => {
   state.signed = new Date().toISOString();
   store();
   show('doctor');
+});
+get('repeat-observation').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (noRn || !state.covered || !state.signed) return;
+  const repeat = event.currentTarget;
+  const observation = Object.fromEntries(new FormData(repeat));
+  if (!Object.entries(observation).some(([field, value]) => field !== 'observed' && value.trim())) {
+    get('repeat-status').textContent = 'Enter at least one observation.';
+    return;
+  }
+  state.observations = [...(state.observations || []), observation];
+  store();
+  repeat.reset();
+  get('repeat-status').textContent = 'Added to the observation chart.';
+  renderCharts();
 });
 round.addEventListener('input', () => {
   state.round = round.value;
