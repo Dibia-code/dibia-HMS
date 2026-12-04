@@ -54,3 +54,7 @@ Sources: [MDCN guidance for House Officers](https://mdcn.gov.ng/page/recent-news
 - Nursing worklist: keep the duty lead responsible while the rostered RN is off duty. At confirmed handover, route the open intake to the incoming authorised RN. A scheduled start alone does not confirm cover. Keep escalation with the duty lead if no eligible RN is confirmed.
 - Doctor worklist: show the coverage gap and any shared support note separately from signed nursing observations. A signed doctor round does not close outstanding nursing intake.
 - The standalone prototype shows a fictional roster and a manual shift handover. Automatic routing requires live roster, credential, ward assignment and task services.
+
+### Demo decision: note-writing guidance
+
+Use a short prompt and a faint example in empty support, nursing, and doctor notes. Keep the prompt visible while typing. Examples should show the expected structure and never populate, autosave, or count as a signed entry. Use role-specific prompts when extending this pattern to live charting.
