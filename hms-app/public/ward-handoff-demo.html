@@ -6,15 +6,20 @@
 *{box-sizing:border-box}body{margin:0}header{background:#093d3a;color:white;padding:17px max(20px,calc((100vw - 1100px)/2));display:flex;justify-content:space-between;gap:16px;white-space:nowrap}
 main{max-width:1100px;margin:auto;padding:22px;display:grid;gap:16px}h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
 nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:pointer;padding:9px 15px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--teal);font-weight:600}button[aria-pressed=true],button.primary{background:var(--teal);color:white;border-color:var(--teal)}button:disabled{opacity:.55;cursor:default}
-.grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.5fr);gap:16px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px}.muted{color:#466260}.badge{font-size:.87rem;font-weight:650;width:fit-content;border-radius:5px;padding:3px 8px;background:#e5f1ef;color:#07534d}.attention{background:#fff2d4;color:#714000}.person{border-bottom:1px solid var(--line);padding-bottom:12px}.facts{display:flex;gap:10px;flex-wrap:wrap}.facts span{background:#eef4f3;padding:4px 8px;border-radius:6px}.notice{padding:11px 13px;border-left:4px solid #a6630f;background:#fff5de;color:#653800}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:4px}input,textarea{font:inherit;color:inherit;border:1px solid #94aeaa;border-radius:7px;padding:8px;width:100%;background:#fbfdfd}textarea{min-height:76px;resize:vertical}:focus-visible{outline:3px solid #14796f;outline-offset:2px}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}a{color:var(--teal)}[hidden]{display:none!important}
+.grid{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.5fr);gap:16px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:12px}.muted{color:#466260}.badge{font-size:.87rem;font-weight:650;width:fit-content;border-radius:5px;padding:3px 8px;background:#e5f1ef;color:#07534d}.attention{background:#fff2d4;color:#714000}.person{border-bottom:1px solid var(--line);padding-bottom:12px}.facts{display:flex;gap:10px;flex-wrap:wrap}.facts span{background:#eef4f3;padding:4px 8px;border-radius:6px}.notice{padding:11px 13px;border-left:4px solid #a6630f;background:#fff5de;color:#653800}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:grid;gap:4px}input,textarea{font:inherit;color:inherit;border:1px solid #94aeaa;border-radius:7px;padding:8px;width:100%;background:#fbfdfd}textarea{min-height:76px;resize:vertical}:focus-visible{outline:3px solid #14796f;outline-offset:2px}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}a{color:var(--teal)}nav a{padding:4px 8px}nav a[aria-current=page]{font-weight:700}[hidden]{display:none!important}
 @media(max-width:700px){.grid{grid-template-columns:1fr}header{white-space:normal}.fields{grid-template-columns:1fr}}
 </style>
 <header><strong>Dibia HMS · Clinical workspace</strong><span>Fictional demo</span></header>
 <main>
 <div><h1>Ward admission handoff</h1><p class="muted">Placement, nursing intake and first doctor round</p></div>
+<nav aria-label="Staffing scenario">
+<a href="?staffing=no-rn">No RN on staff</a>
+<a href="?staffing=shift-gap">Temporary shift gap</a>
+</nav>
 <nav aria-label="Demo workflow">
 <button type="button" data-stage="desk">Duty desk</button>
-<button type="button" data-stage="nursing">Nursing intake</button>
+<button type="button" data-stage="support" id="support-tab" hidden>Support handover</button>
+<button type="button" data-stage="nursing" id="nursing-tab">Nursing intake</button>
 <button type="button" data-stage="doctor">Doctor round</button>
 </nav>
 <div class="grid">
@@ -31,7 +36,14 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <h2>Placement confirmed</h2>
 <p>The duty desk recorded Dr. Okafor’s verbal admission decision and assigned Bed A.</p>
 <div class="notice" id="coverage-message" role="status"></div>
-<div class="actions"><button class="primary" id="cover" type="button">Simulate nurse coming on duty</button></div>
+<div class="actions"><button class="primary" id="open-support" type="button" hidden>Open support handover</button><button class="primary" id="cover" type="button">Simulate nurse coming on duty</button></div>
+</section>
+<section class="panel" id="support" hidden>
+<h2>Support handover</h2>
+<p class="muted">Chika Eze · Healthcare Assistant (Auxiliary)</p>
+<div class="notice">Record permitted support tasks for doctor review. Nursing intake remains outstanding.</div>
+<label>Placement and support tasks<textarea id="support-note" placeholder="For example, patient shown to Bed A and belongings recorded"></textarea></label>
+<div class="actions"><button class="primary" id="share-support" type="button">Send to doctor</button></div>
 </section>
 <section class="panel" id="nursing" hidden>
 <h2>Nursing intake</h2>
@@ -59,7 +71,9 @@ nav,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:poin
 <a href="/demohospital/doctor">Back to Doctor workspace</a>
 </main>
 <script type="module">
-const key = 'dibia.fictional-ward-handoff.emeka.v1';
+const noRn = new URLSearchParams(location.search).get('staffing') !== 'shift-gap';
+const key = noRn ? 'dibia.fictional-ward-handoff.emeka.no-rn.v1' : 'dibia.fictional-ward-handoff.emeka.v1';
+document.querySelector(`[href="?staffing=${noRn ? 'no-rn' : 'shift-gap'}"]`).setAttribute('aria-current', 'page');
 const get = (id) => document.getElementById(id);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* Begin with a fresh demo. */ }
@@ -67,6 +81,8 @@ const state = { covered: false, intake: {}, round: '', ...saved };
 let stage = 'desk';
 const form = get('intake');
 const round = get('round-note');
+const support = get('support-note');
+support.value = state.support || '';
 const handoff = get('clinical-handoff');
 function store() {
   try {
@@ -82,20 +98,46 @@ function show(next, resume = false) {
     button.setAttribute('aria-pressed', String(button.dataset.stage === stage));
     get(button.dataset.stage).hidden = button.dataset.stage !== stage;
   }
-  get('coverage-message').textContent = state.covered
+  get('support-tab').hidden = !noRn;
+  get('nursing-tab').hidden = noRn;
+  get('open-support').hidden = !noRn;
+  get('coverage-message').textContent = noRn
+    ? 'No registered nurse on staff · Nursing intake outstanding · Dr. Okafor to review · Duty lead to arrange qualified cover or coordinate referral as directed'
+    : state.covered
     ? 'Nursing coverage assigned · Ada Nwosu, RN'
     : 'No registered nurse on duty · Nursing intake outstanding · Escalation owner: duty lead';
-  get('cover').hidden = state.covered;
+  get('cover').hidden = noRn || state.covered;
   get('work-status').textContent = state.signed ? (state.roundSigned ? 'Round signed' : 'First round due') : 'Nursing intake due';
   get('work-status').classList.toggle('attention', !state.roundSigned);
   get('work-owner').textContent = state.signed ? 'Dr. Okafor · review signed handover' : state.covered ? 'Ada Nwosu, RN · Intake pending' : 'Duty lead · arrange registered nursing cover';
-  get('resume').textContent = state.signed ? 'Open first round' : state.covered ? 'Resume intake' : 'View coverage gap';
+  if (noRn) {
+    get('work-status').textContent = state.roundSigned ? 'Doctor round signed · Nursing intake outstanding' : 'Doctor review needed · Nursing intake outstanding';
+    get('work-status').classList.add('attention');
+    get('work-owner').textContent = 'Dr. Okafor · Doctor review · Duty lead · Nursing coverage';
+  }
+  get('share-support').disabled = !support.value.trim() || Boolean(state.supportShared);
+  support.readOnly = Boolean(state.supportShared);
+  get('share-support').textContent = state.supportShared ? 'Sent to doctor' : 'Send to doctor';
+  get('resume').textContent = noRn ? 'Open doctor review' : state.signed ? 'Open first round' : state.covered ? 'Resume intake' : 'View coverage gap';
   get('nurse-status').textContent = state.signed ? 'Signed by Ada Nwosu, RN' : state.covered ? 'Ada Nwosu, RN · Draft autosaves as you type' : 'Registered nursing coverage is required to complete intake.';
   for (const control of form.elements) control.disabled = !state.covered || Boolean(state.signed);
   get('sign-round').disabled = !round.value.trim() || Boolean(state.roundSigned);
   round.readOnly = Boolean(state.roundSigned);
+  get('sign-round').textContent = state.roundSigned ? 'Round note signed' : 'Sign round note';
   handoff.replaceChildren();
-  if (state.signed) {
+  if (noRn) {
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.textContent = 'No registered nurse on staff. Nursing intake is outstanding. Use the round note to document your assessment and the coverage or referral plan.';
+    handoff.append(notice);
+    if (state.supportShared) {
+      const title = document.createElement('h3');
+      title.textContent = 'Support handover · Chika Eze, Healthcare Assistant (Auxiliary)';
+      const note = document.createElement('p');
+      note.textContent = state.support;
+      handoff.append(title, note);
+    }
+  } else if (state.signed) {
     const title = document.createElement('h3');
     title.textContent = 'Signed nursing handover · Ada Nwosu, RN';
     const facts = document.createElement('dl');
@@ -126,7 +168,19 @@ for (const field of form.elements) if (field.name) field.value = state.intake[fi
 round.value = state.round;
 for (const button of document.querySelectorAll('[data-stage]')) button.addEventListener('click', () => show(button.dataset.stage));
 get('cover').addEventListener('click', () => { state.covered = true; store(); show('nursing'); });
-get('resume').addEventListener('click', () => show(state.signed ? 'doctor' : state.covered ? 'nursing' : 'desk', true));
+get('open-support').addEventListener('click', () => show('support'));
+support.addEventListener('input', () => {
+  state.support = support.value;
+  get('share-support').disabled = !support.value.trim();
+  store();
+});
+get('share-support').addEventListener('click', () => {
+  if (!noRn || !support.value.trim() || state.supportShared) return;
+  state.supportShared = true;
+  store();
+  show('doctor');
+});
+get('resume').addEventListener('click', () => show(noRn || state.signed ? 'doctor' : state.covered ? 'nursing' : 'desk', true));
 form.addEventListener('input', (event) => {
   if (!state.covered || state.signed || !event.target.name) return;
   state.lastField = event.target.name;
