@@ -218,7 +218,9 @@ export default function QueuePage() {
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
                   </div>
                   <div className="q-route">
-                    <span>{[v.route?.department, v.route?.unit].filter(Boolean).join(' / ') || 'Not assigned'}</span>
+                    {(!v.route?.emergency || v.route?.unit || !/^emergency$/i.test(v.route?.department?.trim() || '')) && (
+                      <span>{[v.route?.department, v.route?.unit].filter(Boolean).join(' / ') || 'Not assigned'}</span>
+                    )}
                     {canManage && <Button size="sm" variant="ghost" onClick={() => editAssignment(v)}>Edit assignment</Button>}
                   </div>
                   {canManage && (
