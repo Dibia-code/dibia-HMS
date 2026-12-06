@@ -1,0 +1,61 @@
+.billing-department-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.billing-department-details > :not(summary) {
+  margin-block-start: 1rem;
+}
+
+.billing-department-details h4 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.billing-roster,
+.billing-unit {
+  min-inline-size: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0.625rem;
+}
+
+.billing-roster legend {
+  padding-inline: 0.375rem;
+  font-weight: 600;
+}
+
+.billing-roster p {
+  margin: 0 0 0.5rem;
+}
+
+.billing-roster-toggle,
+.billing-roster-option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.5rem;
+}
+
+.billing-roster p.billing-roster-status {
+  margin: 0.375rem 0;
+  color: var(--accent-tint-fg);
+  font-size: 0.875rem;
+}
+
+.billing-roster-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.375rem;
+  margin-block-start: 0.5rem;
+}
+
+.billing-roster-option {
+  padding-inline: 0.625rem;
+  border-radius: 0.375rem;
+}
+
+.billing-roster-option:has(input:checked) {
+  color: var(--accent-tint-fg);
+  background: var(--accent-tint);
+}

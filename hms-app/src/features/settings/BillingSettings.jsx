@@ -7,18 +7,29 @@ import { useToast, Card, CardHead, Button, Field, Input, Select, Switch } from '
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { activeDoctors, DEPARTMENT_CATALOG } from '@/lib/consultation'
 import { uuid } from '@/lib/id'
+import './billing-settings.css'
 
-function DoctorRoster({ destination, doctors, canManage, onChange }) {
+function DoctorRoster({ destination, doctors, canManage, onChange, unit = false }) {
   const ids = destination.doctorIds
-  return <fieldset>
+  const restricted = Array.isArray(ids)
+  const eligibleCount = restricted ? doctors.filter(({ id }) => ids.includes(id)).length : doctors.length
+  return <fieldset className="billing-roster">
     <legend>Doctors for {destination.name || 'this destination'}</legend>
-    <label className="row">
-      <input type="checkbox" checked={Array.isArray(ids)} disabled={!canManage}
+    <p className="text-muted">
+      {unit ? 'This unit can use the department roster or narrow it to selected doctors.' : 'Choose which doctors Reception can assign in this department.'}
+    </p>
+    <label className="billing-roster-toggle">
+      <input type="checkbox" checked={restricted} disabled={!canManage}
         onChange={(event) => onChange(event.target.checked ? [] : undefined)} />
       Limit assignments to selected doctors
     </label>
-    {ids && <div className="row wrap">
-      {doctors.map((doctor) => <label key={doctor.id} className="row">
+    <p className="billing-roster-status" role="status">
+      {eligibleCount === 0 ? 'No eligible doctors. Reception can still leave the visit unassigned.' :
+        restricted ? `${eligibleCount} eligible of ${doctors.length}` :
+          unit ? `Uses department roster · ${eligibleCount} eligible` : `All active doctors · ${eligibleCount} eligible`}
+    </p>
+    {restricted && doctors.length > 0 && <div className="billing-roster-options">
+      {doctors.map((doctor) => <label key={doctor.id} className="billing-roster-option">
         <input type="checkbox" checked={ids.includes(doctor.id)} disabled={!canManage}
           onChange={(event) => onChange(event.target.checked ? [...ids, doctor.id] : ids.filter((id) => id !== doctor.id))} />
         {doctor.name}
@@ -125,28 +136,33 @@ export default function BillingSettings() {
                 <Input id={`df-${d.id}`} disabled={!canManage} inputMode="decimal" value={d.fee} onChange={(e) => setDepartments(departments.map((x) => (x.id === d.id ? { ...x, fee: e.target.value } : x)))} />
               </Field>
               </div>
-              <details>
+              <details className="billing-department-details">
                 <summary>Units and doctor fees for {d.name || 'new department'}</summary>
                 <DoctorRoster destination={d} doctors={doctors} canManage={canManage}
                   onChange={(doctorIds) => updateDepartment(d.id, { doctorIds })} />
-                <div className="form-grid mt-2">
+                <section className="stack-gap">
+                  <h4>Consultation rates</h4>
+                  <div className="form-grid">
                   {doctors.map((doctor) => <Field key={doctor.id} label={`${doctor.name} fee (naira)`} htmlFor={`fee-${d.id}-${doctor.id}`} hint="Blank uses the department fee">
                     <Input id={`fee-${d.id}-${doctor.id}`} disabled={!canManage} inputMode="decimal" value={d.doctorFees?.[doctor.id] ?? ''}
                       onChange={(event) => updateDepartment(d.id, { doctorFees: { ...d.doctorFees, [doctor.id]: event.target.value } })} />
                   </Field>)}
-                  {(d.units || []).map((unit) => <div key={unit.id} className="stack-gap">
+                  </div>
+                </section>
+                <section className="stack-gap">
+                  <h4>Units</h4>
+                  {(d.units || []).map((unit) => <div key={unit.id} className="billing-unit stack-gap">
                     <Field label="Unit name" htmlFor={unit.id}>
                       <Input id={unit.id} disabled={!canManage} value={unit.name} onChange={(event) => updateDepartment(d.id, {
                         units: d.units.map((item) => item.id === unit.id ? { ...item, name: event.target.value } : item),
                       })} />
                     </Field>
-                    <DoctorRoster destination={unit} doctors={doctors.filter((doctor) => !d.doctorIds || d.doctorIds.includes(doctor.id))}
+                    <DoctorRoster unit destination={unit} doctors={doctors.filter((doctor) => !d.doctorIds || d.doctorIds.includes(doctor.id))}
                       canManage={canManage} onChange={(doctorIds) => updateDepartment(d.id, {
                         units: d.units.map((item) => item.id === unit.id ? { ...item, doctorIds } : item),
                       })} />
                   </div>)}
-                </div>
-                {canManage && <div className="row wrap mt-2">
+                {canManage && <div className="row wrap">
                   <Select aria-label={`Suggested units for ${d.name}`} value="" onChange={(event) => {
                     if (event.target.value) updateDepartment(d.id, { units: [...(d.units || []), { id: uuid(), name: event.target.value }] })
                   }}>
@@ -156,6 +172,7 @@ export default function BillingSettings() {
                   </Select>
                   <Button variant="quiet" onClick={() => updateDepartment(d.id, { units: [...(d.units || []), { id: uuid(), name: '' }] })}>Add custom unit</Button>
                 </div>}
+                </section>
               </details>
             </div>
           ))}
