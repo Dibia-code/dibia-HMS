@@ -134,6 +134,26 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (entity === 'visits' && action !== 'delete') {
+          const current = await client.query(
+            'select attributes from public.visits where hospital_id = $1 and id = $2 for update',
+            [tenantId, recordId],
+          )
+          const handoff = current.rows[0]?.attributes?.emergencyHandoff
+          const next = payload.emergencyHandoff
+          if (next?.acknowledgedAt && !handoff?.acknowledgedAt) {
+            const clinician = roles.some((role) => ['doctor', 'nurse'].includes(role))
+            if (!handoff || !clinician || next.acknowledgedBy !== actorId ||
+                !hasPermission({ permission: 'queue.manage', roles, grants, denies })) {
+              return { rejected: { code: 'forbidden', message: 'Only clinical staff can acknowledge an existing emergency handoff', retryable: false } }
+            }
+            payload.emergencyHandoff = { ...handoff, acknowledgedAt: timestamp(), acknowledgedBy: actorId }
+          } else if (handoff) {
+            payload.emergencyHandoff = handoff
+          } else if (next && (action !== 'create' || !payload.route?.emergency || !next.requestedAt)) {
+            return { rejected: { code: 'invalid', message: 'An emergency handoff must be opened with an emergency visit', retryable: false } }
+          }
+        }
         const staffId = entity === 'staff' ? recordId : entity === 'staff_roles' ? String(payload.staffId || '') : null
         let deletedStaffAuthUserId = null
         if (entity === 'staff' && action === 'delete') {

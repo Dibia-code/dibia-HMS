@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
+import { ROLE } from '@/auth/roles'
 import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
@@ -18,9 +19,11 @@ export default function QueuePage() {
   const { config } = useHospital()
   const departments = routingDepartments(config)
   const canManage = can(PERM.QUEUE_MANAGE)
+  const canAcknowledge = canManage && user?.roles?.some((role) => [ROLE.DOCTOR, ROLE.NURSE].includes(role))
   const pharmacyStaff = !can(PERM.DASHBOARD_ADMIN) && (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
 
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
+  const [acknowledging, setAcknowledging] = useState(null)
   const [admitting, setAdmitting] = useState(null)
   const [ward, setWard] = useState('')
   const [closing, setClosing] = useState(null)
@@ -30,7 +33,7 @@ export default function QueuePage() {
     () =>
       (visits || [])
         .filter((v) => v.status !== 'closed' && (!pharmacyStaff || v.status === 'at_pharmacy'))
-        .sort((a, b) => new Date(a.openedAt) - new Date(b.openedAt)),
+        .sort((a, b) => Number(!!b.route?.emergency) - Number(!!a.route?.emergency) || new Date(a.openedAt) - new Date(b.openedAt)),
     [visits, pharmacyStaff],
   )
 
@@ -46,6 +49,23 @@ export default function QueuePage() {
     },
     [open.length, user.hospitalSlug],
   )
+
+  async function acknowledgeEmergency(visit) {
+    setAcknowledging(visit.id)
+    try {
+      await repo.updateVisit(visit.id, {
+        emergencyHandoff: {
+          ...visit.emergencyHandoff,
+          acknowledgedAt: new Date().toISOString(),
+          acknowledgedBy: user.userId,
+        },
+      }, { actorId: user.userId, action: 'visit.emergency_acknowledged' })
+    } catch (err) {
+      toast.error(err.message || 'Could not acknowledge the emergency')
+    } finally {
+      setAcknowledging(null)
+    }
+  }
 
   async function setStatus(v, status) {
     try {
@@ -135,6 +155,14 @@ export default function QueuePage() {
                   </div>
                   <div className="q-chips">
                     {v.route?.emergency && <Pill tone="critical">Emergency</Pill>}
+                    {v.emergencyHandoff && <Pill tone={v.emergencyHandoff.acknowledgedAt ? 'active' : 'pending'}>
+                      {v.emergencyHandoff.acknowledgedAt ? 'Clinical handoff acknowledged' : 'Awaiting clinical acknowledgement'}
+                    </Pill>}
+                    {canAcknowledge && v.emergencyHandoff && !v.emergencyHandoff.acknowledgedAt && (
+                      <Button size="sm" variant="secondary" disabled={acknowledging !== null} onClick={() => acknowledgeEmergency(v)}>
+                        Acknowledge handoff
+                      </Button>
+                    )}
                     {v.type === 'inpatient' && <Pill tone="info" dot={false}>Admitted{v.admission?.ward ? `: ${v.admission.ward}` : ''}</Pill>}
                     {v.hmo && <Pill tone="info" dot={false}>{v.hmo.scheme || 'HMO'}</Pill>}
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
@@ -146,7 +174,7 @@ export default function QueuePage() {
                         value={v.route?.departmentId || ''}
                         onChange={(e) => setDepartment(v, e.target.value)}
                       >
-                        <option value="">Not assigned</option>
+                        <option value="">{v.route?.emergency && !v.route?.departmentId ? 'Emergency' : 'Not assigned'}</option>
                         {departments.map((d) => (
                           <option key={d.id} value={d.id}>{d.name}</option>
                         ))}

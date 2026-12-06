@@ -11,7 +11,8 @@ import { useHospital } from '@/hooks/useHospital'
 
 function assignedToDoctor(visit, user, admin) {
   if (admin) return visit.status !== 'closed'
-  return visit.status !== 'closed' && (visit.route?.doctor === user?.name || visit.status === 'with_doctor')
+  const pendingEmergency = visit.emergencyHandoff && !visit.emergencyHandoff.acknowledgedAt
+  return visit.status !== 'closed' && (pendingEmergency || visit.route?.doctor === user?.name || visit.status === 'with_doctor')
 }
 
 export default function DoctorPage() {
@@ -60,7 +61,7 @@ export default function DoctorPage() {
               onRowClick={(visit) => setPatient(patientById.get(visit.patientId) || null)}
               columns={[
                 { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
-                { key: 'department', header: 'Department', render: (visit) => visit.route?.department || 'Not assigned' },
+                { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : visit.route?.department || 'Not assigned' },
                 { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: 'Waiting', render: (visit) => relativeTime(visit.openedAt) },
               ]}
