@@ -1,18 +1,25 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
-import { useRepo } from '@/data/RepositoryContext'
+import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, Card, CardHead, Button, Field, Input, Select, Switch } from '@/components'
+import { useLiveQuery } from '@/hooks/useLiveQuery'
+import { activeDoctors, DEPARTMENT_CATALOG } from '@/lib/consultation'
 import { uuid } from '@/lib/id'
 
 export default function BillingSettings() {
   const { user, can } = useAuth()
   const repo = useRepo()
+  const sync = useSyncEngine()
   const toast = useToast()
   const { hospital, config } = useHospital()
   const canManage = can(PERM.SETTINGS_MANAGE)
 
+  const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
+  const { data: roles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
+  const doctors = activeDoctors(staff, roles)
+  const [catalogName, setCatalogName] = useState('')
   const [departments, setDepartments] = useState(null)
   const [levy, setLevy] = useState(null)
   const [vat, setVat] = useState(null)
@@ -34,17 +41,46 @@ export default function BillingSettings() {
     return Number.isFinite(n) && n >= 0 ? n : 0
   }
 
+  function updateDepartment(id, patch) {
+    setDepartments((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item))
+  }
+
+  function addDepartment(name = '') {
+    setDepartments((items) => [...items, { id: `dept_${uuid()}`, name, fee: '0', units: [] }])
+    setCatalogName('')
+  }
+
   async function save() {
+    const rate = (value) => /^\d+(?:\.\d{1,2})?$/.test(String(value).trim())
+    if (departments.some((department) => !rate(department.fee) ||
+      Object.values(department.doctorFees || {}).some((fee) => fee !== '' && !rate(fee)))) {
+      toast.error('Enter non-negative fees with up to two decimal places.')
+      return
+    }
     setBusy(true)
     try {
-      await repo.update('hospitals', user.hospitalId, {
+      const settings = {
         departments: departments
           .filter((d) => d.name.trim())
-          .map((d) => ({ id: d.id, name: d.name.trim(), fee: num(d.fee) })),
+          .map((d) => ({
+            ...d, name: d.name.trim(), fee: num(d.fee),
+            units: (d.units || []).filter((unit) => unit.name.trim()).map((unit) => ({ ...unit, name: unit.name.trim() })),
+            doctorFees: Object.fromEntries(Object.entries(d.doctorFees || {}).filter(([, fee]) => fee !== '').map(([id, fee]) => [id, num(fee)])),
+          })),
         levy: { enabled: levy.enabled, name: levy.name.trim() || 'Hospital levy', amount: num(levy.amount), showOnBill: levy.showOnBill, appliesTo: levy.appliesTo },
         vat: { enabled: vat.enabled, rate: num(vat.rate), mode: vat.mode },
         admission: { fee: num(adm.fee), bedPerDay: num(adm.bedPerDay) },
-      })
+      }
+      if (sync.remote?.configured) {
+        const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/hospital`, {
+          method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ departments: settings.departments }),
+        })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.message || 'Could not save consultation rates')
+        window.dispatchEvent(new CustomEvent('dibia:hospital-settings-updated', { detail: result.settings }))
+      }
+      await repo.update('hospitals', user.hospitalId, settings)
       toast.success('Billing settings saved')
     } catch (err) {
       toast.error(err.message || 'Could not save billing settings')
@@ -61,20 +97,50 @@ export default function BillingSettings() {
         <CardHead title="Consultation fees by department" />
         <div className="stack-gap">
           {departments.map((d, i) => (
-            <div key={d.id} className="form-grid">
+            <div key={d.id} className="stack-gap">
+              <div className="form-grid">
               <Field label={i === 0 ? 'Department' : undefined} htmlFor={`dn-${d.id}`}>
                 <Input id={`dn-${d.id}`} disabled={!canManage} value={d.name} onChange={(e) => setDepartments(departments.map((x) => (x.id === d.id ? { ...x, name: e.target.value } : x)))} />
               </Field>
               <Field label={i === 0 ? 'Fee (naira)' : undefined} htmlFor={`df-${d.id}`}>
                 <Input id={`df-${d.id}`} disabled={!canManage} inputMode="decimal" value={d.fee} onChange={(e) => setDepartments(departments.map((x) => (x.id === d.id ? { ...x, fee: e.target.value } : x)))} />
               </Field>
+              </div>
+              <details>
+                <summary>Units and doctor fees for {d.name || 'new department'}</summary>
+                <div className="form-grid mt-2">
+                  {doctors.map((doctor) => <Field key={doctor.id} label={`${doctor.name} fee (naira)`} htmlFor={`fee-${d.id}-${doctor.id}`} hint="Blank uses the department fee">
+                    <Input id={`fee-${d.id}-${doctor.id}`} disabled={!canManage} inputMode="decimal" value={d.doctorFees?.[doctor.id] ?? ''}
+                      onChange={(event) => updateDepartment(d.id, { doctorFees: { ...d.doctorFees, [doctor.id]: event.target.value } })} />
+                  </Field>)}
+                  {(d.units || []).map((unit) => <Field key={unit.id} label="Unit name" htmlFor={unit.id}>
+                    <Input id={unit.id} disabled={!canManage} value={unit.name} onChange={(event) => updateDepartment(d.id, {
+                      units: d.units.map((item) => item.id === unit.id ? { ...item, name: event.target.value } : item),
+                    })} />
+                  </Field>)}
+                </div>
+                {canManage && <div className="row wrap mt-2">
+                  <Select aria-label={`Suggested units for ${d.name}`} value="" onChange={(event) => {
+                    if (event.target.value) updateDepartment(d.id, { units: [...(d.units || []), { id: uuid(), name: event.target.value }] })
+                  }}>
+                    <option value="">Choose a suggested unit</option>
+                    {(DEPARTMENT_CATALOG[d.name] || []).filter((name) => !(d.units || []).some((unit) => unit.name === name))
+                      .map((name) => <option key={name}>{name}</option>)}
+                  </Select>
+                  <Button variant="quiet" onClick={() => updateDepartment(d.id, { units: [...(d.units || []), { id: uuid(), name: '' }] })}>Add custom unit</Button>
+                </div>}
+              </details>
             </div>
           ))}
           {canManage && (
-            <div>
-              <Button variant="quiet" icon="plus" onClick={() => setDepartments([...departments, { id: `dept_${uuid().slice(0, 8)}`, name: '', fee: '0' }])}>
-                Add department
-              </Button>
+            <div className="row wrap">
+              <Select aria-label="Department catalogue" value={catalogName} onChange={(event) => setCatalogName(event.target.value)}>
+                <option value="">Choose a department</option>
+                {Object.keys(DEPARTMENT_CATALOG).filter((name) => !departments.some((department) => department.name.toLowerCase() === name.toLowerCase()))
+                  .map((name) => <option key={name}>{name}</option>)}
+              </Select>
+              <Button variant="quiet" disabled={!catalogName} onClick={() => addDepartment(catalogName)}>Add selected department</Button>
+              <Button variant="quiet" icon="plus" onClick={() => addDepartment()}>Add custom department</Button>
             </div>
           )}
         </div>

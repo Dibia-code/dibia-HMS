@@ -4,6 +4,7 @@ import { uuid } from '@/lib/id'
 import { newDibiaId, newVisitNo, newReceiptNo, newClaimNo } from '@/lib/ids'
 import { fefoOrder, expiredWithStock } from '@/lib/stock'
 import { permissionsFor, can as hasPerm, PERM } from '@/auth/permissions'
+import { consultationCharges } from '@/lib/consultation'
 import { hashPin } from '@/lib/pin'
 
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
@@ -850,6 +851,29 @@ export class LocalRepository {
       },
     ])
     return record
+  }
+
+  async correctVisitAssignment(id, route, fee, actorId) {
+    const db = await getDB()
+    const tx = db.transaction(['visits', 'payments', 'audit_log', 'outbox'], 'readwrite')
+    const visits = tx.objectStore('visits')
+    const current = await visits.get(id)
+    if (!current || current.status === 'closed' || current.hospitalId !== this.hospitalId ||
+        (this.branchId && current.branchId && current.branchId !== this.branchId)) {
+      throw new Error('This visit is no longer available for reassignment')
+    }
+    const payments = await tx.objectStore('payments').index('by_visit').getAll(id)
+    const charges = current.emergencyHandoff ? current.charges : consultationCharges(current.charges, route, fee, payments.length > 0)
+    const record = { ...current, route, charges, updatedAt: new Date().toISOString() }
+    const audit = this._audit('visit.assignment_corrected', `${current.patientName} · ${current.visitNo}`, {
+      actorId, before: { route: current.route, charges: current.charges }, after: { route, charges },
+    })
+    await visits.put(record)
+    await tx.objectStore('audit_log').put(audit)
+    await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: id, payload: record })
+    await this._enqueue(tx, { entity: 'audit_log', op: 'create', recordId: audit.id, payload: audit })
+    await tx.done
+    emitChange(['visits', 'audit_log'])
   }
 
   async addCharge(visitId, charge, actorId) {

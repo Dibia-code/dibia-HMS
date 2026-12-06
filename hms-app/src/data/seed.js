@@ -18,7 +18,7 @@ export const HOSPITAL_ID = 'hosp_demo'
 export const HOSPITAL_SLUG = 'demohospital'
 const HOSP_BRANCH = 'br_demo_hosp'
 const HOSP_BRANCH_OUTREACH = 'br_demo_hosp_outreach'
-const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_cash', 'st_h_pharm', 'st_h_doctor'])
+const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey'])
 
 // Remove only the known synthetic Demo Hospital tenant when switching a local
 // browser from the demo repository to the real backend-backed workspace.
@@ -96,6 +96,7 @@ function buildHospital() {
     { id: 'st_h_cash', hospitalId: P, branchId: B, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true },
     { id: 'st_h_pharm', hospitalId: P, branchId: B, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true },
     { id: 'st_h_doctor', hospitalId: P, branchId: B, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true },
+    { id: 'st_h_doctor_bassey', hospitalId: P, branchId: B, name: 'Dr. Bassey', email: 'doctor.bassey@demohospital.ng', phone: '+234 803 555 0106', profession: 'doctor', active: true },
   ]
   const staff_roles = [
     ['st_h_admin', ROLE.FACILITY_ADMIN],
@@ -103,6 +104,7 @@ function buildHospital() {
     ['st_h_cash', ROLE.CASHIER],
     ['st_h_pharm', ROLE.PHARMACIST],
     ['st_h_doctor', ROLE.DOCTOR],
+    ['st_h_doctor_bassey', ROLE.DOCTOR],
   ].map(([staffId, role]) => ({ id: `${staffId}__${role}`, staffId, role }))
 
   const products = [
@@ -178,6 +180,7 @@ export async function ensureHospitalDemoStaff() {
     { staff: { id: 'st_h_cash', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true }, role: ROLE.CASHIER },
     { staff: { id: 'st_h_pharm', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true }, role: ROLE.PHARMACIST },
     { staff: { id: 'st_h_doctor', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true }, role: ROLE.DOCTOR },
+    { staff: { id: 'st_h_doctor_bassey', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Bassey', email: 'doctor.bassey@demohospital.ng', phone: '+234 803 555 0106', profession: 'doctor', active: true }, role: ROLE.DOCTOR },
   ]
   const missingStaff = []
   const missingRoles = []

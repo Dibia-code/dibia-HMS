@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
+import { ROLE } from '@/auth/roles'
 import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
@@ -8,7 +9,8 @@ import { useNow } from '@/hooks/useNow'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, Pill, Select, Input, Modal, EmptyState, Field } from '@/components'
 import { QUEUE_STATUSES, CLOSE_REASONS, routingDepartments } from '@/lib/hospital'
-import { relativeTime } from '@/lib/format'
+import { activeDoctors, consultationRate, consultationRoute } from '@/lib/consultation'
+import { naira, relativeTime } from '@/lib/format'
 
 export default function QueuePage() {
   const { user, can } = useAuth()
@@ -18,11 +20,20 @@ export default function QueuePage() {
   const { config } = useHospital()
   const departments = routingDepartments(config)
   const canManage = can(PERM.QUEUE_MANAGE)
+  const canAcknowledge = canManage && user?.roles?.some((role) => [ROLE.DOCTOR, ROLE.NURSE].includes(role))
   const pharmacyStaff = !can(PERM.DASHBOARD_ADMIN) && (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
 
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const [params, setParams] = useSearchParams()
   const admissionsView = params.get('view') === 'admissions'
+  const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
+  const { data: roles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
+  const doctors = activeDoctors(staff, roles)
+  const [assignment, setAssignment] = useState(null)
+  const [savingAssignment, setSavingAssignment] = useState(false)
+  const destination = departments.find((item) => item.id === assignment?.departmentId)
+  const fee = consultationRate(destination, assignment?.doctorId)
+  const [acknowledging, setAcknowledging] = useState(null)
   const [admitting, setAdmitting] = useState(null)
   const [ward, setWard] = useState('')
   const wardSpaces = config.wards.find((item) => item.name === ward.trim())?.spaces || []
@@ -36,7 +47,7 @@ export default function QueuePage() {
     () =>
       (visits || [])
         .filter((v) => v.status !== 'closed' && (!pharmacyStaff || v.status === 'at_pharmacy'))
-        .sort((a, b) => new Date(a.openedAt) - new Date(b.openedAt)),
+        .sort((a, b) => Number(!!b.route?.emergency) - Number(!!a.route?.emergency) || new Date(a.openedAt) - new Date(b.openedAt)),
     [visits, pharmacyStaff],
   )
 
@@ -53,6 +64,23 @@ export default function QueuePage() {
     [open.length, user.hospitalSlug],
   )
 
+  async function acknowledgeEmergency(visit) {
+    setAcknowledging(visit.id)
+    try {
+      await repo.updateVisit(visit.id, {
+        emergencyHandoff: {
+          ...visit.emergencyHandoff,
+          acknowledgedAt: new Date().toISOString(),
+          acknowledgedBy: user.userId,
+        },
+      }, { actorId: user.userId, action: 'visit.emergency_acknowledged' })
+    } catch (err) {
+      toast.error(err.message || 'Could not acknowledge the emergency')
+    } finally {
+      setAcknowledging(null)
+    }
+  }
+
   async function setStatus(v, status) {
     try {
       await repo.updateVisit(v.id, { status }, { actorId: user.userId, action: 'visit.status' })
@@ -61,23 +89,28 @@ export default function QueuePage() {
     }
   }
 
-  async function setDepartment(v, departmentId) {
-    const dept = departments.find((d) => d.id === departmentId)
+  function editAssignment(visit) {
+    const doctor = doctors.find((item) => visit.route?.doctorId ? item.id === visit.route.doctorId : item.name === visit.route?.doctor)
+    setAssignment({ visit, departmentId: visit.route?.departmentId || '', unitId: visit.route?.unitId || '', doctorId: doctor?.id || '' })
+  }
+
+  async function saveAssignment() {
+    if (savingAssignment) return
+    const doctor = doctors.find((item) => item.id === assignment.doctorId)
+    const route = consultationRoute(destination, assignment.unitId, doctor)
+    if (assignment.visit.emergencyHandoff && !destination) {
+      route.department = assignment.visit.route.department
+      route.emergency = assignment.visit.route.emergency
+    }
+    setSavingAssignment(true)
     try {
-      await repo.updateVisit(
-        v.id,
-        {
-          route: {
-            ...v.route,
-            departmentId: dept?.id || null,
-            department: dept?.name || '',
-            emergency: dept ? dept.name.toLowerCase() === 'emergency' : false,
-          },
-        },
-        { actorId: user.userId, action: 'visit.reassigned' },
-      )
+      await repo.correctVisitAssignment(assignment.visit.id, route, fee, user.userId)
+      toast.success('Assignment saved')
+      setAssignment(null)
     } catch (err) {
-      toast.error(err.message || 'Could not reassign the patient')
+      toast.error(err.message || 'Could not save the assignment')
+    } finally {
+      setSavingAssignment(false)
     }
   }
 
@@ -167,25 +200,21 @@ export default function QueuePage() {
                   </div>
                   <div className="q-chips">
                     {v.route?.emergency && <Pill tone="critical">Emergency</Pill>}
+                    {v.emergencyHandoff && <Pill tone={v.emergencyHandoff.acknowledgedAt ? 'active' : 'pending'}>
+                      {v.emergencyHandoff.acknowledgedAt ? 'Clinical handoff acknowledged' : 'Awaiting clinical acknowledgement'}
+                    </Pill>}
+                    {canAcknowledge && v.emergencyHandoff && !v.emergencyHandoff.acknowledgedAt && (
+                      <Button size="sm" variant="secondary" disabled={acknowledging !== null} onClick={() => acknowledgeEmergency(v)}>
+                        Acknowledge handoff
+                      </Button>
+                    )}
                     {v.type === 'inpatient' && <Pill tone="info" dot={false}>Admitted{v.admission?.ward ? `: ${v.admission.ward}${v.admission.bed ? ` · ${v.admission.bed}` : ''}` : ' · Placement pending'}</Pill>}
                     {v.hmo && <Pill tone="info" dot={false}>{v.hmo.scheme || 'HMO'}</Pill>}
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
                   </div>
                   <div className="q-route">
-                    {canManage ? (
-                      <Select
-                        aria-label={`Department for ${v.patientName}`}
-                        value={v.route?.departmentId || ''}
-                        onChange={(e) => setDepartment(v, e.target.value)}
-                      >
-                        <option value="">Not assigned</option>
-                        {departments.map((d) => (
-                          <option key={d.id} value={d.id}>{d.name}</option>
-                        ))}
-                      </Select>
-                    ) : (
-                      <span>{v.route?.department || 'Not assigned'}{v.route?.doctor ? `, ${v.route.doctor}` : ''}</span>
-                    )}
+                    <span>{[v.route?.department, v.route?.unit].filter(Boolean).join(' / ') || 'Not assigned'}</span>
+                    {canManage && <Button size="sm" variant="ghost" onClick={() => editAssignment(v)}>Edit assignment</Button>}
                   </div>
                   {canManage && (
                     <div className="q-actions">
@@ -211,6 +240,33 @@ export default function QueuePage() {
           </section>
         )
       })}
+
+      {assignment && <Modal title={`Edit assignment for ${assignment.visit.patientName}`} onClose={() => !savingAssignment && setAssignment(null)}
+        actions={<Button variant="primary" disabled={savingAssignment} onClick={saveAssignment}>Save assignment</Button>}>
+        <div className="stack-gap">
+          <Field label="Department" htmlFor="assignment-department">
+            <Select id="assignment-department" value={assignment.departmentId} onChange={(e) => setAssignment({ ...assignment, departmentId: e.target.value, unitId: '', doctorId: '' })}>
+              <option value="">{assignment.visit.emergencyHandoff ? 'Emergency queue' : 'Not assigned'}</option>
+              {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </Select>
+          </Field>
+          {!!destination?.units?.length && <Field label="Unit" htmlFor="assignment-unit">
+            <Select id="assignment-unit" value={assignment.unitId} onChange={(e) => setAssignment({ ...assignment, unitId: e.target.value })}>
+              <option value="">Department queue</option>
+              {destination.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
+            </Select>
+          </Field>}
+          <Field label="Doctor" htmlFor="assignment-doctor">
+            <Select id="assignment-doctor" disabled={!destination && !assignment.visit.emergencyHandoff} value={assignment.doctorId} onChange={(e) => setAssignment({ ...assignment, doctorId: e.target.value })}>
+              <option value="">Unassigned</option>
+              {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(destination, doctor.id))})</option>)}
+            </Select>
+          </Field>
+          {assignment.visit.emergencyHandoff
+            ? <p>Emergency assignment leaves the consultation charges as recorded.</p>
+            : <p>Consultation fee {naira(fee)}. If a payment exists, the bill records the difference as an adjustment.</p>}
+        </div>
+      </Modal>}
 
       {admitting && (
         <Modal title={`${admitting.type === 'inpatient' ? 'Update placement for' : 'Record admission for'} ${admitting.patientName}`} onClose={() => !savingAdmission && setAdmitting(null)} labelledBy="admit-title" actions={<><Button variant="ghost" disabled={savingAdmission} onClick={() => setAdmitting(null)}>Cancel</Button><Button variant="primary" disabled={savingAdmission} onClick={admit}>{admitting.type === 'inpatient' ? 'Update placement' : 'Record admission'}</Button></>}>

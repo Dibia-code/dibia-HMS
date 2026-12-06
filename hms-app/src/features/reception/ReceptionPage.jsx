@@ -4,12 +4,12 @@ import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
-import { useToast, usePageHeader, Button, Card, CardHead, Field, Input, Select, Pill, DataTable, Icon, Switch } from '@/components'
+import { useToast, usePageHeader, Button, Card, CardHead, Field, Input, Select, Pill, DataTable, Icon, Switch, Modal } from '@/components'
 import { searchPatients, findPossibleDuplicates, ageFrom } from '@/lib/patients'
 import { STATUS_BY_KEY, routingDepartments } from '@/lib/hospital'
 import { naira, relativeTime, formatDate } from '@/lib/format'
 import PatientRecord from './PatientRecord'
-import { uuid } from '@/lib/id'
+import { activeDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
 
 const EMPTY = {
   firstName: '', surname: '', otherNames: '', dob: '', age: '', sex: '', phone: '', stateOfOrigin: '', tribe: '', occupation: '', religion: '', maritalStatus: '', address: '', kinName: '', kinPhone: '', photo: '', allergies: [], symptoms: [],
@@ -72,12 +72,13 @@ function Steps({ step, onJump }) {
 
 function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, doctors = [] }) {
   const departments = routingDepartments(config)
-  const doctorList = Array.isArray(doctors) ? doctors : []
+  const department = departments.find((item) => item.id === route.departmentId)
+  const units = department?.units || []
   return (
     <div className="stack-gap">
       <div className="form-grid">
         <Field label="Send patient to" htmlFor="route">
-          <Select id="route" value={route.departmentId || ''} onChange={(e) => setRoute({ ...route, departmentId: e.target.value })}>
+          <Select id="route" value={route.departmentId || ''} onChange={(e) => setRoute({ ...route, departmentId: e.target.value, unitId: '', doctorId: '' })}>
             <option value="">Not assigned yet</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
@@ -86,15 +87,20 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
             ))}
           </Select>
         </Field>
-        <Field label="Doctor" htmlFor="doctor" hint="Optional">
-          <Select id="doctor" value={route.doctor || ''} onChange={(e) => setRoute({ ...route, doctor: e.target.value })}>
-            <option value="">Select doctor</option>
-            {doctorList.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-            <option value="__other">Other (enter name)</option>
+        {units.length > 0 && <Field label="Unit" htmlFor="route-unit">
+          <Select id="route-unit" value={route.unitId || ''} onChange={(e) => setRoute({ ...route, unitId: e.target.value })}>
+            <option value="">Department queue</option>
+            {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
           </Select>
-          {route.doctor === '__other' && <Input className="mt-1" aria-label="Doctor name" value={route.otherDoctor || ''} onChange={(e) => setRoute({ ...route, otherDoctor: e.target.value })} placeholder="Enter doctor's name" />}
+        </Field>}
+        <Field label="Doctor" htmlFor="doctor">
+          <Select id="doctor" disabled={!department} value={route.doctorId || ''} onChange={(e) => setRoute({ ...route, doctorId: e.target.value })}>
+            <option value="">Assign later in queue</option>
+            {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(department, doctor.id))})</option>)}
+          </Select>
         </Field>
       </div>
+      {department && <p>Consultation fee {naira(consultationRate(department, route.doctorId))}</p>}
       <div className="toggle-row">
         <div>
           <div className="tname">Patient has HMO or insurance cover</div>
@@ -126,18 +132,27 @@ export default function ReceptionPage() {
   const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
-  const doctors = (Array.isArray(staff) ? staff : []).filter((s) => (s.active !== false) && (s.profession === 'doctor' || s.title?.toLowerCase().includes('doctor') || s.title?.toLowerCase().includes('dr')))
+  const { data: staffRoles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
+  const doctors = activeDoctors(staff, staffRoles)
 
   usePageHeader({ title: 'Register patient', subtitle: 'Find a returning patient or register a new one' }, [])
 
   const [query, setQuery] = useState('')
-  const [existing, setExisting] = useState(null)
+  const [selectedPatient, setSelectedPatient] = useState(null)
+  const [identityConfirmed, setIdentityConfirmed] = useState(false)
+  const [emergency, setEmergency] = useState(false)
+  const existing = selectedPatient
+
+  function setExisting(patient) {
+    setSelectedPatient(patient)
+    setIdentityConfirmed(false)
+  }
   const [registering, setRegistering] = useState(false)
   const [step, setStep] = useState(1)
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [dupDismissed, setDupDismissed] = useState(false)
-  const [route, setRoute] = useState({ departmentId: '', doctor: '' })
+  const [route, setRoute] = useState({ departmentId: '', unitId: '', doctorId: '' })
   const [hmo, setHmo] = useState({ on: false, scheme: '', memberId: '' })
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(null)
@@ -184,9 +199,10 @@ export default function ReceptionPage() {
     setForm(EMPTY)
     setErrors({})
     setDupDismissed(false)
-    setRoute({ departmentId: '', doctor: '' })
+    setRoute({ departmentId: '', unitId: '', doctorId: '' })
     setHmo({ on: false, scheme: '', memberId: '' })
     setDone(null)
+    setEmergency(false)
   }
 
   function startNew() {
@@ -197,14 +213,28 @@ export default function ReceptionPage() {
     setFocusId('firstName')
   }
 
-  function next() {
-    const er = {}
-    if (step === 1 && (!form.firstName.trim() || !form.surname.trim())) er.firstName = 'Enter first name and surname'
-    if (step === 2 && !form.phone.trim() && !form.kinPhone.trim()) {
-      er.contact = 'Add a phone number for the patient or their next of kin'
+  function registrationErrors(section) {
+    const errors = {}
+    if (section === 1) {
+      if (!form.firstName.trim() || !form.surname.trim()) errors.firstName = 'Enter first name and surname.'
+      if (!form.dob && form.age === '') errors.age = 'Enter a date of birth or an estimated age.'
+      if (form.dob && form.dob > new Date().toISOString().slice(0, 10)) errors.dob = 'Enter a date of birth in the past or today.'
+      if (form.age !== '' && (!Number.isInteger(Number(form.age)) || Number(form.age) < 0 || Number(form.age) > 130)) {
+        errors.age = 'Enter a whole age between 0 and 130.'
+      }
+      if (!form.sex) errors.sex = 'Select the recorded sex.'
+    } else {
+      if (!form.phone.trim() && !form.kinPhone.trim()) errors.contact = 'Enter a patient or next-of-kin phone number.'
+      if (!form.address.trim()) errors.address = 'Enter the patient’s address.'
+      if (!form.kinName.trim()) errors.kinName = 'Enter the next-of-kin name.'
     }
-    setErrors(er)
-    if (Object.keys(er).length) return
+    return errors
+  }
+
+  function next() {
+    const errors = registrationErrors(step)
+    setErrors(errors)
+    if (Object.keys(errors).length) return
     setStep((s) => s + 1)
     setFocusId(step === 1 ? 'phone' : null)
   }
@@ -226,34 +256,50 @@ export default function ReceptionPage() {
     : typeof form.allergies === 'string' && form.allergies.trim()
       ? form.allergies.split(/[,;\n]+/).map((item) => item.trim()).filter(Boolean)
       : []
-  const missing = [
-    !form.dob && !form.age && { label: 'Age', step: 1, field: 'age' },
-    !form.sex && { label: 'Sex', step: 1, field: 'sex-male' },
-    !form.address.trim() && { label: 'Address', step: 2, field: 'address' },
-    !form.kinName.trim() && { label: 'Next of kin', step: 2, field: 'kinName' },
-  ].filter(Boolean)
+  async function openEmergency() {
+    if (busy) return
+    const department = routingDepartments(config).find((item) => item.name.trim().toLowerCase() === 'emergency')
+    setBusy(true)
+    try {
+      const result = await repo.registerPatient({
+        patient: existing && identityConfirmed
+          ? existing
+          : { fullName: 'Unidentified patient', identityPending: true },
+        visit: {
+          route: { departmentId: department?.id || null, department: department?.name || 'Emergency', emergency: true },
+          emergencyHandoff: { requestedAt: new Date().toISOString() },
+        },
+        actorId: user.userId,
+      })
+      setEmergency(false)
+      setDone(result)
+    } catch (err) {
+      toast.error(err.message || 'Could not record the emergency arrival')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function openVisit() {
-    if (form.age !== '' && (!Number.isInteger(Number(form.age)) || Number(form.age) < 0 || Number(form.age) > 130)) {
-      toast.error('Enter an age between 0 and 130, or leave it blank.')
-      jump(1, 'age')
-      return
+    if (busy || (existing && !identityConfirmed)) return
+    if (!existing) {
+      for (const section of [1, 2]) {
+        const errors = registrationErrors(section)
+        if (Object.keys(errors).length) {
+          setErrors(errors)
+          setStep(section)
+          return
+        }
+      }
     }
-    const dept = config.departments.find((d) => d.id === route.departmentId)
-    const destination = routingDepartments(config).find((d) => d.id === route.departmentId)
+    const department = routingDepartments(config).find((item) => item.id === route.departmentId)
+    const doctor = doctors.find((item) => item.id === route.doctorId)
+    const assignment = consultationRoute(department, route.unitId, doctor)
     const visit = {
       symptoms: existing ? [] : form.symptoms,
-      route: {
-        departmentId: destination?.id || null,
-        department: destination?.name || '',
-        doctor: (route.doctor === '__other' ? route.otherDoctor : route.doctor || '').trim(),
-        emergency: destination ? destination.name.toLowerCase() === 'emergency' : false,
-      },
+      route: assignment,
       hmo: hmo.on ? { scheme: hmo.scheme.trim(), memberId: hmo.memberId.trim() } : null,
-      charges:
-        dept && dept.fee > 0
-          ? [{ id: uuid(), type: 'consultation', label: `Consultation, ${dept.name}`, qty: 1, unitPrice: dept.fee, at: new Date().toISOString() }]
-          : [],
+      charges: consultationCharges([], assignment, consultationRate(department, doctor?.id)),
     }
     setBusy(true)
     try {
@@ -308,6 +354,7 @@ export default function ReceptionPage() {
           </span>
           <div>
             <div className="fw-600" style={{ fontSize: 18 }}>Visit opened for {done.patient.fullName}</div>
+            {done.visit.emergencyHandoff && <p>Emergency arrival recorded in the queue. Notify the clinical team now using the hospital’s emergency procedure.</p>}
             <div className="text-muted">Patient ID {done.patient.dibiaId} · Visit {done.visit.visitNo}</div>
           </div>
         </div>
@@ -321,6 +368,22 @@ export default function ReceptionPage() {
 
   return (
     <>
+      <Card className="mb-3">
+        <CardHead title="Emergency arrival">
+          <Button variant="primary" icon="activity" onClick={() => setEmergency(true)}>Record emergency arrival</Button>
+        </CardHead>
+        <p className="text-muted">Notify the clinical team immediately. You can open an emergency visit without biodata, payment or insurance details.</p>
+      </Card>
+      {emergency && (
+        <Modal title="Emergency arrival" onClose={() => !busy && setEmergency(false)} actions={
+          <Button variant="primary" disabled={busy} onClick={openEmergency}>Open emergency visit</Button>
+        }>
+          <p>{existing && identityConfirmed
+            ? `Open an emergency visit for ${existing.fullName}.`
+            : 'Open the visit under an unidentified patient record with its own Dibia ID.'}</p>
+          <p>Notify the clinical team immediately using the hospital’s emergency procedure.</p>
+        </Modal>
+      )}
       <Card className="mb-3">
         <CardHead title="Returning patient" />
         <div className="search-box">
@@ -387,8 +450,12 @@ export default function ReceptionPage() {
               <Button variant="quiet" onClick={() => setExisting(null)}>Change</Button>
             </div>
           </Card>
+          <label className="row mb-2">
+            <input type="checkbox" checked={identityConfirmed} onChange={(event) => setIdentityConfirmed(event.target.checked)} />
+            <span>I confirmed the patient’s full name and Dibia ID or date of birth{existing.dob ? ` (${formatDate(existing.dob)})` : ''}.</span>
+          </label>
           {confirmBlock}
-          <Button variant="primary" size="lg" className={busy ? 'loading' : undefined} disabled={busy} onClick={openVisit}>
+          <Button variant="primary" size="lg" className={busy ? 'loading' : undefined} disabled={busy || !identityConfirmed} onClick={openVisit}>
             {busy ? '' : 'Confirm and open visit'}
           </Button>
         </>
@@ -421,13 +488,13 @@ export default function ReceptionPage() {
               <Field label="First name" htmlFor="firstName" error={errors.firstName} required><Input id="firstName" value={form.firstName} onChange={set('firstName')} autoComplete="given-name" /></Field>
               <Field label="Surname" htmlFor="surname" required><Input id="surname" value={form.surname} onChange={set('surname')} autoComplete="family-name" /></Field>
               <Field label="Other names" htmlFor="otherNames" span2><Input id="otherNames" value={form.otherNames} onChange={set('otherNames')} autoComplete="additional-name" /></Field>
-              <Field label="Date of birth" htmlFor="dob" hint="Optional. Enter an approximate date if unsure.">
+              <Field label="Date of birth" htmlFor="dob" error={errors.dob} hint="Enter the date of birth or provide an estimated age.">
                 <Input id="dob" type="date" value={form.dob} max={new Date().toISOString().slice(0, 10)} onChange={set('dob')} />
               </Field>
-              <Field label="Age (years)" htmlFor="age" hint="Optional if date of birth is known">
+              <Field label="Age (years)" htmlFor="age" error={errors.age} hint="Required when date of birth is unknown.">
                 <Input id="age" type="number" min="0" max="130" step="1" value={form.age} onChange={set('age')} />
               </Field>
-              <Field label="Sex">
+              <Field label="Sex" error={errors.sex} required>
                 <div className="seg two" role="radiogroup" aria-label="Sex">
                   {[['male', 'Male'], ['female', 'Female']].map(([v, l]) => (
                     <button
@@ -460,7 +527,7 @@ export default function ReceptionPage() {
               <Field label="Phone number" htmlFor="phone" error={errors.contact}>
                 <Input id="phone" type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="0803 000 0000" />
               </Field>
-              <Field label="Address" htmlFor="address" hint="Optional">
+              <Field label="Address" htmlFor="address" error={errors.address} required>
                 <Input id="address" value={form.address} onChange={set('address')} />
               </Field>
               <Field label="State of origin" htmlFor="stateOfOrigin" hint="Optional">
@@ -485,10 +552,10 @@ export default function ReceptionPage() {
                   <option value="separated">Separated</option>
                 </Select>
               </Field>
-              <Field label="Next of kin name" htmlFor="kinName">
+              <Field label="Next of kin name" htmlFor="kinName" error={errors.kinName} required>
                 <Input id="kinName" value={form.kinName} onChange={set('kinName')} />
               </Field>
-              <Field label="Next of kin phone" htmlFor="kinPhone">
+              <Field label="Next of kin phone" htmlFor="kinPhone" hint="Required if the patient has no phone number.">
                 <Input id="kinPhone" type="tel" inputMode="tel" value={form.kinPhone} onChange={set('kinPhone')} />
               </Field>
               <Field label="Known allergies" htmlFor="allergies" span2 hint="Type an item and press Enter. The pharmacy is warned before dispensing."><TokenInput id="allergies" value={form.allergies} onChange={(value) => setForm((f) => ({ ...f, allergies: value }))} /></Field>
@@ -529,22 +596,8 @@ export default function ReceptionPage() {
                 </div>
               </div>
 
-              {missing.length > 0 && (
-                <div className="missing">
-                  <div className="fw-600">Details still missing</div>
-                  <div className="text-muted mb-1">You can open the visit now and complete these later.</div>
-                  {missing.map((m) => (
-                    <div key={m.label} className="row-line">
-                      <span className="flag" aria-hidden="true" />
-                      <span className="grow">{m.label}</span>
-                      <Button size="sm" variant="ghost" onClick={() => jump(m.step, m.field)}>Add</Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               <div className="mt-2">
-                <RoutingFields config={config} route={route} setRoute={setRoute} hmo={hmo} setHmo={setHmo} />
+                <RoutingFields config={config} route={route} setRoute={setRoute} hmo={hmo} setHmo={setHmo} doctors={doctors} />
               </div>
             </>
           )}

@@ -11,7 +11,9 @@ import { useHospital } from '@/hooks/useHospital'
 
 function assignedToDoctor(visit, user, admin) {
   if (admin) return visit.status !== 'closed'
-  return visit.status !== 'closed' && (visit.route?.doctor ? visit.route.doctor === user?.name : visit.status === 'with_doctor')
+  const pendingEmergency = visit.emergencyHandoff && !visit.emergencyHandoff.acknowledgedAt
+  const assigned = visit.route?.doctorId ? visit.route.doctorId === user?.userId : visit.route?.doctor ? visit.route.doctor === user?.name : visit.status === 'with_doctor'
+  return visit.status !== 'closed' && (pendingEmergency || assigned)
 }
 
 export default function DoctorPage() {
@@ -74,7 +76,7 @@ export default function DoctorPage() {
                 { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
                 showWard
                   ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }
-                  : { key: 'department', header: 'Department', render: (visit) => visit.route?.department || 'Not assigned' },
+                  : { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : [visit.route?.department, visit.route?.unit].filter(Boolean).join(' / ') || 'Not assigned' },
                 { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
               ]}
