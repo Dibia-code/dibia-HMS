@@ -1,0 +1,54 @@
+import { uuid } from './id.js'
+
+export const DEPARTMENT_CATALOG = {
+  'Family Medicine': ['General outpatient'],
+  'Internal Medicine': ['Cardiology', 'Neurology', 'Gastroenterology', 'Nephrology', 'Endocrinology', 'Respiratory Medicine', 'Dermatology'],
+  Paediatrics: ['Neonatology', 'Paediatric Emergency', 'Paediatric Outpatient', 'Paediatric Cardiology'],
+  'Obstetrics and Gynaecology': ['Antenatal', 'Labour Ward', 'Gynaecology', 'Fertility'],
+  Surgery: ['General Surgery', 'Urology', 'Neurosurgery', 'Plastic Surgery', 'Cardiothoracic Surgery'],
+  Orthopaedics: [], ENT: [], Ophthalmology: [], Dental: [], Psychiatry: [], Oncology: [],
+  'Emergency Medicine': ['Emergency'],
+  'Anaesthesia and Critical Care': ['Intensive Care Unit', 'High Dependency Unit'],
+  Radiology: [], Laboratory: [], Pharmacy: [], Physiotherapy: [], 'Nutrition and Dietetics': [],
+}
+
+export function activeDoctors(staff, roles) {
+  const doctors = new Set((roles || []).filter((role) => role.role === 'doctor').map((role) => role.staffId))
+  return (staff || []).filter((person) => person.active !== false &&
+    (doctors.has(person.id) || person.profession?.toLowerCase() === 'doctor'))
+}
+
+export function consultationRate(department, doctorId) {
+  return Number(department?.doctorFees?.[doctorId] ?? department?.fee ?? 0)
+}
+
+export function consultationRoute(department, unitId, doctor) {
+  const unit = department?.units?.find((item) => item.id === unitId)
+  return {
+    departmentId: department?.id || null,
+    department: department?.name || '',
+    unitId: unit?.id || null,
+    unit: unit?.name || '',
+    doctorId: doctor?.id || null,
+    doctor: doctor?.name || '',
+    emergency: [department?.name, unit?.name].some((name) => /^(emergency|emergency medicine|paediatric emergency)$/i.test(name || '')),
+  }
+}
+
+export function consultationCharges(charges = [], route, fee, hasPayments = false) {
+  const original = charges.find((line) => line.source === 'visit-routing') ||
+    charges.find((line) => line.type === 'consultation' && !line.source)
+  const label = ['Consultation', route.doctor || route.unit || route.department].filter(Boolean).join(', ')
+  const line = { id: original?.id || uuid(), source: 'visit-routing', type: 'consultation', label, qty: 1, unitPrice: fee, at: original?.at || new Date().toISOString() }
+  if (hasPayments) {
+    const previous = (Number(original?.unitPrice) || 0) * (Number(original?.qty) || 1) +
+      charges.filter((item) => item.source === 'visit-routing-adjustment').reduce((total, item) => total + item.unitPrice, 0)
+    const delta = Math.round((fee - previous) * 100) / 100
+    return delta === 0 ? charges : [...charges, ...(original ? [] : [{ ...line, unitPrice: 0 }]), {
+      id: uuid(), source: 'visit-routing-adjustment', type: 'adjustment',
+      label: `Consultation adjustment, ${route.doctor || route.department || 'unassigned'}`, qty: 1, unitPrice: delta, at: new Date().toISOString(),
+    }]
+  }
+  const remaining = charges.filter((item) => item !== original)
+  return fee > 0 ? [line, ...remaining] : remaining
+}

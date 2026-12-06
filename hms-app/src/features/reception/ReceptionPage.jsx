@@ -9,7 +9,7 @@ import { searchPatients, findPossibleDuplicates, ageFrom } from '@/lib/patients'
 import { STATUS_BY_KEY, routingDepartments } from '@/lib/hospital'
 import { naira, relativeTime, formatDate } from '@/lib/format'
 import PatientRecord from './PatientRecord'
-import { uuid } from '@/lib/id'
+import { activeDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
 
 const EMPTY = {
   firstName: '', surname: '', otherNames: '', dob: '', age: '', sex: '', phone: '', stateOfOrigin: '', tribe: '', occupation: '', religion: '', maritalStatus: '', address: '', kinName: '', kinPhone: '', photo: '', allergies: [], symptoms: [],
@@ -72,12 +72,13 @@ function Steps({ step, onJump }) {
 
 function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, doctors = [] }) {
   const departments = routingDepartments(config)
-  const doctorList = Array.isArray(doctors) ? doctors : []
+  const department = departments.find((item) => item.id === route.departmentId)
+  const units = department?.units || []
   return (
     <div className="stack-gap">
       <div className="form-grid">
         <Field label="Send patient to" htmlFor="route">
-          <Select id="route" value={route.departmentId || ''} onChange={(e) => setRoute({ ...route, departmentId: e.target.value })}>
+          <Select id="route" value={route.departmentId || ''} onChange={(e) => setRoute({ ...route, departmentId: e.target.value, unitId: '', doctorId: '' })}>
             <option value="">Not assigned yet</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
@@ -86,15 +87,20 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
             ))}
           </Select>
         </Field>
-        <Field label="Doctor" htmlFor="doctor" hint="Optional">
-          <Select id="doctor" value={route.doctor || ''} onChange={(e) => setRoute({ ...route, doctor: e.target.value })}>
-            <option value="">Select doctor</option>
-            {doctorList.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
-            <option value="__other">Other (enter name)</option>
+        {units.length > 0 && <Field label="Unit" htmlFor="route-unit">
+          <Select id="route-unit" value={route.unitId || ''} onChange={(e) => setRoute({ ...route, unitId: e.target.value })}>
+            <option value="">Department queue</option>
+            {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
           </Select>
-          {route.doctor === '__other' && <Input className="mt-1" aria-label="Doctor name" value={route.otherDoctor || ''} onChange={(e) => setRoute({ ...route, otherDoctor: e.target.value })} placeholder="Enter doctor's name" />}
+        </Field>}
+        <Field label="Doctor" htmlFor="doctor">
+          <Select id="doctor" disabled={!department} value={route.doctorId || ''} onChange={(e) => setRoute({ ...route, doctorId: e.target.value })}>
+            <option value="">Assign later in queue</option>
+            {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(department, doctor.id))})</option>)}
+          </Select>
         </Field>
       </div>
+      {department && <p>Consultation fee {naira(consultationRate(department, route.doctorId))}</p>}
       <div className="toggle-row">
         <div>
           <div className="tname">Patient has HMO or insurance cover</div>
@@ -126,7 +132,8 @@ export default function ReceptionPage() {
   const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
-  const doctors = (Array.isArray(staff) ? staff : []).filter((s) => (s.active !== false) && (s.profession === 'doctor' || s.title?.toLowerCase().includes('doctor') || s.title?.toLowerCase().includes('dr')))
+  const { data: staffRoles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
+  const doctors = activeDoctors(staff, staffRoles)
 
   usePageHeader({ title: 'Register patient', subtitle: 'Find a returning patient or register a new one' }, [])
 
@@ -145,7 +152,7 @@ export default function ReceptionPage() {
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [dupDismissed, setDupDismissed] = useState(false)
-  const [route, setRoute] = useState({ departmentId: '', doctor: '' })
+  const [route, setRoute] = useState({ departmentId: '', unitId: '', doctorId: '' })
   const [hmo, setHmo] = useState({ on: false, scheme: '', memberId: '' })
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(null)
@@ -192,7 +199,7 @@ export default function ReceptionPage() {
     setForm(EMPTY)
     setErrors({})
     setDupDismissed(false)
-    setRoute({ departmentId: '', doctor: '' })
+    setRoute({ departmentId: '', unitId: '', doctorId: '' })
     setHmo({ on: false, scheme: '', memberId: '' })
     setDone(null)
     setEmergency(false)
@@ -285,21 +292,14 @@ export default function ReceptionPage() {
         }
       }
     }
-    const dept = config.departments.find((d) => d.id === route.departmentId)
-    const destination = routingDepartments(config).find((d) => d.id === route.departmentId)
+    const department = routingDepartments(config).find((item) => item.id === route.departmentId)
+    const doctor = doctors.find((item) => item.id === route.doctorId)
+    const assignment = consultationRoute(department, route.unitId, doctor)
     const visit = {
       symptoms: existing ? [] : form.symptoms,
-      route: {
-        departmentId: destination?.id || null,
-        department: destination?.name || '',
-        doctor: (route.doctor === '__other' ? route.otherDoctor : route.doctor || '').trim(),
-        emergency: destination ? destination.name.toLowerCase() === 'emergency' : false,
-      },
+      route: assignment,
       hmo: hmo.on ? { scheme: hmo.scheme.trim(), memberId: hmo.memberId.trim() } : null,
-      charges:
-        dept && dept.fee > 0
-          ? [{ id: uuid(), type: 'consultation', label: `Consultation, ${dept.name}`, qty: 1, unitPrice: dept.fee, at: new Date().toISOString() }]
-          : [],
+      charges: consultationCharges([], assignment, consultationRate(department, doctor?.id)),
     }
     setBusy(true)
     try {

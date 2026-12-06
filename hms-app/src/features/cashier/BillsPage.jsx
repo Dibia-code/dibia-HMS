@@ -195,7 +195,7 @@ export default function BillsPage() {
               <div key={l.id} className="bill-line">
                 <span className="grow"><span className="r-title">{l.label}</span>{l.qty > 1 && <span className="r-sub">{l.qty} x {naira(l.unitPrice)}</span>}</span>
                 <span className="tabular">{naira(l.amount)}</span>
-                {can(PERM.BILLING_EDIT) && detail.visit.charges?.some((charge) => charge.id === l.id) && <Button size="sm" variant="danger" onClick={() => setChargeToRemove(detail.visit.charges.find((charge) => charge.id === l.id))}>Remove</Button>}
+                {can(PERM.BILLING_EDIT) && detail.visit.charges?.some((charge) => charge.id === l.id && !charge.source?.startsWith('visit-routing')) && <Button size="sm" variant="danger" onClick={() => setChargeToRemove(detail.visit.charges.find((charge) => charge.id === l.id))}>Remove</Button>}
               </div>
             ))}
           </div>
@@ -211,6 +211,7 @@ export default function BillsPage() {
             <div className="strong"><span>Total</span><span>{naira(detail.st.total)}</span></div>
             <div><span>Paid</span><span>{naira(detail.st.paid)}</span></div>
             {detail.st.hmo > 0 && <div><span>Billed to HMO</span><span>{naira(detail.st.hmo)}</span></div>}
+            {detail.st.credit > 0 && <div><span>Credit</span><span>{naira(detail.st.credit)}</span></div>}
             <div className={`due ${detail.st.balance > 0 ? 'owing' : 'clear'}`}><span>Balance</span><span>{naira(detail.st.balance)}</span></div>
           </div>
 

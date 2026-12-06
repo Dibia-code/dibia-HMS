@@ -195,10 +195,30 @@ async function seedPlatform() {
 }
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'dibia-hms-backend', time: now(), dataStore: 'supabase-postgres', supabase: supabaseStatus() }))
+function hospitalSettingsResponse(settings) {
+  return {
+    pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
+    doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
+    ...(Array.isArray(settings.departments) ? { departments: settings.departments } : {}),
+  }
+}
+
+function validDepartmentSettings(departments) {
+  const validText = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 160
+  const validFee = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+  const validNames = (items) => items.every((item) => item && validText(item.id) && validText(item.name)) &&
+    new Set(items.map((item) => item.id)).size === items.length &&
+    new Set(items.map((item) => item.name.trim().toLowerCase())).size === items.length
+  return Array.isArray(departments) && departments.length <= 150 && validNames(departments) &&
+    departments.every(({ fee, units, doctorFees }) => validFee(fee) && Array.isArray(units) &&
+      units.length <= 100 && validNames(units) && doctorFees && typeof doctorFees === 'object' &&
+      !Array.isArray(doctorFees) && Object.entries(doctorFees).every(([id, fee]) => validText(id) && validFee(fee)))
+}
+
 app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
   const result = await query('select value from public.hospital_settings where hospital_id=$1', [req.auth.tenantId])
   const settings = result.rows[0]?.value || {}
-  res.json({ settings: { pharmacyCollectPayments: settings.pharmacyCollectPayments !== false, doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '' } })
+  res.json({ settings: hospitalSettingsResponse(settings) })
 }))
 app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
   const settings = {}
@@ -215,6 +235,10 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
     }
     settings.doctorTeamLink = value
   }
+  if (Object.hasOwn(req.body || {}, 'departments')) {
+    if (!validDepartmentSettings(req.body.departments)) return apiError(res, 'Departments, units and consultation fees must be valid and unique', 400)
+    settings.departments = req.body.departments
+  }
   if (!Object.keys(settings).length) return apiError(res, 'A hospital setting is required', 400)
   const result = await query(`insert into public.hospital_settings (hospital_id,id,value,updated_at)
     values ($1,'settings',$2::jsonb,now())
@@ -223,9 +247,10 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
   const audit = {}
   if (Object.hasOwn(settings, 'pharmacyCollectPayments')) audit.pharmacyCollectPayments = settings.pharmacyCollectPayments
   if (Object.hasOwn(settings, 'doctorTeamLink')) audit.doctorTeamLinkConfigured = Boolean(settings.doctorTeamLink)
+  if (settings.departments) audit.departments = settings.departments
   await recordAudit(req.auth.tenantId, req.auth.sub, 'settings.hospital.updated', 'hospital_settings', req.auth.tenantId, audit)
   const saved = result.rows[0]?.value || {}
-  res.json({ settings: { pharmacyCollectPayments: saved.pharmacyCollectPayments !== false, doctorTeamLink: typeof saved.doctorTeamLink === 'string' ? saved.doctorTeamLink : '' } })
+  res.json({ settings: hospitalSettingsResponse(saved) })
 }))
 app.get('/health/ready', asyncRoute(async (_req, res) => {
   const checks = await Promise.allSettled([checkSupabaseDatabase(), supabaseAuthReady(), (async () => { const result = await query("select exists(select 1 from public.profiles where active and roles @> array['platform_super_admin']::text[]) as ready"); return result.rows[0].ready })()])

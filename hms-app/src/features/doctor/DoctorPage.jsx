@@ -12,7 +12,8 @@ import { useHospital } from '@/hooks/useHospital'
 function assignedToDoctor(visit, user, admin) {
   if (admin) return visit.status !== 'closed'
   const pendingEmergency = visit.emergencyHandoff && !visit.emergencyHandoff.acknowledgedAt
-  return visit.status !== 'closed' && (pendingEmergency || visit.route?.doctor === user?.name || visit.status === 'with_doctor')
+  const assigned = visit.route?.doctorId ? visit.route.doctorId === user?.userId : visit.route?.doctor ? visit.route.doctor === user?.name : visit.status === 'with_doctor'
+  return visit.status !== 'closed' && (pendingEmergency || assigned)
 }
 
 export default function DoctorPage() {
