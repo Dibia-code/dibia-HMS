@@ -224,12 +224,7 @@ export default function QueuePage() {
                   {canManage && (
                     <div className="q-actions">
                       <Select aria-label={`Status for ${v.patientName}`} value={v.status} onChange={(e) => setStatus(v, e.target.value)}>
-                        {!pharmacyStaff && <div className="mb-3">
-        <Button variant={admissionsView ? 'quiet' : 'primary'} aria-pressed={!admissionsView} onClick={() => setParams({})}>All visits</Button>
-        <Button variant={admissionsView ? 'primary' : 'quiet'} aria-pressed={admissionsView} onClick={() => setParams({ view: 'admissions' })}>Admissions</Button>
-      </div>}
-      {visits && visible.length === 0 && <EmptyState icon="queue" title={admissionsView ? 'No current admissions' : 'No open visits'} />}
-      {visible.length > 0 && QUEUE_STATUSES.map((o) => (
+                        {QUEUE_STATUSES.map((o) => (
                           <option key={o.key} value={o.key}>{o.label}</option>
                         ))}
                       </Select>
