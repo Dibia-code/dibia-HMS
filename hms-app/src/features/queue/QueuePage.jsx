@@ -9,7 +9,7 @@ import { useNow } from '@/hooks/useNow'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, Pill, Select, Input, Modal, EmptyState, Field } from '@/components'
 import { QUEUE_STATUSES, CLOSE_REASONS, routingDepartments } from '@/lib/hospital'
-import { activeDoctors, consultationRate, consultationRoute } from '@/lib/consultation'
+import { activeDoctors, eligibleDoctors, consultationRate, consultationRoute } from '@/lib/consultation'
 import { naira, relativeTime } from '@/lib/format'
 
 export default function QueuePage() {
@@ -32,6 +32,7 @@ export default function QueuePage() {
   const [assignment, setAssignment] = useState(null)
   const [savingAssignment, setSavingAssignment] = useState(false)
   const destination = departments.find((item) => item.id === assignment?.departmentId)
+  const availableDoctors = eligibleDoctors(doctors, destination, assignment?.unitId)
   const fee = consultationRate(destination, assignment?.doctorId)
   const [acknowledging, setAcknowledging] = useState(null)
   const [admitting, setAdmitting] = useState(null)
@@ -96,7 +97,11 @@ export default function QueuePage() {
 
   async function saveAssignment() {
     if (savingAssignment) return
-    const doctor = doctors.find((item) => item.id === assignment.doctorId)
+    const doctor = availableDoctors.find((item) => item.id === assignment.doctorId)
+    if (assignment.doctorId && !doctor) {
+      toast.error('Choose an eligible doctor for this department and unit.')
+      return
+    }
     const route = consultationRoute(destination, assignment.unitId, doctor)
     if (assignment.visit.emergencyHandoff && !destination) {
       route.department = assignment.visit.route.department
@@ -251,7 +256,7 @@ export default function QueuePage() {
             </Select>
           </Field>
           {!!destination?.units?.length && <Field label="Unit" htmlFor="assignment-unit">
-            <Select id="assignment-unit" value={assignment.unitId} onChange={(e) => setAssignment({ ...assignment, unitId: e.target.value })}>
+            <Select id="assignment-unit" value={assignment.unitId} onChange={(e) => setAssignment({ ...assignment, unitId: e.target.value, doctorId: '' })}>
               <option value="">Department queue</option>
               {destination.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
             </Select>
@@ -259,7 +264,9 @@ export default function QueuePage() {
           <Field label="Doctor" htmlFor="assignment-doctor">
             <Select id="assignment-doctor" disabled={!destination && !assignment.visit.emergencyHandoff} value={assignment.doctorId} onChange={(e) => setAssignment({ ...assignment, doctorId: e.target.value })}>
               <option value="">Unassigned</option>
-              {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(destination, doctor.id))})</option>)}
+              {assignment.doctorId && !availableDoctors.some((doctor) => doctor.id === assignment.doctorId) &&
+                <option value={assignment.doctorId} disabled>Current doctor is no longer eligible</option>}
+              {availableDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(destination, doctor.id))})</option>)}
             </Select>
           </Field>
           {assignment.visit.emergencyHandoff

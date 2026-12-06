@@ -18,6 +18,13 @@ export function activeDoctors(staff, roles) {
     (doctors.has(person.id) || person.profession?.toLowerCase() === 'doctor'))
 }
 
+export function eligibleDoctors(doctors, department, unitId) {
+  const unit = department?.units?.find((item) => item.id === unitId)
+  return doctors.filter(({ id }) =>
+    (!department?.doctorIds || department.doctorIds.includes(id)) &&
+    (!unit?.doctorIds || unit.doctorIds.includes(id)))
+}
+
 export function consultationRate(department, doctorId) {
   return Number(department?.doctorFees?.[doctorId] ?? department?.fee ?? 0)
 }

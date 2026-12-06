@@ -9,7 +9,7 @@ import { searchPatients, findPossibleDuplicates, ageFrom } from '@/lib/patients'
 import { STATUS_BY_KEY, routingDepartments } from '@/lib/hospital'
 import { naira, relativeTime, formatDate } from '@/lib/format'
 import PatientRecord from './PatientRecord'
-import { activeDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
+import { activeDoctors, eligibleDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
 
 const EMPTY = {
   firstName: '', surname: '', otherNames: '', dob: '', age: '', sex: '', phone: '', stateOfOrigin: '', tribe: '', occupation: '', religion: '', maritalStatus: '', address: '', kinName: '', kinPhone: '', photo: '', allergies: [], symptoms: [],
@@ -74,6 +74,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
   const departments = routingDepartments(config)
   const department = departments.find((item) => item.id === route.departmentId)
   const units = department?.units || []
+  const availableDoctors = eligibleDoctors(doctors, department, route.unitId)
   return (
     <div className="stack-gap">
       <div className="form-grid">
@@ -88,7 +89,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
           </Select>
         </Field>
         {units.length > 0 && <Field label="Unit" htmlFor="route-unit">
-          <Select id="route-unit" value={route.unitId || ''} onChange={(e) => setRoute({ ...route, unitId: e.target.value })}>
+          <Select id="route-unit" value={route.unitId || ''} onChange={(e) => setRoute({ ...route, unitId: e.target.value, doctorId: '' })}>
             <option value="">Department queue</option>
             {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
           </Select>
@@ -96,7 +97,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
         <Field label="Doctor" htmlFor="doctor">
           <Select id="doctor" disabled={!department} value={route.doctorId || ''} onChange={(e) => setRoute({ ...route, doctorId: e.target.value })}>
             <option value="">Assign later in queue</option>
-            {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(department, doctor.id))})</option>)}
+            {availableDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(department, doctor.id))})</option>)}
           </Select>
         </Field>
       </div>
@@ -293,7 +294,11 @@ export default function ReceptionPage() {
       }
     }
     const department = routingDepartments(config).find((item) => item.id === route.departmentId)
-    const doctor = doctors.find((item) => item.id === route.doctorId)
+    const doctor = eligibleDoctors(doctors, department, route.unitId).find((item) => item.id === route.doctorId)
+    if (route.doctorId && !doctor) {
+      toast.error('Choose an eligible doctor for this department and unit.')
+      return
+    }
     const assignment = consultationRoute(department, route.unitId, doctor)
     const visit = {
       symptoms: existing ? [] : form.symptoms,

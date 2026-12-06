@@ -139,6 +139,17 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
             'select attributes from public.visits where hospital_id = $1 and id = $2 for update',
             [tenantId, recordId],
           )
+          const route = payload.route
+          const oldRoute = current.rows[0]?.attributes?.route
+          if (route?.doctorId && (route.doctorId !== oldRoute?.doctorId ||
+              route.departmentId !== oldRoute?.departmentId || route.unitId !== oldRoute?.unitId)) {
+            const settings = await client.query('select value from public.hospital_settings where hospital_id=$1', [tenantId])
+            const department = settings.rows[0]?.value?.departments?.find((item) => item.id === route.departmentId)
+            const unit = department?.units?.find((item) => item.id === route.unitId)
+            if ([department, unit].some((destination) => destination?.doctorIds && !destination.doctorIds.includes(route.doctorId))) {
+              return { rejected: { code: 'validation_error', message: 'Doctor is not assigned to this department or unit', retryable: false } }
+            }
+          }
           const handoff = current.rows[0]?.attributes?.emergencyHandoff
           const next = payload.emergencyHandoff
           if (next?.acknowledgedAt && !handoff?.acknowledgedAt) {

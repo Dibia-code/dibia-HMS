@@ -207,7 +207,9 @@ function hospitalSettingsResponse(settings) {
 function validDepartmentSettings(departments) {
   const validText = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 160
   const validFee = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
-  const validNames = (items) => items.every((item) => item && validText(item.id) && validText(item.name)) &&
+  const validRoster = (ids) => ids === undefined ||
+    (Array.isArray(ids) && ids.length <= 500 && ids.every(validText) && new Set(ids).size === ids.length)
+  const validNames = (items) => items.every((item) => item && validText(item.id) && validText(item.name) && validRoster(item.doctorIds)) &&
     new Set(items.map((item) => item.id)).size === items.length &&
     new Set(items.map((item) => item.name.trim().toLowerCase())).size === items.length
   return Array.isArray(departments) && departments.length <= 150 && validNames(departments) &&
