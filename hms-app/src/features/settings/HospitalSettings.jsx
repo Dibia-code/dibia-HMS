@@ -95,7 +95,7 @@ export default function HospitalSettings() {
       <Card>
         <CardHead title="Pharmacy payment collection" />
         <div className="toggle-row">
-          <div><div className="tname">Allow pharmacy staff to collect payment for drug sales</div><div className="tsub">Turn this off to keep pharmacy work to inventory and dispensing. The hospital Cashier can still collect patient bills.</div></div>
+          <div><div className="tname">Allow pharmacy staff to collect payment for drug sales</div><div className="tsub">{user.hospitalId === 'hosp_demo' ? 'Turn this off to have Pharmacy send prescription charges to the hospital cashier for payment before dispensing.' : 'Turn this off to keep pharmacy work to inventory and dispensing. The hospital Cashier can still collect patient bills.'}</div></div>
           <Switch checked={f.pharmacyCollectPayments} disabled={!canManage} onChange={(value) => set('pharmacyCollectPayments', value)} />
         </div>
       </Card>

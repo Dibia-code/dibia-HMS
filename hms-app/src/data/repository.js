@@ -2,9 +2,10 @@ import { getDB } from './db'
 import { STORES } from './schema'
 import { uuid } from '@/lib/id'
 import { newDibiaId, newVisitNo, newReceiptNo, newClaimNo } from '@/lib/ids'
-import { fefoOrder, expiredWithStock } from '@/lib/stock'
+import { fefoOrder, expiredWithStock, isExpired } from '@/lib/stock'
 import { permissionsFor, can as hasPerm, PERM } from '@/auth/permissions'
 import { consultationCharges } from '@/lib/consultation'
+import { settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
 
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
@@ -546,10 +547,61 @@ export class LocalRepository {
     return record
   }
 
-  async dispenseLine({ prescriptionId, lineId, qty, productId, forceBatchId, allowExpired, approvals = {}, flags = [], substituted, actor }) {
+  async preparePharmacyCharge({ prescriptionId, lineId, qty, productId, forceBatchId, actor }) {
+    const db = await getDB()
+    const tx = db.transaction(['prescriptions', 'visits', 'products', 'batches', 'audit_log', 'outbox'], 'readwrite')
+    const rx = await tx.objectStore('prescriptions').get(prescriptionId)
+    const line = rx?.lines.find((item) => item.id === lineId)
+    const product = await tx.objectStore('products').get(productId)
+    const visit = rx && await tx.objectStore('visits').get(rx.visitId)
+    if (!visit || !line || !product || product.archived || line.status === 'cancelled' ||
+        !Number.isInteger(qty) || qty < 1 || qty > line.qty - (line.dispensedQty || 0)) {
+      tx.abort()
+      throw new Error('Check the prescription and quantity before billing')
+    }
+    const charges = visit.charges || []
+    if (charges.some((charge) => charge.prescriptionId === rx.id && charge.lineId === lineId && !charge.dispensingId)) {
+      tx.abort()
+      throw new Error('This medicine is already on the cashier bill')
+    }
+    const { draws, shortfall } = await this._drawFefo(tx, product, qty, { forceBatchId })
+    if (shortfall || draws.some(({ batch }) => isExpired(batch))) {
+      tx.abort()
+      throw new Error('Insufficient unexpired stock for this quantity')
+    }
+    const now = new Date().toISOString()
+    const billed = draws.map(({ batch, qty: count }) => ({
+      id: uuid(), type: 'pharmacy', label: product.name, qty: count,
+      unitPrice: batch.price || product.price || 0, at: now,
+      prescriptionId: rx.id, lineId, productId, batchId: batch.id,
+    }))
+    const record = { ...visit, charges: [...charges, ...billed], updatedAt: now }
+    await tx.objectStore('visits').put(record)
+    await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: visit.id, payload: record })
+    await this._auditIn(tx, 'pharmacy.billed', `${product.name} x${qty} · ${rx.patientName}`, { actorId: actor.id })
+    await tx.done
+    emitChange(['visits', 'audit_log'])
+  }
+
+  async cancelPharmacyCharge({ prescriptionId, lineId, actor }) {
+    const db = await getDB()
+    const tx = db.transaction(['prescriptions', 'visits', 'audit_log', 'outbox'], 'readwrite')
+    const rx = await tx.objectStore('prescriptions').get(prescriptionId)
+    const visit = rx && await tx.objectStore('visits').get(rx.visitId)
+    const pending = (visit?.charges || []).filter((c) => c.prescriptionId === prescriptionId && c.lineId === lineId && !c.dispensingId)
+    if (!pending.length) { tx.abort(); throw new Error('No outstanding pharmacy charge') }
+    const record = { ...visit, charges: visit.charges.filter((c) => !pending.includes(c)), updatedAt: new Date().toISOString() }
+    await tx.objectStore('visits').put(record)
+    await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: visit.id, payload: record })
+    await this._auditIn(tx, 'pharmacy.bill_cancelled', rx.patientName, { actorId: actor.id, before: { charges: pending } })
+    await tx.done
+    emitChange(['visits', 'audit_log'])
+  }
+
+  async dispenseLine({ prescriptionId, lineId, qty, productId, forceBatchId, allowExpired, approvals = {}, flags = [], substituted, config, actor }) {
     const db = await getDB()
     const tx = db.transaction(
-      ['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'audit_log', 'outbox'],
+      ['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'payments', 'audit_log', 'outbox'],
       'readwrite',
     )
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
@@ -558,7 +610,32 @@ export class LocalRepository {
     if (!line) { tx.abort(); throw new Error('Prescription line not found') }
     const product = await tx.objectStore('products').get(productId)
     if (!product) { tx.abort(); throw new Error('Product not found') }
-    const { draws, shortfall, all } = await this._drawFefo(tx, product, qty, { forceBatchId, allowExpired })
+    const visit = await tx.objectStore('visits').get(rx.visitId)
+    const charges = [...(visit.charges || [])]
+    const billed = charges.filter((c) => c.prescriptionId === prescriptionId && c.lineId === lineId && !c.dispensingId)
+    if (!Number.isInteger(qty) || qty < 1 || qty > line.qty - (line.dispensedQty || 0) || line.status === 'cancelled') {
+      tx.abort()
+      throw new Error('Quantity exceeds the remaining prescription')
+    }
+    let stock
+    if (billed.length || (rx.hospitalId === 'hosp_demo' && config?.pharmacyCollectPayments === false)) {
+      const payments = await tx.objectStore('payments').index('by_visit').getAll(visit.id)
+      if (!billed.length || settlement(visit, payments, config).balance > 0) {
+        tx.abort()
+        throw new Error('The cashier must settle the bill before dispensing')
+      }
+      const all = await tx.objectStore('batches').index('by_product').getAll(product.id)
+      const draws = billed.map((charge) => ({ batch: all.find((b) => b.id === charge.batchId), qty: charge.qty }))
+      if (product.archived || billed.reduce((total, c) => total + c.qty, 0) !== qty ||
+          draws.some(({ batch, qty: count }) => !batch || isExpired(batch) || batch.balance < count)) {
+        tx.abort()
+        throw new Error('Billed stock is no longer available. Cancel the charge and refer any credit to the cashier.')
+      }
+      stock = { draws, shortfall: 0, all }
+    } else {
+      stock = await this._drawFefo(tx, product, qty, { forceBatchId, allowExpired })
+    }
+    const { draws, shortfall, all } = stock
     const given = qty - shortfall
     if (given <= 0) {
       tx.abort()
@@ -569,8 +646,6 @@ export class LocalRepository {
       type: 'dispense', staffId: actor.id, staffName: actor.name, ref: `${rx.patientName} · ${rx.visitNo}`,
     })
 
-    const visit = await tx.objectStore('visits').get(rx.visitId)
-    const charges = [...(visit.charges || [])]
     const records = []
     for (const { batch, qty: take } of done) {
       const d = {
@@ -592,7 +667,7 @@ export class LocalRepository {
         batchId: batch.id,
         batchNo: batch.batchNo,
         expiry: batch.expiry,
-        unitPrice: batch.price || product.price || 0,
+        unitPrice: billed.find((c) => c.batchId === batch.id)?.unitPrice ?? (batch.price || product.price || 0),
         dose: line.dose,
         frequency: line.frequency,
         duration: line.duration,
@@ -606,7 +681,9 @@ export class LocalRepository {
       }
       await tx.objectStore('dispensings').put(d)
       await this._enqueue(tx, { entity: 'dispensings', op: 'create', recordId: d.id, payload: d })
-      charges.push({ id: uuid(), type: 'pharmacy', label: product.name, qty: take, unitPrice: d.unitPrice, at: now, dispensingId: d.id })
+      const charge = billed.find((c) => c.batchId === batch.id)
+      if (charge) charges[charges.indexOf(charge)] = { ...charge, dispensingId: d.id }
+      else charges.push({ id: uuid(), type: 'pharmacy', label: product.name, qty: take, unitPrice: d.unitPrice, at: now, dispensingId: d.id })
       records.push(d)
     }
 
@@ -629,7 +706,7 @@ export class LocalRepository {
     await this._enqueue(tx, { entity: 'prescriptions', op: 'update', recordId: rx.id, payload: rxAfter })
 
     const nextVisit = { ...visit, charges, updatedAt: now }
-    if (complete && visit.status === 'at_pharmacy') nextVisit.status = 'at_cashier'
+    if (complete && !billed.length && visit.status === 'at_pharmacy') nextVisit.status = 'at_cashier'
     await tx.objectStore('visits').put(nextVisit)
     await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: visit.id, payload: nextVisit })
 
@@ -646,13 +723,19 @@ export class LocalRepository {
 
   // The pharmacy must work even when stock was never counted in (PRD 7.3):
   // the drug is handed over, logged as "stock not recorded", and billed.
-  async dispenseUntracked({ prescriptionId, lineId, qty, productId, drugName, unitPrice, approvals = {}, flags = [], actor }) {
+  async dispenseUntracked({ prescriptionId, lineId, qty, productId, drugName, unitPrice, approvals = {}, flags = [], config, actor }) {
     const db = await getDB()
     const tx = db.transaction(['prescriptions', 'visits', 'products', 'stock_movements', 'dispensings', 'audit_log', 'outbox'], 'readwrite')
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
     if (!rx) { tx.abort(); throw new Error('Prescription not found') }
     const line = rx.lines.find((l) => l.id === lineId)
     if (!line) { tx.abort(); throw new Error('Prescription line not found') }
+    const visit = await tx.objectStore('visits').get(rx.visitId)
+    if ((rx.hospitalId === 'hosp_demo' && config?.pharmacyCollectPayments === false) || line.status === 'cancelled' || !Number.isInteger(qty) || qty < 1 || qty > line.qty - (line.dispensedQty || 0) ||
+        (visit.charges || []).some((c) => c.prescriptionId === prescriptionId && c.lineId === lineId && !c.dispensingId)) {
+      tx.abort()
+      throw new Error('Check the outstanding quantity and cashier bill first')
+    }
     const product = productId ? await tx.objectStore('products').get(productId) : null
     const now = new Date().toISOString()
     const name = product?.name || drugName
@@ -675,7 +758,6 @@ export class LocalRepository {
       }, { staffId: actor.id, staffName: actor.name, ref: `${rx.patientName} · ${rx.visitNo}` })
     }
 
-    const visit = await tx.objectStore('visits').get(rx.visitId)
     const charges = [...(visit.charges || []), { id: uuid(), type: 'pharmacy', label: name, qty, unitPrice: d.unitPrice, at: now, dispensingId: d.id }]
     const dispensed = (line.dispensedQty || 0) + qty
     const status = dispensed >= line.qty ? 'done' : 'partial'

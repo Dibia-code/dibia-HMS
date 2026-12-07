@@ -7,10 +7,12 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, Pill, Modal, Select, Input, EmptyState } from '@/components'
 import { summarise } from '@/lib/stock'
+import { settlement } from '@/lib/billing'
 import { checkFlags } from '@/lib/interactions'
 import { naira, formatDate, formatDateTime } from '@/lib/format'
 import { ApprovalModal } from './ApprovalModal'
 import { LabelSheet } from './LabelSheet'
+import { DispensingSummary } from './DispensingSummary'
 
 export default function PrescriptionPage() {
   const { id } = useParams()
@@ -26,6 +28,13 @@ export default function PrescriptionPage() {
   const { data: batches } = useLiveQuery(() => repo.list('batches'), [repo])
   const { data: dispensings } = useLiveQuery(() => repo.list('dispensings'), [repo])
 
+  const { data: visit } = useLiveQuery(() => rx && repo.get('visits', rx.visitId), [repo, rx?.visitId])
+  const { data: payments } = useLiveQuery(() => rx && repo.listByIndex('payments', 'by_visit', rx.visitId), [repo, rx?.visitId])
+  const centralCashier = user.hospitalId === 'hosp_demo' && !config.pharmacyCollectPayments
+  const balance = visit && payments ? settlement(visit, payments, config).balance : null
+
+  const [showSummary, setShowSummary] = useState(false)
+  const [cancelLine, setCancelLine] = useState(null)
   const [alt, setAlt] = useState({})
   const [qty, setQty] = useState({})
   const [pick, setPick] = useState({})
@@ -49,6 +58,10 @@ export default function PrescriptionPage() {
     [dispensings, rx, id, byId],
   )
 
+  const pendingCharges = useMemo(() => (visit?.charges || []).filter((charge) =>
+    charge.prescriptionId === id && !charge.dispensingId
+  ), [visit, id])
+
   function resolve(line) {
     const chosen = alt[line.id] ? byId.get(alt[line.id]) : null
     if (chosen) return chosen
@@ -60,20 +73,23 @@ export default function PrescriptionPage() {
   const flagsByLine = useMemo(() => {
     if (!rx) return {}
     const drugs = (Array.isArray(rx.lines) ? rx.lines : []).map((l) => {
-      const p = alt[l.id] ? byId.get(alt[l.id]) : l.productId ? byId.get(l.productId) : (products || []).find((x) => x.name.toLowerCase() === l.drugName.toLowerCase())
-      return { name: l.drugName, generic: p?.genericName || l.drugName }
+      const billed = pendingCharges.find((charge) => charge.lineId === l.id)
+      const productId = billed?.productId || alt[l.id] || l.productId
+      const product = (productId && byId.get(productId)) || (products || []).find((item) => item.name.toLowerCase() === l.drugName.toLowerCase())
+      return { name: l.drugName, generic: product?.genericName || product?.name || l.drugName }
     })
     const flags = checkFlags({ allergies: patient?.allergies, drugs, alsoTaking: earlier })
     const map = {}
     for (const f of flags) (map[rx.lines.find((l) => l.drugName === f.drug)?.id] ||= []).push(f)
     return map
-  }, [rx, patient, products, alt, earlier, byId])
+  }, [rx, patient, products, alt, earlier, byId, pendingCharges])
 
   function info(line) {
-    const product = resolve(line)
+    const billed = pendingCharges.filter((c) => c.lineId === line.id)
+    const product = billed.length ? byId.get(billed[0].productId) : resolve(line)
     const s = product ? sums.get(product.id) : null
     const remaining = line.qty - (line.dispensedQty || 0)
-    const done = line.status === 'done'
+    const done = ['done', 'cancelled'].includes(line.status)
     const sellable = s?.sellable ?? 0
     const expiredOnly = !!s && sellable === 0 && s.expiredQty > 0
     const chosenBatch = pick[line.id] ? s?.batches.find((b) => b.id === pick[line.id]) : null
@@ -81,15 +97,37 @@ export default function PrescriptionPage() {
     const overridesFefo = !!chosenBatch && fefo && chosenBatch.id !== fefo.id
     const available = chosenBatch ? chosenBatch.balance : expiredOnly ? s.expiredQty : sellable
     const maxQty = Math.min(remaining, available)
-    return { line, product, s, remaining, done, sellable, expiredOnly, chosenBatch, fefo, overridesFefo, maxQty, flags: flagsByLine[line.id] || [], substituted: !!product && !!line.productId && product.id !== line.productId }
+    return { line, product, s, remaining, done, billed, sellable, expiredOnly, chosenBatch, fefo, overridesFefo, maxQty, flags: flagsByLine[line.id] || [], substituted: !!product && !!line.productId && product.id !== line.productId }
   }
 
   function ask(items, needReason) {
     return new Promise((resolveFn) => setApproval({ items, needReason, resolve: resolveFn }))
   }
 
+  async function updateCharge(plan, cancel = false) {
+    setBusy(true)
+    try {
+      const args = { prescriptionId: rx.id, lineId: plan.line.id, actor: { id: user.userId, name: user.name } }
+      if (cancel) {
+        await repo.cancelPharmacyCharge(args)
+        setCancelLine(null)
+        toast.success('Charge cancelled. The cashier can review any resulting credit.')
+      } else {
+        await repo.preparePharmacyCharge({
+          ...args, productId: plan.product.id, forceBatchId: plan.chosenBatch?.id,
+          qty: Math.min(Number(qty[plan.line.id]) || plan.maxQty, plan.maxQty),
+        })
+        toast.success('Medicine added to the cashier bill')
+      }
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function run(lineIds) {
-    const plans = lineIds.map((lid) => info(rx.lines.find((l) => l.id === lid))).filter((p) => !p.done && p.product && p.maxQty > 0)
+    const plans = lineIds.map((lid) => info(rx.lines.find((l) => l.id === lid))).filter((p) => !p.done && p.product && (p.billed.length ? balance === 0 : !centralCashier && p.maxQty > 0))
     if (!plans.length) return toast.info('Nothing to dispense on those lines')
     const needs = []
     let needReason = false
@@ -99,11 +137,11 @@ export default function PrescriptionPage() {
         needs.push({ kind: f.kind, text: f.message })
         needReason = true
       }
-      if (p.expiredOnly) {
+      if (!p.billed.length && p.expiredOnly) {
         needs.push({ kind: 'expired', text: `${p.product.name}: only expired stock is left. Dispensing it needs a pharmacist override.` })
         needReason = true
       }
-      if (p.overridesFefo) needs.push({ kind: 'fefo', text: `${p.product.name}: batch ${p.chosenBatch.batchNo} is not the earliest-expiry batch (${p.fefo.batchNo}).` })
+      if (!p.billed.length && p.overridesFefo) needs.push({ kind: 'fefo', text: `${p.product.name}: batch ${p.chosenBatch.batchNo} is not the earliest-expiry batch (${p.fefo.batchNo}).` })
     }
     let approver = null
     let reason = ''
@@ -117,12 +155,12 @@ export default function PrescriptionPage() {
     const records = []
     try {
       for (const p of plans) {
-        const n = Math.min(Number(qty[p.line.id]) || p.maxQty, p.maxQty)
+        const n = p.billed.length ? p.billed.reduce((sum, c) => sum + c.qty, 0) : Math.min(Number(qty[p.line.id]) || p.maxQty, p.maxQty)
         const approvals = {}
         if (p.product.controlled) approvals.controlledBy = approver.name
         if (p.flags.length) approvals.flagOverride = { by: approver.name, reason }
-        if (p.expiredOnly) approvals.expiredBy = approver.name
-        if (p.overridesFefo) approvals.fefoBy = approver.name
+        if (!p.billed.length && p.expiredOnly) approvals.expiredBy = approver.name
+        if (!p.billed.length && p.overridesFefo) approvals.fefoBy = approver.name
         const out = await repo.dispenseLine({
           prescriptionId: rx.id,
           lineId: p.line.id,
@@ -131,6 +169,7 @@ export default function PrescriptionPage() {
           forceBatchId: p.chosenBatch?.id,
           allowExpired: p.expiredOnly,
           approvals,
+          config,
           flags: p.flags,
           substituted: p.substituted || !!alt[p.line.id],
           actor: { id: user.userId, name: user.name },
@@ -150,7 +189,8 @@ export default function PrescriptionPage() {
   function alternatives(line) {
     const current = resolve(line)
     const base = current || { genericName: line.drugName.toLowerCase(), category: '' }
-    return (products || []).filter((p) => !p.archived && p.id !== current?.id && (sums.get(p.id)?.sellable || 0) > 0 && ((base.genericName && p.genericName === base.genericName) || (!base.genericName && base.category && p.category === base.category)))
+    if (!patient || (flagsByLine[line.id] || []).some((flag) => flag.kind === 'allergy')) return []
+    return (products || []).filter((p) => !checkFlags({ allergies: patient.allergies, drugs: [{ name: p.name, generic: p.genericName }] }).length && !p.archived && p.id !== current?.id && (sums.get(p.id)?.sellable || 0) > 0 && ((base.genericName && p.genericName === base.genericName) || (!base.genericName && base.category && p.category === base.category)))
   }
 
   async function runUntracked() {
@@ -170,7 +210,7 @@ export default function PrescriptionPage() {
     try {
       const out = await repo.dispenseUntracked({
         prescriptionId: rx.id, lineId: line.id, qty: line.qty - (line.dispensedQty || 0), productId: product?.id ?? null,
-        drugName: line.drugName, unitPrice: price, approvals, flags, actor: { id: user.userId, name: user.name },
+        drugName: line.drugName, unitPrice: price, approvals, flags, config, actor: { id: user.userId, name: user.name },
       })
       toast.success('Dispensed. Stock was not recorded for this drug.')
       setUntracked(null)
@@ -185,7 +225,7 @@ export default function PrescriptionPage() {
   if (!rx) return <EmptyState icon="pill" title="Prescription not found" />
 
   const allInfo = (Array.isArray(rx.lines) ? rx.lines : []).map((l) => info(l))
-  const ready = allInfo.filter((i) => !i.done && i.product && i.maxQty > 0)
+  const ready = allInfo.filter((i) => !i.done && i.product && !i.billed.length && i.maxQty > 0)
 
   return (
     <>
@@ -203,6 +243,7 @@ export default function PrescriptionPage() {
         </div>
       </Card>
 
+      {centralCashier && <Card className="mb-2">Send available medicines to the cashier, then dispense once the visit bill is settled.</Card>}
       {allInfo.map((i) => {
         const { line, product, s } = i
         const border = i.flags.length ? 'interaction' : i.done ? 'ok' : !product || (i.sellable === 0 && !i.expiredOnly) ? 'crit' : i.expiredOnly ? 'crit' : i.sellable < i.remaining ? 'warn' : 'ok'
@@ -214,7 +255,8 @@ export default function PrescriptionPage() {
                 <div className="text-muted">{[line.dose, line.frequency, line.duration].filter(Boolean).join(' · ') || 'As directed'} · quantity {line.qty}</div>
               </div>
               <div className="rl-chips">
-                {i.done && <Pill tone="active">Dispensed {line.dispensedQty}</Pill>}
+                {line.status === 'done' && <Pill tone="active">Dispensed {line.dispensedQty}</Pill>}
+                {line.status === 'cancelled' && <Pill tone="inactive">Cancelled</Pill>}
                 {!i.done && line.status === 'partial' && <Pill tone="pending">{line.outstandingNote}</Pill>}
                 {!i.done && !product && <Pill tone="failed">Not in inventory</Pill>}
                 {!i.done && product && i.expiredOnly && <Pill tone="failed">Expired stock only</Pill>}
@@ -229,7 +271,16 @@ export default function PrescriptionPage() {
 
             {i.flags.map((f, k) => <div key={k} className="rl-flag">{f.message}</div>)}
 
-            {!i.done && product && (
+            {!i.done && i.billed.length > 0 && (
+              <div className="rl-body">
+                <div>{i.billed[0].label} · {i.billed.reduce((sum, c) => sum + c.qty, 0)} billed · {balance === 0 ? 'Visit bill settled' : 'Awaiting cashier payment'}</div>
+                <div className="rl-actions">
+                  <Button variant="ghost" disabled={busy} onClick={() => setCancelLine(i)}>Cancel charge</Button>
+                  <Button variant="primary" disabled={busy || balance !== 0 || !patient || !product} onClick={() => run([line.id])}>Dispense billed quantity</Button>
+                </div>
+              </div>
+            )}
+            {!i.done && !i.billed.length && product && (
               <div className="rl-body">
                 <div className="rl-batch">
                   {i.expiredOnly ? (
@@ -253,22 +304,26 @@ export default function PrescriptionPage() {
                   {(i.sellable === 0 || i.sellable < i.remaining) && (
                     <Button variant="quiet" onClick={() => setSuggest(line)}>Suggest alternative</Button>
                   )}
-                  <Button variant="primary" disabled={busy || i.maxQty <= 0} onClick={() => run([line.id])}>
-                    {i.maxQty > 0 && i.maxQty < i.remaining ? `Dispense ${i.maxQty}` : 'Dispense'}
-                  </Button>
+                  {centralCashier ? (
+                    <Button variant="primary" disabled={busy || !patient || !visit || i.maxQty <= 0 || i.expiredOnly || i.overridesFefo || i.flags.length > 0} onClick={() => updateCharge(i)}>Send to cashier</Button>
+                  ) : (
+                    <Button variant="primary" disabled={busy || !patient || i.maxQty <= 0} onClick={() => run([line.id])}>
+                      {i.maxQty > 0 && i.maxQty < i.remaining ? `Dispense ${i.maxQty}` : 'Dispense'}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
-            {!i.done && !product && (
+            {!i.done && !i.billed.length && !product && (
               <div className="rl-body">
                 <span className="text-muted">This drug is not in the pharmacy inventory.</span>
                 <div className="rl-actions">
                   <Button variant="quiet" onClick={() => setSuggest(line)}>Suggest alternative</Button>
-                  <Button variant="ghost" onClick={() => setUntracked({ line, product: null, price: '', flags: i.flags })}>Dispense without stock record</Button>
+                  {!centralCashier && <Button variant="ghost" onClick={() => setUntracked({ line, product: null, price: '', flags: i.flags })}>Dispense without stock record</Button>}
                 </div>
               </div>
             )}
-            {!i.done && product && i.sellable === 0 && !i.expiredOnly && (
+            {!centralCashier && !i.done && !i.billed.length && product && i.sellable === 0 && !i.expiredOnly && (
               <div className="rl-body">
                 <span className="text-muted">No stock is recorded. You can still hand it over and log that stock was not recorded.</span>
                 <Button variant="ghost" onClick={() => setUntracked({ line, product, price: String(product.price || ''), flags: i.flags })}>Dispense without stock record</Button>
@@ -279,15 +334,23 @@ export default function PrescriptionPage() {
       })}
 
       <div className="row wrap mt-3">
-        <Button variant="primary" size="lg" disabled={busy || ready.length === 0} onClick={() => run(ready.map((r) => r.line.id))}>Dispense all</Button>
+        {!centralCashier && <Button variant="primary" size="lg" disabled={busy || !patient || ready.length === 0} onClick={() => run(ready.map((r) => r.line.id))}>Dispense all</Button>}
+        <Button variant="ghost" icon="printer" disabled={!patient || !dispensings} onClick={() => setShowSummary(true)}>Dispensing summary</Button>
         {mine.length > 0 && <Button variant="ghost" icon="printer" onClick={() => setLabels(mine)}>Labels for this prescription</Button>}
-        {can(PERM.BILLING_COLLECT) && can(PERM.BILLING_VIEW) && <Button variant="ghost" icon="payment" onClick={() => navigate(`/${user.hospitalSlug}/cashier?visit=${rx.visitId}`)}>Collect payment</Button>}
+        {config.pharmacyCollectPayments && can(PERM.BILLING_COLLECT) && can(PERM.BILLING_VIEW) && <Button variant="ghost" icon="payment" onClick={() => navigate(`/${user.hospitalSlug}/cashier?visit=${rx.visitId}`)}>Collect payment</Button>}
       </div>
 
+      {showSummary && <DispensingSummary rx={rx} records={mine} flagsByLine={flagsByLine} hospital={hospital} onClose={() => setShowSummary(false)} />}
+      {cancelLine && (
+        <Modal title="Cancel pharmacy charge?" onClose={() => setCancelLine(null)} labelledBy="cancel-pharmacy-title"
+          actions={<><Button variant="ghost" onClick={() => setCancelLine(null)}>Keep charge</Button><Button variant="primary" disabled={busy} onClick={() => updateCharge(cancelLine, true)}>Cancel charge</Button></>}>
+          This removes the undispensed medicine from the bill. Refer the patient to the cashier for any credit or refund.
+        </Modal>
+      )}
       {suggest && (
         <Modal title={`Alternatives for ${suggest.drugName}`} onClose={() => setSuggest(null)} labelledBy="alt-title" actions={<Button variant="ghost" onClick={() => setSuggest(null)}>Close</Button>}>
           {alternatives(suggest).length === 0 ? (
-            <div className="text-muted">No matching drug is in stock. You can dispense what is available and note what is outstanding.</div>
+            <div className="text-muted">{flagsByLine[suggest.id]?.some((flag) => flag.kind === 'allergy') ? 'No alternative suggested for this allergy warning. Contact the prescriber for review.' : 'No matching drug is in stock.'}</div>
           ) : (
             alternatives(suggest).map((p) => (
               <button key={p.id} type="button" className="result-row" onClick={() => { setAlt({ ...alt, [suggest.id]: p.id }); setSuggest(null) }}>
