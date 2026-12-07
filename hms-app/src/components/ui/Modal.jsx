@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { cx } from '@/lib/cx'
 import { Button } from './Button'
 
-export function Modal({ title, onClose, wide, xl, children, actions, labelledBy = 'modal-title' }) {
+export function Modal({ title, onClose, wide, xl, children, actions, className, labelledBy = 'modal-title' }) {
   const ref = useRef(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -28,7 +28,7 @@ export function Modal({ title, onClose, wide, xl, children, actions, labelledBy 
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={cx('modal', wide && 'wide', xl && 'xl')}
+        className={cx('modal', wide && 'wide', xl && 'xl', className)}
       >
         <h2 id={labelledBy}>{title}</h2>
         <div className="modal-body">{children}</div>

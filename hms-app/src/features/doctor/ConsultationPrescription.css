@@ -1,0 +1,109 @@
+.modal.consultation-prescription {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+  overflow: hidden;
+}
+
+.consultation-prescription .modal-body {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 3px 3px;
+  margin-inline: -3px;
+}
+
+.consultation-prescription .modal-actions {
+  border-top: 1px solid var(--hairline);
+  padding-top: 14px;
+  margin-top: 12px;
+}
+
+.prescription-patient {
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.prescription-patient > strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.prescription-allergies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--critical);
+  background: var(--surface);
+}
+
+.prescription-medicines {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.prescription-medicine {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  padding: 14px;
+}
+
+.prescription-medicine-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.prescription-medicine-header h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.prescription-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prescription-field-drugName {
+  grid-column: span 2;
+}
+
+.prescription-add {
+  justify-self: start;
+}
+
+.prescription-error {
+  margin: 0;
+  color: var(--critical);
+}
+
+@media (max-width: 600px) {
+  .modal.consultation-prescription {
+    padding: 16px;
+    max-height: calc(100dvh - 48px);
+  }
+
+  .prescription-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prescription-field-drugName {
+    grid-column: 1 / -1;
+  }
+
+  .consultation-prescription .modal-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .prescription-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
