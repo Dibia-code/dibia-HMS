@@ -203,6 +203,16 @@ export default function QueuePage() {
                       {v.dibiaId} · opened {relativeTime(v.openedAt, now)}{v.route?.doctor ? ` · ${v.route.doctor}` : ''}
                     </div>
                   </div>
+                  {canManage && (
+                    <Button className="q-edit-assignment" size="sm" variant="ghost" onClick={() => editAssignment(v)}>
+                      Edit assignment
+                    </Button>
+                  )}
+                  <div className="q-route">
+                    {(!v.route?.emergency || v.route?.unit || !/^emergency$/i.test(v.route?.department?.trim() || '')) && (
+                      <span>{[v.route?.department, v.route?.unit].filter(Boolean).join(' / ') || 'Not assigned'}</span>
+                    )}
+                  </div>
                   <div className="q-chips">
                     {v.route?.emergency && <Pill tone="critical">Emergency</Pill>}
                     {v.emergencyHandoff && <Pill tone={v.emergencyHandoff.acknowledgedAt ? 'active' : 'pending'}>
@@ -216,12 +226,6 @@ export default function QueuePage() {
                     {v.type === 'inpatient' && <Pill tone="info" dot={false}>Admitted{v.admission?.ward ? `: ${v.admission.ward}${v.admission.bed ? ` · ${v.admission.bed}` : ''}` : ' · Placement pending'}</Pill>}
                     {v.hmo && <Pill tone="info" dot={false}>{v.hmo.scheme || 'HMO'}</Pill>}
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
-                  </div>
-                  <div className="q-route">
-                    {(!v.route?.emergency || v.route?.unit || !/^emergency$/i.test(v.route?.department?.trim() || '')) && (
-                      <span>{[v.route?.department, v.route?.unit].filter(Boolean).join(' / ') || 'Not assigned'}</span>
-                    )}
-                    {canManage && <Button size="sm" variant="ghost" onClick={() => editAssignment(v)}>Edit assignment</Button>}
                   </div>
                   {canManage && (
                     <div className="q-actions">

@@ -105,7 +105,7 @@
 .queue-group .section-label { margin-top: 24px; }
 .queue-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 20px;
   align-items: start;
   margin-bottom: 8px;
@@ -115,14 +115,9 @@
 .q-main { grid-column: 1; grid-row: 1; }
 .q-name { font-weight: 600; font-size: 15px; }
 .q-main, .q-route { overflow-wrap: anywhere; }
-.q-route {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
+.q-route { grid-column: 1 / -1; }
+.q-route:empty { display: none; }
+.q-edit-assignment { grid-column: 2; grid-row: 1; justify-self: end; }
 .q-chips, .q-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -134,11 +129,6 @@
 .q-actions > .select {
   width: min(100%, 11rem);
   min-height: 44px;
-}
-
-@media (max-width: 700px) {
-  .queue-card { grid-template-columns: minmax(0, 1fr); }
-  .q-main, .q-route { grid-column: 1; grid-row: auto; }
 }
 
 .cashier-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
