@@ -85,7 +85,9 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
       rejected.push({ opId, code: 'forbidden', message: 'Hospital admin permission is required for this record', retryable: false })
       continue
     }
-    if (!adminOnly.has(entity) && !canWriteEntity({ entity, operation: action, roles, grants, denies, pharmacyCollectPayments })) {
+    const doctorPrescription = entity === 'prescriptions' && action === 'create' &&
+      operation.payload.source === 'dibia' && roles.includes('doctor')
+    if (!doctorPrescription && !adminOnly.has(entity) && !canWriteEntity({ entity, operation: action, roles, grants, denies, pharmacyCollectPayments })) {
       rejected.push({ opId, code: 'forbidden', message: 'Your role does not have permission to change this record', retryable: false })
       continue
     }
@@ -134,6 +136,22 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (doctorPrescription) {
+          const result = await client.query(
+            'select patient_id, branch_id, status, attributes from public.visits where hospital_id=$1 and id=$2 and not is_deleted',
+            [tenantId, payload.visitId],
+          )
+          const visit = result.rows[0]
+          const route = visit?.attributes?.route
+          const assigned = route?.doctorId ? route.doctorId === actorId :
+            route?.doctor ? route.doctor === actor.name : visit?.status === 'with_doctor'
+          if (!visit || visit.status === 'closed' || !assigned || visit.patient_id !== payload.patientId ||
+              (actor.branchId && visit.branch_id && actor.branchId !== visit.branch_id) ||
+              payload.createdBy !== actorId || payload.status !== 'pending') {
+            return { rejected: { code: 'forbidden', message: 'Prescriptions must be for an active consultation assigned to you', retryable: false } }
+          }
+          payload.prescriber = actor.name
+        }
         if (entity === 'visits' && action !== 'delete') {
           const current = await client.query(
             'select attributes from public.visits where hospital_id = $1 and id = $2 for update',

@@ -4,21 +4,27 @@ import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { ROLE } from '@/auth/roles'
-import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState } from '@/components'
+import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState, useToast } from '@/components'
 import { relativeTime } from '@/lib/format'
+import ConsultationPrescription from './ConsultationPrescription'
 import PatientRecord from '@/features/reception/PatientRecord'
 import { useHospital } from '@/hooks/useHospital'
 
+function isAssigned(visit, user) {
+  if (visit.route?.doctorId) return visit.route.doctorId === user?.userId
+  return visit.route?.doctor ? visit.route.doctor === user?.name : visit.status === 'with_doctor'
+}
+
 function assignedToDoctor(visit, user, admin) {
-  if (admin) return visit.status !== 'closed'
   const pendingEmergency = visit.emergencyHandoff && !visit.emergencyHandoff.acknowledgedAt
-  const assigned = visit.route?.doctorId ? visit.route.doctorId === user?.userId : visit.route?.doctor ? visit.route.doctor === user?.name : visit.status === 'with_doctor'
-  return visit.status !== 'closed' && (pendingEmergency || assigned)
+  return visit.status !== 'closed' && (admin || pendingEmergency || isAssigned(visit, user))
 }
 
 export default function DoctorPage() {
   const { user } = useAuth()
   const repo = useRepo()
+  const toast = useToast()
+  const [prescribing, setPrescribing] = useState(null)
   const { config } = useHospital()
   const [showWard, setShowWard] = useState(false)
   const [patient, setPatient] = useState(null)
@@ -79,6 +85,15 @@ export default function DoctorPage() {
                   : { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : [visit.route?.department, visit.route?.unit].filter(Boolean).join(' / ') || 'Not assigned' },
                 { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
+                ...(!showWard && user.roles?.includes(ROLE.DOCTOR) ? [{
+                  key: 'prescribe', header: 'Prescription',
+                  render: (visit) => isAssigned(visit, user) && patientById.has(visit.patientId) && (
+                    <Button size="sm" variant="secondary" onClick={(event) => {
+                      event.stopPropagation()
+                      setPrescribing(visit)
+                    }}>Write prescription</Button>
+                  ),
+                }] : []),
               ]}
             />
           ) : <EmptyState icon="activity" title={showWard ? "No assigned admissions" : "No patients in your consultation queue"} hint="Assigned visits appear here when they are routed to you." />}
@@ -112,6 +127,13 @@ export default function DoctorPage() {
         </Card>
       </div>
 
+      {prescribing && patientById.has(prescribing.patientId) && (
+        <ConsultationPrescription visit={prescribing} patient={patientById.get(prescribing.patientId)}
+          onClose={() => setPrescribing(null)} onSent={() => {
+            setPrescribing(null)
+            toast.success('Prescription sent to pharmacy')
+          }} />
+      )}
       {patient && <PatientRecord patient={patient} onClose={() => setPatient(null)} />}
     </>
   )
