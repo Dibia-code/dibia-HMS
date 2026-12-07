@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -6,7 +6,7 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, CardHead, Field, Input, Pill, PayToggle, ConfirmDialog, EmptyState, Icon } from '@/components'
-import { settlement, BILL_STATUS, METHOD_LABEL, vatLabel } from '@/lib/billing'
+import { isPendingPayment, settlement, BILL_STATUS, METHOD_LABEL, vatLabel } from '@/lib/billing'
 import { STATUS_BY_KEY } from '@/lib/hospital'
 import { naira, relativeTime } from '@/lib/format'
 import { ReceiptView } from './Receipt'
@@ -19,6 +19,17 @@ const METHODS = [
   { value: 'split', label: 'Split' },
 ]
 const SPLIT_METHODS = ['cash', 'pos', 'transfer', 'hmo']
+
+const needsReference = (method) => method === 'transfer' || method === 'pos'
+
+function ElectronicReference({ method, id, value, onChange }) {
+  return (
+    <Field label={method === 'transfer' ? 'Bank transfer reference' : 'POS transaction reference'} htmlFor={id}
+      hint={method === 'transfer' ? 'Check the credit in the hospital account or with accounts before recording.' : 'Check that the terminal shows an approved transaction.'}>
+      <Input id={id} value={value || ''} onChange={(event) => onChange(event.target.value)} maxLength={100} autoComplete="off" />
+    </Field>
+  )
+}
 
 const money = (v) => {
   const n = Number(String(v).replace(/,/g, ''))
@@ -40,6 +51,8 @@ export default function CashierPage() {
   const [query, setQuery] = useState('')
   const [method, setMethod] = useState('cash')
   const [amount, setAmount] = useState('')
+  const [reference, setReference] = useState('')
+  const submitting = useRef(false)
   const [tendered, setTendered] = useState('')
   const [split, setSplit] = useState([{ method: 'cash', amount: '' }, { method: 'pos', amount: '' }])
   const [confirm, setConfirm] = useState(null)
@@ -86,6 +99,7 @@ export default function CashierPage() {
   const current = rows.find((r) => r.visit.id === visitId) || null
   const st = current?.st
   const visit = current?.visit
+  const pendingPayments = (paymentsByVisit.get(visitId) || []).filter(isPendingPayment)
   const due = st?.balance || 0
   const advance = !!current && st.total === 0 && visit.status !== 'closed'
 
@@ -93,7 +107,8 @@ export default function CashierPage() {
     if (!current) return
     setAmount(current.st.total === 0 ? '' : String(due))
     setTendered('')
-    setMethod('cash')
+    setReference('')
+    setMethod(METHODS.find((option) => option.value !== 'split' && config.paymentMethods[option.value] !== false)?.value || 'cash')
     setSplit([{ method: 'cash', amount: '' }, { method: 'pos', amount: '' }])
   }, [visitId, due]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -112,8 +127,13 @@ export default function CashierPage() {
     else if (advance && (method === 'hmo' || (method === 'split' && split.some((r) => r.method === 'hmo' && money(r.amount) > 0)))) problem = 'HMO cannot be used for an advance payment'
     else if (method === 'hmo' && !visit.hmo) problem = 'This patient has no HMO cover on file'
     else if (method === 'cash' && tendered && money(tendered) < collect) problem = 'Amount tendered is less than the amount to collect'
+    else if (method !== 'split' && config.paymentMethods[method] === false) problem = 'Choose an enabled payment method'
+    else if (needsReference(method) && !reference.trim()) problem = 'Enter the confirmed transaction reference'
     else if (method === 'split') {
-      if (Math.abs(splitTotal - collect) > 0.005) problem = `Split amounts must add up to ${naira(collect)}`
+      if (split.some((row) => money(row.amount) < 0)) problem = 'Split amounts must be positive'
+      else if (split.some((row) => money(row.amount) > 0 && config.paymentMethods[row.method] === false)) problem = 'Choose enabled methods for the split payment'
+      else if (split.some((row) => money(row.amount) > 0 && needsReference(row.method) && !row.reference?.trim())) problem = 'Enter a confirmed reference for each POS or transfer amount'
+      else if (Math.abs(splitTotal - collect) > 0.005) problem = `Split amounts must add up to ${naira(collect)}`
       else if (split.some((r) => r.method === 'hmo' && money(r.amount) > 0) && !visit.hmo) problem = 'This patient has no HMO cover on file'
     }
   }
@@ -125,19 +145,27 @@ export default function CashierPage() {
   if (collectionBlocked) return <div className="card"><div className="section-label">Pharmacy payment collection is disabled</div><p className="text-muted">The hospital admin has assigned patient bill payments to Cashier staff.</p></div>
 
   function methodsToRecord() {
-    if (method === 'split') {
-      return split.filter((r) => money(r.amount) > 0).map((r) => ({ method: r.method, amount: money(r.amount) }))
-    }
-    return [{ method, amount: collect }]
+    const entries = method === 'split' ? split : [{ method, amount: collect, reference }]
+    return entries.filter((entry) => money(entry.amount) > 0).map((entry) => ({
+      method: entry.method,
+      amount: money(entry.amount),
+      ...(needsReference(entry.method) ? { reference: entry.reference.trim(), verification: 'manual' } : {}),
+    }))
   }
 
+  const canSavePending = !advance && needsReference(method) && !problem && pendingPayments.length === 0
+
   async function submit() {
+    const pending = confirm === 'pending'
+    if (submitting.current || !current || problem || (pending && !canSavePending)) return
+    submitting.current = true
     setBusy(true)
     try {
       const methods = methodsToRecord()
       const record = await repo.recordPayment({
         visit,
-        methods,
+        methods: pending ? methods.map(({ method, amount, reference }) => ({ method, amount, reference })) : methods,
+        pending,
         lines: st.lines,
         totals: { subtotal: st.subtotal, vat: st.vat, vatRate: st.vatRate, vatMode: st.vatMode, total: st.total },
         balanceAfter: advance ? 0 : Math.max(0, Math.round((due - collect) * 100) / 100),
@@ -145,12 +173,17 @@ export default function CashierPage() {
         actorId: user.userId,
         cashierName: user.name,
       })
-      setReceipt(record)
       setConfirm(null)
+      if (pending) {
+        toast.success('Saved for verification. The bill is still outstanding.')
+        return
+      }
+      setReceipt(record)
       toast.success(advance ? 'Advance payment recorded' : isFull ? 'Payment collected' : 'Part-payment recorded')
     } catch (err) {
       toast.error(err.message || 'Could not record the payment')
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -259,13 +292,19 @@ export default function CashierPage() {
 
           <Card className="pay-card">
             <CardHead title="Collect payment" />
+            {pendingPayments.length > 0 && (
+              <div className="status-info settled-note">
+                Awaiting confirmation for {naira(pendingPayments.reduce((sum, payment) => sum + payment.amount, 0))}.
+                {' '}Check <a href={`/${user.hospitalSlug}/bills`}>Bills and receipts</a> before collecting again.
+              </div>
+            )}
             {due <= 0 && !advance ? (
               <div className="status-ok settled-note">This bill is settled.</div>
             ) : (
               <>
                 <div className="field">
                   <label id="pm-label">Payment method</label>
-                  <PayToggle options={METHODS.filter((m) => m.value === 'split' || config.paymentMethods[m.value] !== false)} value={method} onChange={setMethod} />
+                  <PayToggle options={METHODS.filter((m) => m.value === 'split' || config.paymentMethods[m.value] !== false)} value={method} onChange={(value) => { setMethod(value); setReference('') }} />
                 </div>
 
                 <div className="stack-gap mt-2">
@@ -282,6 +321,8 @@ export default function CashierPage() {
                     </>
                   )}
 
+                  {needsReference(method) && <ElectronicReference method={method} id="payment-reference" value={reference} onChange={setReference} />}
+
                   {method === 'hmo' && (
                     <div className={visit.hmo ? 'status-info settled-note' : 'status-crit settled-note'}>
                       {visit.hmo ? `This amount is billed to ${visit.hmo.scheme || 'HMO'} as a receivable. For a bill shared between HMO and cash, choose Split and enter each amount separately.` : 'No HMO cover was recorded at reception for this visit.'}
@@ -292,25 +333,31 @@ export default function CashierPage() {
                     <div className="stack-gap">
                       {visit.hmo && <div className="status-info settled-note">Enter the HMO-approved portion and the patient share separately. HMO amounts are tracked as receivables; cash and other methods are recorded as collected. The split must equal the amount being settled.</div>}
                       {split.map((row, i) => (
-                        <div key={i} className="split-row">
-                          <select
-                            className="select"
-                            aria-label={`Split method ${i + 1}`}
-                            value={row.method}
-                            onChange={(e) => setSplit(split.map((r, j) => (j === i ? { ...r, method: e.target.value } : r)))}
-                          >
-                            {SPLIT_METHODS.filter((m) => config.paymentMethods[m] !== false).map((m) => (
-                              <option key={m} value={m}>{METHOD_LABEL[m]}</option>
-                            ))}
-                          </select>
-                          <input
-                            className="input"
-                            inputMode="decimal"
-                            aria-label={`Split amount ${i + 1}`}
-                            placeholder="0.00"
-                            value={row.amount}
-                            onChange={(e) => setSplit(split.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)))}
-                          />
+                        <div key={i} className="stack-gap">
+                          <div className="split-row">
+                            <select
+                              className="select"
+                              aria-label={`Split method ${i + 1}`}
+                              value={row.method}
+                              onChange={(e) => setSplit(split.map((r, j) => (j === i ? { ...r, method: e.target.value, reference: '' } : r)))}
+                            >
+                              {SPLIT_METHODS.filter((m) => config.paymentMethods[m] !== false).map((m) => (
+                                <option key={m} value={m}>{METHOD_LABEL[m]}</option>
+                              ))}
+                            </select>
+                            <input
+                              className="input"
+                              inputMode="decimal"
+                              aria-label={`Split amount ${i + 1}`}
+                              placeholder="0.00"
+                              value={row.amount}
+                              onChange={(e) => setSplit(split.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)))}
+                            />
+                          </div>
+                          {needsReference(row.method) && money(row.amount) > 0 && (
+                            <ElectronicReference method={row.method} id={`split-reference-${i}`} value={row.reference}
+                              onChange={(value) => setSplit(split.map((entry, index) => index === i ? { ...entry, reference: value } : entry))} />
+                          )}
                         </div>
                       ))}
                       <div className="row wrap">
@@ -328,6 +375,11 @@ export default function CashierPage() {
                   <Button variant="primary" size="lg" block disabled={!!problem || !isFull} onClick={() => setConfirm('full')}>
                     {advance ? 'Take advance payment' : 'Collect payment'}
                   </Button>
+                  {needsReference(method) && !advance && (
+                    <Button variant="ghost" block disabled={!canSavePending} onClick={() => setConfirm('pending')}>
+                      Save as pending
+                    </Button>
+                  )}
                   {!advance && (
                     <Button variant="ghost" block disabled={!!problem || isFull} onClick={() => setConfirm('part')}>
                       Record part-payment
@@ -340,19 +392,24 @@ export default function CashierPage() {
         </div>
       )}
 
-      {confirm && (
+      {confirm && current && (
         <ConfirmDialog
-          title={advance ? 'Take this advance payment?' : confirm === 'full' ? 'Collect this payment?' : 'Record this part-payment?'}
+          title={confirm === 'pending' ? 'Save for verification?' : advance ? 'Take this advance payment?' : confirm === 'full' ? 'Collect this payment?' : 'Record this part-payment?'}
           message={
             <>
               <p>
                 {naira(collect)} from <b>{visit.patientName}</b>
                 {method === 'split' ? ' across several methods' : ` by ${METHOD_LABEL[method]}`}.
               </p>
+              {confirm === 'pending' && <p className="mt-1">The bill stays outstanding. Confirm the credit later in Bills and receipts.</p>}
+              {confirm !== 'pending' && !problem && methodsToRecord().filter((entry) => entry.reference).map((entry, index) => (
+                <p key={index} className="mt-1">Confirm {METHOD_LABEL[entry.method]} of <b>{naira(entry.amount)}</b> against reference <b>{entry.reference}</b>.</p>
+              ))}
+              {problem && <p className="mt-1">{problem}</p>}
               {confirm === 'part' && <p className="mt-1">Balance after this payment: <b>{naira(due - collect)}</b>.</p>}
             </>
           }
-          confirmLabel={advance ? 'Take payment' : confirm === 'full' ? 'Collect payment' : 'Record part-payment'}
+          confirmLabel={confirm === 'pending' ? 'Save as pending' : (needsReference(method) || (method === 'split' && split.some((row) => needsReference(row.method) && money(row.amount) > 0))) ? 'Confirm and record' : advance ? 'Take payment' : confirm === 'full' ? 'Collect payment' : 'Record part-payment'}
           busy={busy}
           onConfirm={submit}
           onCancel={() => setConfirm(null)}

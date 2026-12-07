@@ -6,7 +6,7 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, DataTable, Pill, Modal, ConfirmDialog, Field, Input, Select, Textarea } from '@/components'
-import { settlement, BILL_STATUS, METHOD_LABEL, vatLabel } from '@/lib/billing'
+import { isPendingPayment, settlement, BILL_STATUS, METHOD_LABEL, vatLabel } from '@/lib/billing'
 import { naira, formatDateTime, formatDate } from '@/lib/format'
 import { uuid } from '@/lib/id'
 import { ReceiptView } from './Receipt'
@@ -35,6 +35,7 @@ export default function BillsPage() {
 
   const [filter, setFilter] = useState('all')
   const [openId, setOpenId] = useState(null)
+  const [verifying, setVerifying] = useState(null)
   const [receipt, setReceipt] = useState(null)
   const [refunding, setRefunding] = useState(null)
   const [refundForm, setRefundForm] = useState({ amount: '', method: 'cash', reason: '' })
@@ -75,6 +76,20 @@ export default function BillsPage() {
   )
 
   const detail = openId ? allRows.find((r) => r.id === openId) : null
+
+  async function confirmTransfer() {
+    setBusy(true)
+    try {
+      const record = await repo.confirmPendingPayment({ id: verifying.id, config, actorId: user.userId, cashierName: user.name })
+      setVerifying(null)
+      setReceipt(record)
+      toast.success('Payment confirmed')
+    } catch (error) {
+      toast.error(error.message || 'Could not confirm the payment')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function startRefund(p, pays) {
     const max = refundable(p, pays)
@@ -215,7 +230,7 @@ export default function BillsPage() {
             <div className={`due ${detail.st.balance > 0 ? 'owing' : 'clear'}`}><span>Balance</span><span>{naira(detail.st.balance)}</span></div>
           </div>
 
-          <div className="section-label">Receipts</div>
+          <div className="section-label">Payment history</div>
           {detail.pays.length === 0 ? (
             <div className="text-muted">No payments recorded yet.</div>
           ) : (
@@ -223,20 +238,25 @@ export default function BillsPage() {
               .slice()
               .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
               .map((p) => {
+                const pending = isPendingPayment(p)
                 const max = p.type === 'payment' ? refundable(p, detail.pays) : 0
                 return (
                   <div key={p.id} className="row-line">
                     <span className="grow">
                       <span className="r-title">
-                        {p.receiptNo} {p.type === 'refund' && <Pill tone="failed" dot={false}>Refund</Pill>}
+                        {pending ? <Pill tone="pending" dot={false}>Awaiting confirmation</Pill> : p.receiptNo} {p.type === 'refund' && <Pill tone="failed" dot={false}>Refund</Pill>}
                       </span>
                       <span className="r-sub">
-                        {formatDateTime(p.createdAt)} · {(Array.isArray(p.methods) ? p.methods : []).map((m) => METHOD_LABEL[m.method] || m.method).join(', ')} · {p.cashierName}
+                        {formatDateTime(p.createdAt)} · {(Array.isArray(p.methods) ? p.methods : []).map((m) => [METHOD_LABEL[m.method] || m.method, m.reference && `ref. ${m.reference}`].filter(Boolean).join(' · ')).join(', ')} · {p.cashierName}
                         {p.reason ? ` · ${p.reason}` : ''}
                       </span>
                     </span>
                     <span className={`tabular fw-600 ${p.type === 'refund' ? 'text-critical' : ''}`}>{p.type === 'refund' ? '-' : ''}{naira(p.amount)}</span>
-                    <Button size="sm" variant="ghost" onClick={() => setReceipt(p)}>Reprint</Button>
+                    {pending ? (
+                      can(PERM.BILLING_COLLECT) && <Button size="sm" onClick={() => setVerifying(p)}>Verify payment</Button>
+                    ) : (
+                      <Button size="sm" variant="ghost" onClick={() => setReceipt(p)}>Reprint</Button>
+                    )}
                     {can(PERM.BILLING_REFUND) && max > 0 && (
                       <Button size="sm" variant="danger" onClick={() => startRefund(p, detail.pays)}>Refund</Button>
                     )}
@@ -245,6 +265,12 @@ export default function BillsPage() {
               })
           )}
         </Modal>
+      )}
+
+      {verifying && (
+        <ConfirmDialog title="Confirm this payment?"
+          message={`Verify ${naira(verifying.amount)} for ${verifying.patientName} against reference ${verifying.methods[0].reference} in the hospital account or on the POS terminal.`}
+          confirmLabel="Confirm and record" busy={busy} onConfirm={confirmTransfer} onCancel={() => setVerifying(null)} />
       )}
 
       {refunding && !refundConfirm && (

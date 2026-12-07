@@ -22,7 +22,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
       `Cashier: ${payment.cashierName}`,
       '',
       ...(payment.lines || []).map((l) => `${l.label} x${l.qty}  ${money(l.amount)}`),
-      ...(Array.isArray(payment.methods) ? payment.methods : []).map((m) => `${isRefund ? 'Refunded via' : 'Paid by'} ${METHOD_LABEL[m.method] || m.method}: ${money(m.amount)}`),
+      ...(Array.isArray(payment.methods) ? payment.methods : []).map((m) => `${isRefund ? 'Refunded via' : 'Paid by'} ${METHOD_LABEL[m.method] || m.method}: ${money(m.amount)}${m.reference ? ` (ref. ${m.reference})` : ''}`),
       `${isRefund ? 'Total refunded' : 'Amount received'}: ${money(payment.amount)}`,
       ...(!isRefund && outstanding > 0.005 ? [`Balance outstanding: ${money(outstanding)}`] : []),
       '',
@@ -118,7 +118,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
         <div className="rc-totals">
           {(Array.isArray(payment.methods) ? payment.methods : []).map((m, i) => (
             <div key={i}>
-              <span>{isRefund ? 'Refunded via' : 'Paid by'} {METHOD_LABEL[m.method] || m.method}</span>
+              <span>{isRefund ? 'Refunded via' : 'Paid by'} {METHOD_LABEL[m.method] || m.method}{m.reference && <small> · Ref. {m.reference}</small>}</span>
               <span>{naira(m.amount)}</span>
             </div>
           ))}

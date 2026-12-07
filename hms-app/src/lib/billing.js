@@ -46,12 +46,15 @@ export function computeBill(visit, config) {
   return { lines, subtotal, vatRate, vatMode: inclusive ? 'inclusive' : 'exclusive', vat, total }
 }
 
+export const isPendingPayment = (payment) => payment.type === 'pending'
+
 export function settlement(visit, payments, config) {
   const bill = computeBill(visit, config)
   let collected = 0
   let hmo = 0
   let refunded = 0
   for (const p of payments) {
+    if (isPendingPayment(p)) continue
     if (p.type === 'refund') {
       refunded += Number(p.amount) || 0
       continue

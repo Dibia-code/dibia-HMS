@@ -970,13 +970,14 @@ export class LocalRepository {
     })
   }
 
-  async recordPayment({ visit, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note }) {
+  async recordPayment({ visit, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note, pending = false }) {
     const now = new Date().toISOString()
     const amount = methods.reduce((sum, m) => sum + (Number(m.amount) || 0), 0)
     const record = {
       id: uuid(),
-      receiptNo: newReceiptNo(),
-      type: 'payment',
+      receiptNo: pending ? null : newReceiptNo(),
+      type: pending ? 'pending' : 'payment',
+      status: pending ? 'pending' : 'completed',
       visitId: visit.id,
       visitNo: visit.visitNo,
       patientId: visit.patientId,
@@ -1000,9 +1001,51 @@ export class LocalRepository {
       {
         entity: 'audit_log',
         op: 'create',
-        record: this._audit('payment.recorded', `${record.receiptNo} · ${visit.patientName}`, { actorId, amount }),
+        record: this._audit(pending ? 'payment.pending' : 'payment.recorded', `${record.receiptNo || record.id} · ${visit.patientName}`, { actorId, amount }),
       },
     ])
+    return record
+  }
+
+  async confirmPendingPayment({ id, config, actorId, cashierName }) {
+    const db = await getDB()
+    const tx = db.transaction(['visits', 'payments', 'audit_log', 'outbox'], 'readwrite')
+    const payments = tx.objectStore('payments')
+    const pending = await payments.get(id)
+    if (pending?.hospitalId !== this.hospitalId || pending?.type !== 'pending') {
+      throw new Error('This payment is no longer awaiting confirmation.')
+    }
+    const visit = await tx.objectStore('visits').get(pending.visitId)
+    if (!visit || visit.hospitalId !== this.hospitalId) throw new Error('Visit not found.')
+    const existing = await payments.index('by_visit').getAll(visit.id)
+    const { lines, balance, ...bill } = settlement(visit, existing, config)
+    if (pending.amount > balance || config.paymentMethods[pending.methods[0].method] === false) {
+      throw new Error('The bill or allowed payment methods changed. Ask accounts to reconcile this payment.')
+    }
+    const now = new Date().toISOString()
+    const record = {
+      ...pending,
+      type: 'payment',
+      status: 'completed',
+      receiptNo: newReceiptNo(),
+      methods: pending.methods.map((method) => ({ ...method, verification: 'manual' })),
+      lines,
+      totals: { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total },
+      balanceAfter: Math.round((balance - pending.amount) * 100) / 100,
+      pendingAt: pending.createdAt,
+      pendingBy: pending.cashierId,
+      cashierId: actorId,
+      cashierName,
+      createdAt: now,
+      updatedAt: now,
+    }
+    const audit = this._audit('payment.confirmed', `${record.receiptNo} · ${visit.patientName}`, { actorId, amount: record.amount })
+    await payments.put(record)
+    await this._enqueue(tx, { entity: 'payments', op: 'update', recordId: id, payload: record })
+    await tx.objectStore('audit_log').put(audit)
+    await this._enqueue(tx, { entity: 'audit_log', op: 'create', recordId: audit.id, payload: audit })
+    await tx.done
+    emitChange(['payments', 'audit_log'])
     return record
   }
 

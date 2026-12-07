@@ -4,7 +4,7 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { usePageHeader, Card, CardHead, DataTable, StatRow, StatCard, Pill } from '@/components'
 import { naira, formatDate, formatDateTime } from '@/lib/format'
 import { useHospital } from '@/hooks/useHospital'
-import { settlement, METHOD_LABEL } from '@/lib/billing'
+import { isPendingPayment, settlement, METHOD_LABEL } from '@/lib/billing'
 
 const DAY = 86_400_000
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -40,7 +40,7 @@ export default function ReportsPage() {
   }, [sales, since])
 
   const care = useMemo(() => {
-    const inWindow = (payments || []).filter((p) => new Date(p.createdAt).getTime() >= since)
+    const inWindow = (payments || []).filter((p) => !isPendingPayment(p) && new Date(p.createdAt).getTime() >= since)
     const method = {}
     for (const p of inWindow) {
       for (const m of p.methods) method[m.method] = (method[m.method] || 0) + (p.type === 'refund' ? -m.amount : m.amount)

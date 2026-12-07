@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useToast, usePageHeader, Card, Button, SectionLabel, Field, Input, Textarea } from '@/components'
+import { isPendingPayment } from '@/lib/billing'
 import { naira } from '@/lib/format'
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -38,7 +39,7 @@ export default function SubmitReportPage() {
     for (const s of mine) by[s.payment] = (by[s.payment] || 0) + (s.total || 0)
     const care = { cash: 0, pos: 0, transfer: 0, hmo: 0, refunds: 0 }
     for (const p of payments || []) {
-      if (p.cashierId !== user.userId || new Date(p.createdAt).getTime() <= since) continue
+      if (isPendingPayment(p) || p.cashierId !== user.userId || new Date(p.createdAt).getTime() <= since) continue
       if (p.type === 'refund') {
         for (const m of p.methods) if (m.method === 'cash') care.refunds += m.amount
         continue
