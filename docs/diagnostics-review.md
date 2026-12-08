@@ -1,14 +1,16 @@
 # Diagnostics review
 
-The review build is available in the fictional `hosp_demo` tenant. It integrates with the Doctor workspace, its Ward view, Reception visits, the central Cashier and management Reports from `cfeee14`. The active Doctors/Ward Round review branch was absent from the visible remote refs and PR list when this work started.
+The review build is available in the fictional `hosp_demo` tenant. The Diagnostics review branch includes clinical review commit `047e2c3`, which contains the patient-level Consultation and Ward Round screens.
 
 ## Clinical handoff
 
-Doctor Consultation and Ward use the same order form and the existing assigned-visit check. The order stores `hospitalId`, `branchId`, `patientId`, `visitId`, and the ordering `clinicianId`. It preserves `encounterId` and `admissionId` when available and stores `admittedAt` from the visit. This review checkpoint represents Ward placement on the visit. The separate review branch needs to be checked for its actual encounter and admission identifiers before integration.
+Doctors order from Orders and results inside the patient’s Consultation or Ward Round. Each new clinical request is linked to a validated encounter on the visit. The order stores `hospitalId`, `branchId`, `patientId`, `visitId`, `encounterId`, and the ordering `clinicianId`. It preserves `admissionId` and `admittedAt` when available. Orders and released reports remain visible in the patient’s visit context.
 
 Walk-in and external requests select an existing open Reception visit and capture the source and request context. The order's clinician ID is empty for these requests. A service snapshot preserves the original name, price and work instructions when the catalogue changes.
 
 Diagnostics owns routing, collection and accession, rejection and recollection, referral, technical completion, drafts, review, sign-off, release and amendments. Imaging records arrival and study completion before findings and impression. Consultations and Ward read the last released version by visit ID. During an amendment the current released version remains visible until a new signed version is released. Order history records the actor, action and time. Critical-result notification entries are a manual communication record with recipient, channel, linked version and optional acknowledgement.
+
+The Lab scientist demo account opens the Laboratory worklist. It can collect and accession specimens, enter results, review, sign and release reports. Earlier requests from the simplified clinical prototype are still available under Earlier investigation requests. The Hospital Admin demo account retains catalogue administration and cancellation.
 
 ## Money and facility configuration
 
@@ -26,7 +28,7 @@ A FHIR R4 integration can expose the request as ServiceRequest, structured compo
 - [DICOM standard](https://www.dicomstandard.org/current)
 - [Nigeria Data Protection Commission](https://ndpc.gov.ng/)
 
-The Nigeria Data Protection Act 2023 is the applicable privacy baseline for deployment review. A live implementation needs facility-approved workflow, lawful handling of health data, appropriate access and retention controls, and verified professional sign-off requirements. The fictional administrator acts as reviewer in this build. Facility reference ranges, thresholds and clinical safety checks require authorised governance before use.
+The Nigeria Data Protection Act 2023 is the applicable privacy baseline for deployment review. A live implementation needs facility-approved workflow, lawful handling of health data, appropriate access and retention controls, and verified professional sign-off requirements. The fictional lab scientist and administrator can review and sign in this build. Facility reference ranges, thresholds and clinical safety checks require authorised governance before use.
 
 Diagnostics records in this review are local to the fictional browser profile. IndexedDB revision checks prevent stale diagnostic updates in that profile. Authenticated backend persistence, cross-workstation conflict reconciliation, messaging, separate department payment collection, controlled attachment storage, scheduling, richer role and location policies, analyser interfaces and PACS connectivity remain open. Physical label and report printing require hardware verification. Blood banking and transfusion are outside this review.
 

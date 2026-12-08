@@ -1084,7 +1084,7 @@ export class LocalRepository {
     emitChange(['diagnostic_services'])
   }
 
-  async orderDiagnostic({ id, visitId, serviceId, actor, urgency, question, diagnosis = '', specimen = '', source }) {
+  async orderDiagnostic({ id, visitId, encounterId, serviceId, actor, urgency, question, diagnosis = '', specimen = '', source }) {
     this._checkDiagnosticScope(actor)
     const clinician = actor.roles.includes('doctor')
     const intake = actor.roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role))
@@ -1094,7 +1094,7 @@ export class LocalRepository {
     }
 
     const db = await getDB()
-    const tx = db.transaction(['diagnostic_orders', 'diagnostic_services', 'visits', 'audit_log'], 'readwrite')
+    const tx = db.transaction(['diagnostic_orders', 'diagnostic_services', 'visits', 'hospitals', 'audit_log'], 'readwrite')
     const orders = tx.objectStore('diagnostic_orders')
     const visits = tx.objectStore('visits')
     const visit = await visits.get(visitId)
@@ -1102,9 +1102,19 @@ export class LocalRepository {
         ((this.branchId || actor.branchId) && visit.branchId !== (actor.branchId || this.branchId))) {
       throw new Error('Select an open visit in your branch.')
     }
-    const assigned = visit.route?.doctorId ? visit.route.doctorId === actor.userId
-      : visit.route?.doctor ? visit.route.doctor === actor.name : visit.status === 'with_doctor'
-    if (source === 'clinical' && !assigned) throw new Error('Order from your assigned visit.')
+    if (source === 'clinical') {
+      const hospital = await tx.objectStore('hospitals').get(this.hospitalId)
+      const departments = routingDepartments(hospitalConfig(hospital))
+      if (!canReviewVisit(visit, { id: actor.userId, name: actor.name }, departments)) {
+        throw new Error('Order from your assigned visit.')
+      }
+      const clinical = visit.clinical || {}
+      const encounters = visit.type === 'inpatient'
+        ? [clinical.roundDraft, ...(clinical.rounds || [])] : [clinical.draft, clinical.consultation]
+      if (!encounterId || !encounters.some((entry) => entry?.id === encounterId)) {
+        throw new Error('Open the patient consultation or ward round before ordering.')
+      }
+    }
     const existing = await orders.get(id)
     if (existing) {
       if (existing.visitId !== visitId || existing.service.id !== serviceId || existing.history[0].by !== actor.userId) {
@@ -1121,7 +1131,7 @@ export class LocalRepository {
       id, hospitalId: visit.hospitalId, branchId: visit.branchId, visitId, patientId: visit.patientId,
       patientName: visit.patientName, dibiaId: visit.dibiaId, visitNo: visit.visitNo,
       admissionId: visit.admission?.id || null, admittedAt: visit.admission?.admittedAt || null,
-      encounterId: visit.encounterId || null, service, source, location: service.location || 'Shared Diagnostics desk',
+      encounterId: source === 'clinical' ? encounterId : null, service, source, location: service.location || 'Shared Diagnostics desk',
       clinicianId: source === 'clinical' ? actor.userId : null,
       clinicianName: source === 'clinical' ? actor.name : null,
       urgency, question: question.trim(), diagnosis: diagnosis.trim().slice(0, 240),
@@ -1148,7 +1158,7 @@ export class LocalRepository {
     this._checkDiagnosticScope(actor)
     const roles = actor.roles
     const verifier = roles.includes('facility_admin')
-    if (!verifier && (!roles.includes('laboratory_technician') || ['sign', 'release', 'amend', 'return', 'cancel'].includes(action))) {
+    if (!verifier && (!roles.includes('laboratory_technician') || action === 'cancel')) {
       throw new Error('This action requires Diagnostics authorisation.')
     }
     const db = await getDB()

@@ -93,7 +93,7 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
               guarded('doctor', <DoctorPage key="consultations" />, PERM.CLINICAL_WORKSPACE, 'emr'),
               guarded('ward-rounds', <DoctorPage key="ward-rounds" ward />, PERM.CLINICAL_WORKSPACE, 'inpatient'),
               guarded('nursing', <WardPage />, [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], 'inpatient'),
-              guarded('laboratory', <ClinicalInbox key="laboratory" laboratory />, PERM.QUEUE_VIEW, 'laboratory'),
+              guarded('laboratory', <DiagnosticsPage />, PERM.QUEUE_VIEW, 'laboratory'),
               { path: 'diagnostics', element: <DiagnosticsPage /> },
               guarded('devices', <DevicesPage />, PERM.SETTINGS_MANAGE),
               guarded('dispensing', <DispensingPage />, PERM.DISPENSE, 'pharmacy'),

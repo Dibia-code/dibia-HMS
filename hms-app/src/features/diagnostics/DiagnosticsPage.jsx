@@ -1,3 +1,5 @@
+import { PERM } from '@/auth/permissions'
+import ClinicalInbox from '@/features/doctor/ClinicalInbox'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -11,7 +13,6 @@ import { naira, relativeTime } from '@/lib/format'
 import { uuid } from '@/lib/id'
 import './diagnostics.css'
 
-const verifyActions = ['sign', 'release', 'amend', 'return', 'cancel']
 const detailsRequired = ['reject', 'refer', 'route', 'amend', 'return', 'cancel', 'notify']
 
 function useDiagnosticCatalogue() {
@@ -22,7 +23,7 @@ function useDiagnosticCatalogue() {
   return [...services.values()]
 }
 
-export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
+export function DiagnosticOrderForm({ visit, encounterId, source = 'clinical', onCreated }) {
   const { user } = useAuth()
   const repo = useRepo()
   const services = useDiagnosticCatalogue()
@@ -46,7 +47,7 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
     setBusy(true)
     setError('')
     try {
-      const order = await repo.orderDiagnostic({ id, visitId: visit.id, serviceId: service.id, actor: user, urgency, question, diagnosis, specimen: service.kind === 'specimen' ? specimen : '', source })
+      const order = await repo.orderDiagnostic({ id, visitId: visit.id, encounterId, serviceId: service.id, actor: user, urgency, question, diagnosis, specimen: service.kind === 'specimen' ? specimen : '', source })
       onCreated(order)
     } catch (err) {
       setError(err.message)
@@ -196,7 +197,7 @@ function OrderDetail({ order, onClose }) {
       <Button type="button" variant="quiet" onClick={() => setAction('')}>Back</Button>
     </form>}
     {canWork && !action && <div className="diagnostic-actions">
-      {Object.entries(actions).filter(([key]) => canVerify || !verifyActions.includes(key)).map(([key, label]) =>
+      {Object.entries(actions).filter(([key]) => canVerify || key !== 'cancel').map(([key, label]) =>
         <Button key={key} variant={key === 'reject' ? 'danger' : 'secondary'} disabled={busy || stale} onClick={() => {
           if (detailsRequired.includes(key)) {
             setDetail(key === 'refer' ? order.service.referralProvider || '' : '')
@@ -278,7 +279,7 @@ function CatalogueSettings() {
 
 export default function DiagnosticsPage() {
   const repo = useRepo()
-  const { user } = useAuth()
+  const { user, can } = useAuth()
   const { config } = useHospital()
   const { data: orders } = useLiveQuery(() => repo.list('diagnostic_orders'), [repo])
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -300,7 +301,7 @@ export default function DiagnosticsPage() {
   const order = all.find((item) => item.id === selected)
   return <>
     <Card>
-      <CardHead title="Diagnostics worklist"><Link to={`/${user.hospitalSlug}/cashier`}>Open Cashier</Link></CardHead>
+      <CardHead title="Diagnostics worklist">{can(PERM.BILLING_COLLECT) && <Link to={`/${user.hospitalSlug}/cashier`}>Open Cashier</Link>}</CardHead>
       <p className="text-muted">Fictional hospital · Saved on this workstation</p>
       <p>{active.length} pending · {all.filter((item) => item.status === 'released').length} released · {all.filter((item) => item.status === 'rejected').length} awaiting recollection · {all.filter((item) => item.referral).length} referred</p>
       <label>Location <select value={location} onChange={(event) => setLocation(event.target.value)}>
@@ -338,6 +339,11 @@ export default function DiagnosticsPage() {
         setSelected(created.id)
       }} />}
     </Card>
+    {user.roles.includes('laboratory_technician') && (visits || []).some((visit) => visit.clinical?.orders?.length) && (
+      <Card className="mt-3"><details><summary>Earlier investigation requests</summary>
+        <ClinicalInbox laboratory inline />
+      </details></Card>
+    )}
     {user.roles.includes('facility_admin') && <CatalogueSettings />}
   </>
 }

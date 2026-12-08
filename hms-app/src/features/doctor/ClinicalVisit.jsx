@@ -1,3 +1,5 @@
+import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
+import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useEffect, useState } from 'react'
 import { DoctorWardChart } from '@/features/ward/WardPage'
 import { Button, Card, CardHead, Field, Input, Select, Textarea, Pill } from '@/components'
@@ -24,7 +26,10 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const round = visit.type === 'inpatient'
   const [clinical, setClinical] = useState(visit.clinical || {})
   const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields || {})
-  const [test, setTest] = useState('')
+  const [orderEncounter, setOrderEncounter] = useState(null)
+  const { data: diagnostics } = useLiveQuery(() => repo.list('diagnostic_orders', {
+    filter: (order) => order.visitId === visit.id && order.patientId === patient.id,
+  }), [repo, visit.id, patient.id])
   const [amendment, setAmendment] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -99,19 +104,15 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
     }, round ? 'Round signed. Nursing can review the handover.' : 'Consultation signed.')
     if (saved) setNewRound(false)
   }
-  async function order() {
-    const name = test.trim()
-    if (!name) return
-    if (await save('clinical.investigation_ordered', (current, entry) => {
-      if ((current.orders || []).some((item) => item.status === 'requested' && item.name.toLowerCase() === name.toLowerCase())) {
-        throw new Error('An open order already exists for this investigation.')
-      }
-      const draft = current[draftKey] || (!editing ? null : { ...entry, fields: form })
-      return {
-        ...(draft ? { [draftKey]: { ...draft, fields: form } } : {}),
-        orders: [...(current.orders || []), { ...entry, name, encounterId: draft?.id || signed?.id, status: 'requested' }],
-      }
-    }, 'Order sent to the demo Laboratory worklist.')) setTest('')
+  async function startDiagnosticOrder() {
+    if (currentEncounter && !(round && newRound && !clinical.roundDraft)) {
+      setOrderEncounter(currentEncounter)
+      return
+    }
+    if (await saveDraft()) {
+      const latest = await repo.get('visits', visit.id)
+      setOrderEncounter(latest?.clinical?.[draftKey]?.id || null)
+    }
   }
 
   return <div className="clinical-visit">
@@ -210,9 +211,18 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
             <span className="grow"><strong>{item.name}</strong><span className="clinical-vital-line">{item.result?.text || 'Waiting for Laboratory'}{item.result && ` · ${item.result.author}`}</span></span>
             <Pill tone={item.status === 'final' ? 'active' : 'pending'}>{item.status === 'final' ? 'Final' : 'Requested'}</Pill>
           </div>)}
+          {(diagnostics || []).map((order) => <div key={order.id} className="mt-2">
+            <p><strong>{order.service.name}</strong> · {order.releases.length ? 'Report available' : order.status === 'cancelled' ? 'Cancelled' : 'Awaiting released report'}</p>
+            <ReleasedDiagnostic order={order} hospital={user.hospitalName} />
+          </div>)}
           {visit.status !== 'closed' && <>
-            <Field label="Laboratory investigation" htmlFor="clinical-test"><Input id="clinical-test" value={test} onChange={(event) => setTest(event.target.value)} /></Field>
-            <Button variant="secondary" disabled={busy || !test.trim()} onClick={order}>Send to Laboratory</Button>
+            {orderEncounter ? <>
+              <DiagnosticOrderForm visit={visit} encounterId={orderEncounter} onCreated={() => {
+                setOrderEncounter(null)
+                setMessage('Order sent to the Diagnostics worklist.')
+              }} />
+              <Button variant="quiet" onClick={() => setOrderEncounter(null)}>Close order form</Button>
+            </> : <Button variant="secondary" disabled={busy} onClick={startDiagnosticOrder}>Order investigation</Button>}
             <div className="clinical-prescribe">
               <label><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I reviewed allergy status and current medicines</label>
               <Button variant="secondary" disabled={busy || !reviewed} onClick={async () => {

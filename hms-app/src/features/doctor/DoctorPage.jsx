@@ -1,4 +1,3 @@
-import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -29,8 +28,6 @@ export default function DoctorPage({ ward = false }) {
   const { user } = useAuth()
   const repo = useRepo()
   const toast = useToast()
-  const [diagnosticVisit, setDiagnosticVisit] = useState(null)
-  const { data: diagnostics } = useLiveQuery(() => repo.list('diagnostic_orders'), [repo])
   const [prescribing, setPrescribing] = useState(null)
   const { config } = useHospital()
   const [legacyWard, setLegacyWard] = useState(false)
@@ -128,13 +125,6 @@ export default function DoctorPage({ ward = false }) {
                 { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{demo ? visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
                     showWard && visit.clinical?.rounds?.length ? 'Round signed' : 'Ready for review' : visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
-                ...(user.hospitalId === 'hosp_demo' ? [{
-                  key: 'diagnostics', header: 'Diagnostics',
-                  render: (visit) => <Button size="sm" variant="secondary" onClick={(event) => {
-                    event.stopPropagation()
-                    setDiagnosticVisit(visit)
-                  }}>{(diagnostics || []).filter((order) => order.visitId === visit.id && order.releases.length).length || ''} Diagnostics</Button>,
-                }] : []),
                 ...(demo ? [{
                   key: 'open', header: 'Visit',
                   render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="secondary" onClick={(event) => {
@@ -189,25 +179,6 @@ export default function DoctorPage({ ward = false }) {
         </Card>
       </div>}
 
-      {user.hospitalId === 'hosp_demo' && diagnosticVisit && (
-        <Card className="mt-3">
-          <CardHead title={`Diagnostics · ${diagnosticVisit.patientName}`}>
-            <Button variant="quiet" onClick={() => setDiagnosticVisit(null)}>Close Diagnostics</Button>
-          </CardHead>
-          {user.roles.includes(ROLE.DOCTOR) && isAssigned(diagnosticVisit, user) && (
-            <DiagnosticOrderForm key={diagnosticVisit.id} visit={diagnosticVisit} onCreated={() => {
-              setDiagnosticVisit(null)
-              toast.success('Order sent to Diagnostics')
-            }} />
-          )}
-          {(diagnostics || []).filter((order) => order.visitId === diagnosticVisit.id).map((order) => (
-            <div key={order.id}>
-              <p>{order.service.name} · {order.releases.length ? 'Report available' : 'Awaiting released report'}</p>
-              <ReleasedDiagnostic order={order} hospital={user.hospitalName} />
-            </div>
-          ))}
-        </Card>
-      )}
       {prescribing && patientById.has(prescribing.patientId) && (
         <ConsultationPrescription visit={prescribing} patient={patientById.get(prescribing.patientId)}
           onClose={() => setPrescribing(null)} onSent={() => {

@@ -114,7 +114,7 @@ export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCol
     if (it.wardRoles && !roles.some((role) => it.wardRoles.includes(role)) &&
         !(it.to === 'nursing' && can(PERM.WARD_SUPPORT))) return false
     if (it.demoRole && (hospitalId !== 'hosp_demo' || !roles.includes(it.demoRole))) return false
-    if (it.to === 'diagnostics' && (hospitalId !== 'hosp_demo' || !roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role)))) return false
+    if (it.to === 'diagnostics' && (hospitalId !== 'hosp_demo' || !roles.includes('facility_admin') || roles.includes('laboratory_technician'))) return false
     if (it.to === 'doctor' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('doctor')) return false
     if (it.to === 'ward-settings' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('nurse')) return false
     if (!can(it.perm)) return false

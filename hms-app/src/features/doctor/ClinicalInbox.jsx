@@ -12,7 +12,7 @@ function InboxPageHeader({ title }) {
   return null
 }
 
-export default function ClinicalInbox({ laboratory = false, embeddedVisitId }) {
+export default function ClinicalInbox({ laboratory = false, embeddedVisitId, inline = false }) {
   const { user } = useAuth()
   const repo = useRepo()
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -50,7 +50,7 @@ export default function ClinicalInbox({ laboratory = false, embeddedVisitId }) {
     }
   }
   return <div className="clinical-visit">
-    {!embeddedVisitId && <InboxPageHeader title={title} />}
+    {!embeddedVisitId && !inline && <InboxPageHeader title={title} />}
     {!laboratory && !embeddedVisitId && (
       <Card>
         <CardHead title="Ward intake and medication rounds" />
