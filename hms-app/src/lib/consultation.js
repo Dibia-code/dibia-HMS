@@ -62,7 +62,13 @@ export function consultationCharges(charges = [], route, fee, hasPayments = fals
   return fee > 0 ? [line, ...remaining] : remaining
 }
 
+// Ward rounds: any doctor may review a current admission, not only the admitting doctor.
+export function isOpenForWardRound(visit) {
+  return visit?.type === 'inpatient' && visit.status !== 'closed' && !visit.admission?.dischargedAt && !visit.deleted
+}
+
 export function canReviewVisit(visit, clinician, departments) {
+  if (isOpenForWardRound(visit)) return true
   if (visit.route?.doctorId) return visit.route.doctorId === clinician.id
   if (visit.route?.doctor) return visit.route.doctor === clinician.name
   if (visit.route?.emergency) return false

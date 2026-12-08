@@ -107,3 +107,15 @@ test('reminders are deduplicated and follow confirmed patient reassignment', asy
   assert.deepEqual(reminders(nurse, 26), [])
   assert.deepEqual(reminders(nextNurse, 26), first)
 })
+
+test('ward rounds: another doctor at the branch can review a current admission, but not after discharge', () => {
+  const { write, access } = setup()
+  const roundDoctor = { id: 'doctor2', name: 'Dr B', branchId: 'branch', roles: ['doctor'] }
+  assert.equal(access(roundDoctor, 10).doctor, true)
+  const order = write(roundDoctor, defaultOrder)
+  assert.equal(order.author, 'Dr B')
+  assert.equal(access({ ...roundDoctor, branchId: 'other' }, 10).doctor, false)
+  const discharged = { ...visit, admission: { ...visit.admission, dischargedAt: at(30) } }
+  assert.equal(access(roundDoctor, 40, { visit: discharged }).doctor, false)
+  assert.equal(access(doctor, 40, { visit: discharged }).doctor, true)
+})

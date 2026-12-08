@@ -68,9 +68,12 @@ export function wardAccess({ visit, events, actor, eligibleIds, coverKinds: kind
   const duty = recordedDuty?.ward === visit.admission?.ward ? recordedDuty : null
   const offer = events.findLast((event) => event.kind === 'offer')
   const inBranch = Boolean(actor.branchId && visit.branchId === actor.branchId)
-  const doctor = inBranch && actor.roles.includes('doctor') &&
-    [actor.id, ...(actor.staffIds || [])].includes(visit.route?.doctorId || visit.clinicianId)
   const active = isCurrentAdmission(visit)
+  // Ward rounds: any doctor at the branch may review a current admission (the rounding or on-call
+  // doctor is often not the admitting doctor). Every entry is signed by its author. After
+  // discharge only the responsible doctor keeps access.
+  const assignedDoctor = [actor.id, ...(actor.staffIds || [])].includes(visit.route?.doctorId || visit.clinicianId)
+  const doctor = inBranch && actor.roles.includes('doctor') && (active || assignedDoctor)
   const covered = active && Boolean(duty && cover.has(duty.staffId))
   const nurse = active && inBranch && covered && duty.staffId === actor.id
   const incoming = active && inBranch && cover.has(actor.id) && offer?.staffId === actor.id && offer.ward === visit.admission?.ward &&
