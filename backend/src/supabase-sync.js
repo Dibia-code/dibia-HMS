@@ -136,6 +136,23 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (entity === 'payments' && Array.isArray(payload.priorPaymentIds)) {
+          await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`payment-visit:${tenantId}:${payload.visitId}`])
+          const ledger = await client.query(
+            'select id, attributes from public.payments where hospital_id = $1 and visit_id = $2 and not is_deleted',
+            [tenantId, payload.visitId],
+          )
+          const previous = ledger.rows.find((entry) => entry.id === recordId)
+          const ids = ledger.rows.filter((entry) => entry.attributes?.type !== 'pending').map((entry) => entry.id).sort()
+          const references = (payload.methods || []).map((method) => method.reference?.trim().toLowerCase()).filter(Boolean)
+          const duplicateReference = ledger.rows.some((entry) => entry.id !== recordId &&
+            (entry.attributes?.methods || []).some((method) => references.includes(method.reference?.trim().toLowerCase())))
+          const duplicatePending = payload.type === 'pending' && ledger.rows.some((entry) => entry.id !== recordId && entry.attributes?.type === 'pending')
+          if (duplicateReference || duplicatePending || (action === 'update' && previous?.attributes?.type !== 'pending') ||
+              JSON.stringify(ids) !== JSON.stringify(payload.priorPaymentIds)) {
+            return { rejected: { code: 'payment_conflict', message: 'The visit payment ledger changed on another workstation. Reconcile this entry before collecting again.', retryable: false } }
+          }
+        }
         if (entity === 'sales' && action === 'create') {
           const productIds = [...new Set((Array.isArray(payload.items) ? payload.items : []).map((line) => String(line?.productId || '')))]
           const products = await client.query(

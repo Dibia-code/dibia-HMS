@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
-import { useRepo } from '@/data/RepositoryContext'
+import { useRepo, useSync } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, DataTable, Pill, Modal, ConfirmDialog, Field, Input, Select, Textarea } from '@/components'
@@ -15,17 +15,22 @@ const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'outstanding', label: 'Outstanding' },
   { key: 'settled', label: 'Settled' },
+  { key: 'follow-up', label: 'Payment follow-up' },
 ]
 
 function refundable(payment, all) {
   const cash = payment.methods.filter((m) => m.method !== 'hmo').reduce((s, m) => s + m.amount, 0)
-  const already = all.filter((p) => p.type === 'refund' && p.refundOf === payment.id).reduce((s, p) => s + p.amount, 0)
+  const already = all.filter((p) => p.type === 'refund' && !p.syncConflict && p.refundOf === payment.id).reduce((s, p) => s + p.amount, 0)
   return Math.max(0, Math.round((cash - already) * 100) / 100)
 }
 
 export default function BillsPage() {
   const { user, can } = useAuth()
   const repo = useRepo()
+  const sync = useSync()
+  const { data: paymentQueue } = useLiveQuery(() => repo.listPaymentSyncIssues(), [repo, sync])
+  const syncIssues = (paymentQueue || []).filter((entry) => entry.status === 'rejected' || (sync.lastError && entry.status === 'pending'))
+  const issueVisits = new Set(syncIssues.map((entry) => entry.payload.visitId))
   const toast = useToast()
   const navigate = useNavigate()
   const { hospital, config } = useHospital()
@@ -66,14 +71,10 @@ export default function BillsPage() {
     [visits, byVisit, config],
   )
 
-  const rows = useMemo(
-    () =>
-      allRows
-        .filter((r) => r.st.status !== 'empty')
+  const rows = allRows
+        .filter((r) => filter === 'follow-up' ? issueVisits.has(r.id) || r.pays.some((payment) => isPendingPayment(payment) || payment.reversal) : r.st.status !== 'empty')
         .filter((r) => (filter === 'outstanding' ? r.st.balance > 0 : filter === 'settled' ? r.st.status === 'settled' : true))
-        .sort((a, b) => new Date(b.visit.openedAt) - new Date(a.visit.openedAt)),
-    [allRows, filter],
-  )
+        .sort((a, b) => new Date(b.visit.openedAt) - new Date(a.visit.openedAt))
 
   const detail = openId ? allRows.find((r) => r.id === openId) : null
 
@@ -91,12 +92,19 @@ export default function BillsPage() {
     }
   }
 
-  function startRefund(p, pays) {
-    const max = refundable(p, pays)
+  function startRefund(p, pays, reversal = false) {
+    const pos = (p.methods || []).filter((method) => method.method === 'pos').reduce((sum, method) => sum + method.amount, 0)
+    const reversed = pays.filter((entry) => entry.refundOf === p.id && !entry.syncConflict && entry.methods?.[0]?.method === 'pos').reduce((sum, entry) => sum + entry.amount, 0)
+    const remaining = refundable(p, pays)
+    const max = reversal ? Math.min(remaining, Math.max(0, Math.round((pos - reversed) * 100) / 100)) : remaining
+    if (max <= 0) {
+      toast.error('There is no remaining POS amount to reverse.')
+      return
+    }
     const firstMethod = p.methods.find((m) => m.method !== 'hmo')?.method || 'cash'
-    setRefundForm({ amount: String(max), method: firstMethod, reason: '' })
+    setRefundForm({ amount: String(max), method: reversal ? 'pos' : firstMethod, reason: '' })
     setRefundError('')
-    setRefunding({ payment: p, max })
+    setRefunding({ payment: p, max, reversal })
   }
 
   async function addBillItem(visit) {
@@ -149,13 +157,14 @@ export default function BillsPage() {
         amount: Math.round(Number(String(refundForm.amount).replace(/,/g, '')) * 100) / 100,
         method: refundForm.method,
         reason: refundForm.reason.trim(),
+        reversal: refunding.reversal,
         actorId: user.userId,
         cashierName: user.name,
       })
       setRefundConfirm(false)
       setRefunding(null)
       setReceipt(record)
-      toast.success('Refund recorded')
+      toast.success(refunding.reversal ? 'POS reversal recorded' : 'Refund recorded')
     } catch (err) {
       toast.error(err.message || 'Could not record the refund')
     } finally {
@@ -231,6 +240,9 @@ export default function BillsPage() {
           </div>
 
           <div className="section-label">Payment history</div>
+          {syncIssues.filter((entry) => entry.payload.visitId === detail.id).map((entry) => (
+            <div className="status-crit settled-note" key={entry.opId}>{entry.payload.receiptNo || 'Payment'} · {entry.error || 'Saved locally. Sync needs attention.'}</div>
+          ))}
           {detail.pays.length === 0 ? (
             <div className="text-muted">No payments recorded yet.</div>
           ) : (
@@ -239,12 +251,12 @@ export default function BillsPage() {
               .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
               .map((p) => {
                 const pending = isPendingPayment(p)
-                const max = p.type === 'payment' ? refundable(p, detail.pays) : 0
+                const max = p.type === 'payment' && !p.syncConflict ? refundable(p, detail.pays) : 0
                 return (
                   <div key={p.id} className="row-line">
                     <span className="grow">
                       <span className="r-title">
-                        {pending ? <Pill tone="pending" dot={false}>Awaiting confirmation</Pill> : p.receiptNo} {p.type === 'refund' && <Pill tone="failed" dot={false}>Refund</Pill>}
+                        {pending ? <Pill tone="pending" dot={false}>Awaiting confirmation</Pill> : p.receiptNo} {p.type === 'refund' && <Pill tone="failed" dot={false}>{p.reversal ? 'POS reversal' : 'Refund'}</Pill>}
                       </span>
                       <span className="r-sub">
                         {formatDateTime(p.createdAt)} · {(Array.isArray(p.methods) ? p.methods : []).map((m) => [METHOD_LABEL[m.method] || m.method, m.reference && `ref. ${m.reference}`].filter(Boolean).join(' · ')).join(', ')} · {p.cashierName}
@@ -252,10 +264,13 @@ export default function BillsPage() {
                       </span>
                     </span>
                     <span className={`tabular fw-600 ${p.type === 'refund' ? 'text-critical' : ''}`}>{p.type === 'refund' ? '-' : ''}{naira(p.amount)}</span>
-                    {pending ? (
+                    {p.syncConflict ? null : pending ? (
                       can(PERM.BILLING_COLLECT) && <Button size="sm" onClick={() => setVerifying(p)}>Verify payment</Button>
                     ) : (
                       <Button size="sm" variant="ghost" onClick={() => setReceipt(p)}>Reprint</Button>
+                    )}
+                    {can(PERM.BILLING_REFUND) && max > 0 && (p.methods || []).some((method) => method.method === 'pos') && (
+                      <Button size="sm" variant="ghost" onClick={() => startRefund(p, detail.pays, true)}>Record POS reversal</Button>
                     )}
                     {can(PERM.BILLING_REFUND) && max > 0 && (
                       <Button size="sm" variant="danger" onClick={() => startRefund(p, detail.pays)}>Refund</Button>
@@ -275,7 +290,7 @@ export default function BillsPage() {
 
       {refunding && !refundConfirm && (
         <Modal
-          title={`Refund ${refunding.payment.receiptNo}`}
+          title={`${refunding.reversal ? 'Record confirmed POS reversal for' : 'Refund'} ${refunding.payment.receiptNo}`}
           onClose={() => setRefunding(null)}
           actions={
             <>
@@ -289,7 +304,7 @@ export default function BillsPage() {
               <Input id="rf-amount" inputMode="decimal" value={refundForm.amount} onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })} />
             </Field>
             <Field label="Refund method" htmlFor="rf-method">
-              <Select id="rf-method" value={refundForm.method} onChange={(e) => setRefundForm({ ...refundForm, method: e.target.value })}>
+              <Select id="rf-method" disabled={refunding.reversal} value={refundForm.method} onChange={(e) => setRefundForm({ ...refundForm, method: e.target.value })}>
                 {['cash', 'pos', 'transfer'].map((m) => (
                   <option key={m} value={m}>{METHOD_LABEL[m]}</option>
                 ))}
@@ -305,9 +320,9 @@ export default function BillsPage() {
       {refunding && refundConfirm && (
         <ConfirmDialog
           destructive
-          title="Refund this payment?"
-          message={<p>{naira(Number(String(refundForm.amount).replace(/,/g, '')))} will be refunded to <b>{refunding.payment.patientName}</b>. This is logged against the visit and cannot be undone.</p>}
-          confirmLabel="Refund"
+          title={refunding.reversal ? 'Record this confirmed POS reversal?' : 'Refund this payment?'}
+          message={<p>{naira(Number(String(refundForm.amount).replace(/,/g, '')))} {refunding.reversal ? 'will be recorded as already reversed on the terminal for' : 'will be recorded as refunded to'} <b>{refunding.payment.patientName}</b>.</p>}
+          confirmLabel={refunding.reversal ? 'Record reversal' : 'Record refund'}
           busy={busy}
           onConfirm={doRefund}
           onCancel={() => setRefundConfirm(false)}

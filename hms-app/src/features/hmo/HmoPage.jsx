@@ -32,7 +32,7 @@ export default function HmoPage() {
     const claimed = new Set((claims || []).filter((c) => c.status !== 'rejected').flatMap((c) => (Array.isArray(c.items) ? c.items : []).map((i) => i.paymentId)))
     const items = []
     for (const p of payments || []) {
-      if (p.type === 'refund') continue
+      if (p.type === 'refund' || p.syncConflict) continue
       const amt = (Array.isArray(p.methods) ? p.methods : []).filter((m) => m.method === 'hmo').reduce((s, m) => s + m.amount, 0)
       if (amt <= 0) continue
       const v = vmap.get(p.visitId)

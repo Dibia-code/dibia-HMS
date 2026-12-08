@@ -186,6 +186,13 @@ export class LocalRepository {
     return record
   }
 
+  async listPaymentSyncIssues() {
+    const db = await getDB()
+    const queue = await db.getAll('outbox')
+    return queue.filter((entry) => entry.entity === 'payments' && entry.tenantId === this.hospitalId &&
+      (!this.branchId || !entry.payload?.branchId || entry.payload.branchId === this.branchId))
+  }
+
   async hasPendingShiftReport(id) {
     const db = await getDB()
     const queue = await db.getAll('outbox')
@@ -985,7 +992,7 @@ export class LocalRepository {
     })
   }
 
-  async recordPayment({ visit, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note, pending = false }) {
+  async recordPayment({ visit, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note, config, expectedBalance, advance = false, pending = false }) {
     const now = new Date().toISOString()
     const amount = methods.reduce((sum, m) => sum + (Number(m.amount) || 0), 0)
     const record = {
@@ -1011,15 +1018,39 @@ export class LocalRepository {
       createdAt: now,
       updatedAt: now,
     }
-    await this._commit([
-      { entity: 'payments', op: 'create', record },
-      {
-        entity: 'audit_log',
-        op: 'create',
-        record: this._audit(pending ? 'payment.pending' : 'payment.recorded', `${record.receiptNo || record.id} · ${visit.patientName}`, { actorId, amount }),
-      },
-    ])
+    await this._commitPayment(record, 'create', this._audit(pending ? 'payment.pending' : 'payment.recorded', `${record.receiptNo || record.id} · ${visit.patientName}`, { actorId, amount }), async (tx, existing) => {
+      const latest = await tx.objectStore('visits').get(visit.id)
+      if (!latest || latest.hospitalId !== this.hospitalId) throw new Error('Visit not found.')
+      const bill = settlement(latest, existing, config)
+      if (bill.balance !== expectedBalance || !Number.isFinite(amount) || amount <= 0 || (advance ? bill.total !== 0 || latest.status === 'closed' : amount > bill.balance)) {
+        throw new Error('The bill balance changed. Review it before collecting again.')
+      }
+      const refs = methods.filter((entry) => entry.reference).map((entry) => entry.reference.trim().toLowerCase())
+      if (new Set(refs).size !== refs.length || existing.some((payment) => (payment.methods || []).some((entry) => refs.includes(entry.reference?.trim().toLowerCase())))) {
+        throw new Error('This transaction reference is already on the bill. Check its payment history.')
+      }
+      if (pending && existing.some((payment) => payment.type === 'pending')) throw new Error('This bill already has a pending payment.')
+      record.lines = bill.lines
+      record.totals = { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total }
+      record.balanceAfter = advance || pending ? bill.balance : Math.round((bill.balance - amount) * 100) / 100
+    })
     return record
+  }
+
+  async _commitPayment(record, op, audit, validate) {
+    const db = await getDB()
+    const tx = db.transaction(['visits', 'payments', 'audit_log', 'outbox'], 'readwrite')
+    const payments = tx.objectStore('payments')
+    const existing = await payments.index('by_visit').getAll(record.visitId)
+    if (existing.some((payment) => payment.syncConflict)) throw new Error('Accounts must reconcile the payment flagged on this visit before another entry is recorded.')
+    await validate(tx, existing)
+    record.priorPaymentIds = existing.filter((p) => p.type !== 'pending' && !p.syncConflict).map((p) => p.id).sort()
+    await payments.add(record)
+    await this._enqueue(tx, { entity: 'payments', op, recordId: record.id, payload: record })
+    await tx.objectStore('audit_log').add(audit)
+    await this._enqueue(tx, { entity: 'audit_log', op: 'create', recordId: audit.id, payload: audit })
+    await tx.done
+    emitChange(['payments', 'audit_log'])
   }
 
   async confirmPendingPayment({ id, config, actorId, cashierName }) {
@@ -1033,6 +1064,7 @@ export class LocalRepository {
     const visit = await tx.objectStore('visits').get(pending.visitId)
     if (!visit || visit.hospitalId !== this.hospitalId) throw new Error('Visit not found.')
     const existing = await payments.index('by_visit').getAll(visit.id)
+    if (existing.some((payment) => payment.syncConflict)) throw new Error('Accounts must reconcile the payment flagged on this visit before confirming another entry.')
     const { lines, balance, ...bill } = settlement(visit, existing, config)
     if (pending.amount > balance || config.paymentMethods[pending.methods[0].method] === false) {
       throw new Error('The bill or allowed payment methods changed. Ask accounts to reconcile this payment.')
@@ -1047,6 +1079,7 @@ export class LocalRepository {
       lines,
       totals: { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total },
       balanceAfter: Math.round((balance - pending.amount) * 100) / 100,
+      priorPaymentIds: existing.filter((p) => p.type !== 'pending' && !p.syncConflict).map((p) => p.id).sort(),
       pendingAt: pending.createdAt,
       pendingBy: pending.cashierId,
       cashierId: actorId,
@@ -1064,12 +1097,13 @@ export class LocalRepository {
     return record
   }
 
-  async recordRefund({ payment, amount, method, reason, actorId, cashierName }) {
+  async recordRefund({ payment, amount, method, reason, actorId, cashierName, reversal = false }) {
     const now = new Date().toISOString()
     const record = {
       id: uuid(),
       receiptNo: newReceiptNo(),
       type: 'refund',
+      reversal,
       refundOf: payment.id,
       refundOfNo: payment.receiptNo,
       visitId: payment.visitId,
@@ -1087,14 +1121,17 @@ export class LocalRepository {
       createdAt: now,
       updatedAt: now,
     }
-    await this._commit([
-      { entity: 'payments', op: 'create', record },
-      {
-        entity: 'audit_log',
-        op: 'create',
-        record: this._audit('payment.refunded', `${record.receiptNo} · ${payment.receiptNo}`, { actorId, amount, reason }),
-      },
-    ])
+    await this._commitPayment(record, 'create', this._audit('payment.refunded', `${record.receiptNo} · ${payment.receiptNo}`, { actorId, amount, reason }), (_tx, existing) => {
+      const original = existing.find((entry) => entry.id === payment.id && entry.type === 'payment' && entry.hospitalId === this.hospitalId)
+      const limit = (original?.methods || []).filter((entry) => entry.method !== 'hmo').reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0)
+      const refunded = existing.filter((entry) => entry.type === 'refund' && !entry.syncConflict && entry.refundOf === payment.id).reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0)
+      const posLimit = (original?.methods || []).filter((entry) => entry.method === 'pos').reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0)
+      const posReturned = existing.filter((entry) => entry.type === 'refund' && !entry.syncConflict && entry.refundOf === payment.id && entry.methods?.[0]?.method === 'pos').reduce((sum, entry) => sum + Math.round(entry.amount * 100), 0)
+      const available = reversal ? Math.min(limit - refunded, posLimit - posReturned) : limit - refunded
+      if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) > available) {
+        throw new Error('The refundable balance changed. Check the original receipt and refunds.')
+      }
+    })
     return record
   }
 

@@ -47,6 +47,7 @@ export function computeBill(visit, config) {
 }
 
 export const isPendingPayment = (payment) => payment.type === 'pending'
+export const isUnsettledPayment = (payment) => isPendingPayment(payment) || payment.syncConflict === true
 
 export function settlement(visit, payments, config) {
   const bill = computeBill(visit, config)
@@ -54,7 +55,7 @@ export function settlement(visit, payments, config) {
   let hmo = 0
   let refunded = 0
   for (const p of payments) {
-    if (isPendingPayment(p)) continue
+    if (isUnsettledPayment(p)) continue
     if (p.type === 'refund') {
       refunded += Number(p.amount) || 0
       continue

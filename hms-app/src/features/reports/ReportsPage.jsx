@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
-import { usePageHeader, Card, CardHead, DataTable, StatRow, StatCard, Pill } from '@/components'
+import { usePageHeader, Card, CardHead, DataTable, StatRow, StatCard, Pill, Modal } from '@/components'
 import { naira, formatDateTime } from '@/lib/format'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
 import { METHOD_LABEL } from '@/lib/billing'
 import { summarizePatientBilling, toKobo } from '@/lib/reportAmounts'
+import { CollectionsChart, DoctorFeesChart, ShiftVarianceChart } from './ReportCharts'
 import './reports.css'
 
 const DAY = 86_400_000
@@ -34,6 +35,7 @@ export default function ReportsPage() {
   const repo = useRepo()
   const { can } = useAuth()
   const [period, setPeriod] = useState('today')
+  const [selectedClosing, setSelectedClosing] = useState(null)
   const [view, setView] = useState('overview')
 
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
@@ -89,8 +91,9 @@ export default function ReportsPage() {
   ]
   const reportViews = [['overview', 'Overview'], ['closings', 'Shift closings'], ['sales', 'Retail sales']]
   if (can(PERM.CEO_VIEW)) reportViews.push(['doctors', 'Doctors'])
+  const doctorName = (row) => staff?.find((person) => person.id === row.id)?.name || row.name
   const doctorCols = [
-    { key: 'name', header: 'Doctor on charge', render: (row) => staff?.find((person) => person.id === row.id)?.name || row.name },
+    { key: 'name', header: 'Doctor on charge', render: doctorName },
     { key: 'visits', header: 'Visits billed', align: 'num', render: (row) => row.visits.size },
     { key: 'fees', header: 'Consultation fees billed', align: 'num', render: (row) => naira(row.fees / 100) },
   ]
@@ -121,6 +124,7 @@ export default function ReportsPage() {
             <StatCard label="Billed to HMO" value={naira(care.hmo / 100)} />
             <StatCard label="Retail sales" value={naira(totals.total / 100)} />
           </StatRow>
+          <CollectionsChart payments={payments} since={since} />
           <div className="reports-breakdown">
             <Card>
               <CardHead title="Patient payments by method" />
@@ -146,18 +150,34 @@ export default function ReportsPage() {
       )}
 
       {view === 'doctors' && can(PERM.CEO_VIEW) && (
+        <>
+        <DoctorFeesChart doctors={care.doctors} nameFor={doctorName} />
         <Card>
           <CardHead title="Consultation fees by doctor" />
           <p className="text-muted">Fees are attributed to the doctor recorded on the charge. Older charges without a recorded doctor appear as Unattributed. Payments settle the visit bill, so this view shows billed fees.</p>
           <DataTable columns={doctorCols} rows={care.doctors} empty={<div className="empty-row">No consultation charges in this period.</div>} />
         </Card>
+        </>
       )}
 
       {view === 'closings' && (
+        <>
+        <ShiftVarianceChart closings={closings} cashierName={cashierName} onSelect={setSelectedClosing} />
         <Card>
           <CardHead title="Shift closings" />
-          <DataTable columns={closingCols} rows={closings} empty={<div className="empty-row">No shift reports submitted yet.</div>} />
+          <DataTable columns={closingCols} rows={closings} onRowClick={setSelectedClosing} empty={<div className="empty-row">No shift reports submitted yet.</div>} />
         </Card>
+        </>
+      )}
+
+      {selectedClosing && (
+        <Modal title={`Shift closed by ${cashierName(selectedClosing.cashierId, selectedClosing.cashierName)}`} onClose={() => setSelectedClosing(null)}>
+          <div>{formatDateTime(selectedClosing.createdAt)}</div>
+          <div className="refund-summary"><span>Expected cash</span><strong>{naira(selectedClosing.expectedCash ?? 0)}</strong></div>
+          <div className="refund-summary"><span>Counted cash</span><strong>{naira(selectedClosing.countedCash ?? 0)}</strong></div>
+          <div className="refund-summary"><span>Difference</span><strong>{naira(selectedClosing.variance ?? 0)}</strong></div>
+          {selectedClosing.note && <p>{selectedClosing.note}</p>}
+        </Modal>
       )}
 
       {view === 'sales' && (

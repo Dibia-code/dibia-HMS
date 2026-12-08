@@ -166,10 +166,9 @@ export default function CashierPage() {
         visit,
         methods: pending ? methods.map(({ method, amount, reference }) => ({ method, amount, reference })) : methods,
         pending,
-        lines: st.lines,
-        totals: { subtotal: st.subtotal, vat: st.vat, vatRate: st.vatRate, vatMode: st.vatMode, total: st.total },
-        balanceAfter: advance ? 0 : Math.max(0, Math.round((due - collect) * 100) / 100),
         advance,
+        config,
+        expectedBalance: due,
         actorId: user.userId,
         cashierName: user.name,
       })

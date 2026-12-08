@@ -20,3 +20,48 @@
   align-items: start;
   gap: 1rem;
 }
+
+.reports-chart-key, .reports-chart-key span, .reports-chart-track {
+  display: flex;
+  align-items: center;
+}
+
+.reports-chart-key {
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.reports-chart-key span { gap: .35rem; }
+.reports-chart-key i { width: .7rem; height: .7rem; border-radius: .15rem; }
+.reports-chart-track { height: .65rem; overflow: hidden; border-radius: .25rem; background: var(--hairline); }
+.reports-chart-track i { height: 100%; }
+.reports-chart-key i[data-channel="cash"], .reports-chart-track i[data-channel="cash"] { background: #057f6f; }
+.reports-chart-key i[data-channel="pos"], .reports-chart-track i[data-channel="pos"] { background: #4166ba; }
+.reports-chart-key i[data-channel="transfer"], .reports-chart-track i[data-channel="transfer"] { background: #9d650d; }
+.reports-chart-track i[data-channel="short"] { background: var(--critical); }
+.reports-chart-track i[data-channel="over"] { background: var(--confirmed); }
+
+.reports-chart-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(3rem, 2fr) auto;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  padding: .5rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.reports-chart-button {
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .reports-chart-row { grid-template-columns: 1fr auto; }
+  .reports-chart-track { grid-column: 1 / -1; grid-row: 2; }
+}

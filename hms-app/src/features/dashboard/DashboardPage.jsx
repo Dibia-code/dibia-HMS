@@ -8,7 +8,7 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { usePageHeader, useToast, Card, CardHead, StatRow, StatCard, Pill, DataTable, Icon, Button, ConfirmDialog } from '@/components'
 import { summarise, daysLeft } from '@/lib/stock'
-import { isPendingPayment, settlement } from '@/lib/billing'
+import { isUnsettledPayment, settlement } from '@/lib/billing'
 import { useUsageDays } from '@/hooks/useUsageDays'
 import { naira, number, formatDate, relativeTime } from '@/lib/format'
 import { MODULES, visibleNav } from '@/components/shell/nav'
@@ -62,7 +62,7 @@ function AdminGrid({ financeOnly = false }) {
     let revenue = 0
     for (const p of payments) {
       if (!isToday(p.createdAt)) continue
-      if (isPendingPayment(p)) continue
+      if (isUnsettledPayment(p)) continue
       if (p.type === 'refund') revenue -= p.amount
       else revenue += p.methods.filter((m) => m.method !== 'hmo').reduce((s, m) => s + m.amount, 0)
     }
@@ -417,7 +417,7 @@ function ReceptionBlock() {
 function CashierBlock() {
   const { user } = useAuth()
   const { visits, payments, config } = useHospitalData()
-  const mine = payments.filter((p) => !isPendingPayment(p) && p.cashierId === user.userId && isToday(p.createdAt))
+  const mine = payments.filter((p) => !isUnsettledPayment(p) && p.cashierId === user.userId && isToday(p.createdAt))
   const collected = mine.reduce((s, p) => (p.type === 'refund' ? s - p.amount : s + p.methods.filter((m) => m.method !== 'hmo').reduce((a, m) => a + m.amount, 0)), 0)
   const owing = useMemo(() => {
     const byVisit = new Map()

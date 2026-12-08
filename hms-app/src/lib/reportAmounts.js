@@ -5,7 +5,7 @@ const add = (totals, key, amount) => totals.set(key, (totals.get(key) || 0) + am
 export function summarizePatientBilling(visits, payments, since) {
   const methods = new Map()
   for (const payment of payments) {
-    if (payment.type === 'pending' || !(Date.parse(payment.createdAt) >= since)) continue
+    if (payment.syncConflict || payment.type === 'pending' || !(Date.parse(payment.createdAt) >= since)) continue
     for (const method of payment.methods || []) {
       add(methods, method.method, toKobo(method.amount) * (payment.type === 'refund' ? -1 : 1))
     }

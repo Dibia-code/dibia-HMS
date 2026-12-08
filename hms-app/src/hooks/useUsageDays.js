@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from './useLiveQuery'
-import { isPendingPayment } from '@/lib/billing'
+import { isUnsettledPayment } from '@/lib/billing'
 import { tierFor, nextTier } from '@/lib/hospital'
 
 const DAY = 86_400_000
@@ -29,7 +29,7 @@ export function useUsageDays() {
         for (let t = new Date(v.admission.admittedAt).getTime(); t <= end; t += DAY) add(v.patientId, new Date(t).toISOString())
       }
     }
-    for (const p of payments || []) if (!isPendingPayment(p)) add(p.patientId, p.createdAt)
+    for (const p of payments || []) if (!isUnsettledPayment(p)) add(p.patientId, p.createdAt)
 
     const days = seen.size
     const tier = tierFor(days)
