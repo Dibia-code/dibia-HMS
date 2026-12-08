@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { bedTakenBy, freeSpaces, wardFromInstructions } from '@/lib/wards'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { ROLE } from '@/auth/roles'
@@ -37,7 +38,7 @@ export default function QueuePage() {
   const [acknowledging, setAcknowledging] = useState(null)
   const [admitting, setAdmitting] = useState(null)
   const [ward, setWard] = useState('')
-  const wardSpaces = config.wards.find((item) => item.name === ward.trim())?.spaces || []
+  const wardSpaces = freeSpaces(config.wards.find((item) => item.name.toLowerCase() === ward.trim().toLowerCase()), visits, admitting?.id)
   const [bed, setBed] = useState('')
   const [decisionBy, setDecisionBy] = useState('')
   const [savingAdmission, setSavingAdmission] = useState(false)
@@ -120,9 +121,11 @@ export default function QueuePage() {
   }
 
   function openAdmission(visit) {
-    setWard(visit.admission?.ward || '')
+    // Prefill from the doctor's signed admission request when there is one.
+    const request = visit.clinical?.consultation?.fields?.destination === 'admission' ? visit.clinical.consultation : null
+    setWard(visit.admission?.ward || wardFromInstructions(config.wards, request?.fields?.destinationDetail))
     setBed(visit.admission?.bed || '')
-    setDecisionBy(visit.admission?.decisionBy || '')
+    setDecisionBy(visit.admission?.decisionBy || request?.author || '')
     setAdmitting(visit)
   }
 
@@ -130,6 +133,11 @@ export default function QueuePage() {
     if (!admitting || savingAdmission) return
     if (admitting.type !== 'inpatient' && !decisionBy.trim()) {
       toast.error('Enter the clinician who made the admission decision.')
+      return
+    }
+    const holder = bedTakenBy(visits, ward, bed, admitting.id)
+    if (holder) {
+      toast.error(`${bed.trim()} in ${ward.trim()} is occupied by ${holder.patientName}. Choose another bed.`)
       return
     }
     setSavingAdmission(true)
@@ -297,7 +305,7 @@ export default function QueuePage() {
           {admitting.type !== 'inpatient' && <p className="mb-2">Configured admission and stay charges start when the admission is recorded.</p>}
           <Field label="Clinician who authorised admission" required={admitting.type !== 'inpatient'} htmlFor="admission-clinician"><Input id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
           <Field label="Ward or room (if assigned)" htmlFor="ward"><Input id="ward" list="admission-wards" value={ward} onChange={(e) => setWard(e.target.value)} /><datalist id="admission-wards">{config.wards.map((item) => <option key={item.id} value={item.name} />)}</datalist></Field>
-          <Field label="Bed or space (if assigned)" htmlFor="admission-bed"><Input id="admission-bed" list="admission-spaces" value={bed} onChange={(e) => setBed(e.target.value)} /><datalist id="admission-spaces">{wardSpaces.map((space) => <option key={space} value={space} />)}</datalist></Field>
+          <Field label="Bed or space (if assigned)" htmlFor="admission-bed" hint={ward.trim() && config.wards.some((item) => item.name.toLowerCase() === ward.trim().toLowerCase()) ? `${wardSpaces.length} free in ${ward.trim()}` : undefined}><Input id="admission-bed" list="admission-spaces" value={bed} onChange={(e) => setBed(e.target.value)} /><datalist id="admission-spaces">{wardSpaces.map((space) => <option key={space} value={space} />)}</datalist></Field>
         </Modal>
       )}
 
