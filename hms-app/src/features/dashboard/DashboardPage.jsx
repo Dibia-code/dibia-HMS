@@ -342,7 +342,7 @@ function ModuleDirectory() {
         {sections.map((section) => {
           const module = MODULES[section.module]
           return (
-            <Card key={section.module} className={`module-directory-card module-tone-${section.module}`}>
+            <Card key={`${section.module}-${section.label}`} className={`module-directory-card module-tone-${section.module}`}>
               <div className="module-directory-title">
                 <span className="module-directory-icon"><Icon name={section.items[0]?.icon || 'dashboard'} /></span>
                 <div>

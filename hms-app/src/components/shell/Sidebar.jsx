@@ -33,7 +33,7 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
 
       <nav aria-label="Main">
         {sections.map((section) => (
-          <div key={section.module} style={{ '--module-accent': MODULES[section.module].accent }}>
+          <div key={`${section.module}-${section.label}`} style={{ '--module-accent': MODULES[section.module].accent }}>
             {section.label && <div className="sb-section">{section.label}</div>}
             {section.items.map((item) => (
               <NavLink

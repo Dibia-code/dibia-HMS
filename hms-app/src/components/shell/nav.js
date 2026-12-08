@@ -7,7 +7,9 @@ export const MODULES = {
   pharmacy: { label: 'Pharmacy', accent: 'var(--mod-pharmacy)' },
   admin: { label: 'Admin', accent: 'var(--mod-admin)' },
   workstation: { label: 'Workstation', accent: 'var(--muted-4)' },
-  clinical: { label: 'Clinical', accent: 'var(--mod-reception)' },
+  doctor: { label: 'Doctors', accent: 'var(--mod-doctor)' },
+  nursing: { label: 'Nursing', accent: 'var(--mod-nursing)' },
+  laboratory: { label: 'Laboratory', accent: 'var(--mod-lab)' },
 }
 
 export const NAV = [
@@ -24,15 +26,27 @@ export const NAV = [
     ],
   },
   {
-    module: 'clinical',
-    label: 'Clinical',
+    module: 'doctor',
+    label: 'Doctors',
     items: [
-      { to: 'ward-settings', label: 'Ward settings', icon: 'settings', perm: [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW] },
-      { to: 'doctor', label: 'Consultations', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
+      { to: 'doctor', label: 'Consultations', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, bottom: true },
       { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, wardRoles: ['doctor'] },
-      { to: 'nursing', label: 'Nursing worklist', icon: 'queue', perm: [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], wardRoles: ['nurse', 'facility_admin', 'ceo_owner', 'super_admin'] },
-      { to: 'laboratory', label: 'Laboratory', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician' },
-      { to: 'diagnostics', label: 'Diagnostics', icon: 'activity', perm: PERM.DASHBOARD_VIEW },
+    ],
+  },
+  {
+    module: 'nursing',
+    label: 'Nursing',
+    items: [
+      { to: 'nursing', label: 'Triage and ward', icon: 'queue', perm: [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], wardRoles: ['nurse', 'facility_admin', 'ceo_owner', 'super_admin'], bottom: true },
+      { to: 'ward-settings', label: 'Ward settings', icon: 'settings', perm: [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW] },
+    ],
+  },
+  {
+    module: 'laboratory',
+    label: 'Laboratory',
+    items: [
+      { to: 'laboratory', label: 'Lab requests', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician', bottom: true },
+      { to: 'diagnostics', label: 'Diagnostics and results', icon: 'activity', perm: PERM.DASHBOARD_VIEW },
     ],
   },
   {
