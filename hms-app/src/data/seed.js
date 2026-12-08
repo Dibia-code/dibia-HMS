@@ -354,9 +354,27 @@ export async function ensureHospitalOperationsSeed() {
   return true
 }
 
+// Sample wards for Demo Hospital (Nursing -> Ward settings, and the ward/bed suggestions when
+// admitting from Queue). Zainab Sule's seeded admission uses Medical Ward / Bed 04.
+const beds = (prefix, count) => Array.from({ length: count }, (_, index) => `${prefix}${String(index + 1).padStart(2, '0')}`)
+export const DEMO_WARDS = [
+  { id: 'wd_demo_medical', name: 'Medical Ward', spaces: beds('Bed ', 12), leadId: 'st_h_nurse' },
+  { id: 'wd_demo_surgical', name: 'Surgical Ward', spaces: beds('Bed ', 10), leadId: 'st_h_nurse_relief' },
+  { id: 'wd_demo_maternity', name: 'Maternity Ward', spaces: [...beds('Bed ', 8), 'Labour Room 1', 'Labour Room 2'], leadId: 'st_h_nurse' },
+  { id: 'wd_demo_children', name: "Children's Ward", spaces: beds('Cot ', 6), leadId: null },
+  { id: 'wd_demo_private', name: 'Private Rooms', spaces: ['Room 1', 'Room 2', 'Room 3', 'Room 4'], leadId: null },
+]
+
 export async function ensureClinicalDemoSeed() {
   const db = await getDB()
-  const tx = db.transaction(['visits', 'patients'], 'readwrite')
+  const tx = db.transaction(['visits', 'patients', 'hospitals'], 'readwrite')
+  const hospitals = tx.objectStore('hospitals')
+  const hospital = await hospitals.get(HOSPITAL_ID)
+  // Seed once, and only into an empty ward list, so an admin's own edits are never overwritten.
+  if (hospital && !hospital.demoWardsSeeded) {
+    const wards = Array.isArray(hospital.wards) && hospital.wards.length ? hospital.wards : DEMO_WARDS
+    await hospitals.put({ ...hospital, wards, demoWardsSeeded: true, updatedAt: new Date().toISOString() })
+  }
   const patients = tx.objectStore('patients')
   const visits = tx.objectStore('visits')
   const now = new Date().toISOString()
