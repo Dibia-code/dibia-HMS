@@ -55,6 +55,8 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     pharmacyCollectPayments: source.pharmacyCollectPayments ?? base.pharmacyCollectPayments,
     doctorTeamLink: source.doctorTeamLink || '',
     wards: Array.isArray(source.wards) ? source.wards : [],
+    // 'flexible' (default): doctors and nursing support may cover the ward when no RN is on duty.
+    wardCover: source.wardCover === 'rn_only' ? 'rn_only' : 'flexible',
     paymentMethods: { ...base.paymentMethods, ...(source.paymentMethods || {}) },
     receipt: { ...base.receipt, ...(source.receipt || {}) },
     offline: { ...base.offline, ...(source.offline || {}) },

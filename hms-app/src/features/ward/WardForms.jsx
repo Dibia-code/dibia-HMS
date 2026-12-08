@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/components'
 import { formatWAT, fromWAT, watInput } from './wardTiming'
+import { COVER_LABELS } from '../../../../backend/src/ward-chart.js'
 
 export function WardField({ label, children }) {
   return <label className="ward-field"><span>{label}</span>{children}</label>
@@ -71,12 +72,23 @@ export function OrderForm({ disabled, onSave, reconciliation, patientSupplyEnabl
   </WardForm>
 }
 
+// Used on a coverage gap when no RN is on duty: a doctor or nursing-support staff member takes the
+// ward themselves. Nursing support must name the supervising doctor or nurse.
+export function TakeDutyForm({ disabled, onSave, clock, coverKind }) {
+  return <WardForm title={`Take ward duty as ${COVER_LABELS[coverKind] || 'ward cover'}`} blocked={disabled} submit="Take ward duty"
+    onSave={(values) => onSave({ ...values, kind: 'take-duty', end: fromWAT(values.end) })}>
+    <WardField label="Shift end (WAT), within 24 hours"><input name="end" type="datetime-local" defaultValue={watInput(clock + 12 * 3600000)} required /></WardField>
+    {coverKind === 'support' && <WardField label="Supervising doctor or nurse"><input name="supervisor" required maxLength="500" placeholder="e.g. Dr. Okafor (on call, 0803…)" /></WardField>}
+    <Note label="Notes (optional)" required={false} />
+  </WardForm>
+}
+
 export function HandoverForm({ disabled, onSave, eligible, clock }) {
   return <WardForm title="Offer shift handover" blocked={disabled} submit="Offer handover" onSave={(values) =>
     onSave({ ...values, kind: 'offer', start: fromWAT(values.start), end: fromWAT(values.end) })}>
-    <WardField label="Incoming verified nurse"><select name="staffId" required>
-      <option value="">Select nurse</option>{eligible.filter((person) => person.verified).map((person) =>
-        <option key={person.id} value={person.id}>{person.name}</option>)}
+    <WardField label="Incoming nurse or ward cover"><select name="staffId" required>
+      <option value="">Select staff</option>{eligible.filter((person) => person.verified).map((person) =>
+        <option key={person.id} value={person.id}>{person.name}{person.coverKind && person.coverKind !== 'rn' ? ` · ${COVER_LABELS[person.coverKind]}` : ''}</option>)}
     </select></WardField>
     <WardField label="Earliest acceptance (WAT)"><input name="start" type="datetime-local" defaultValue={watInput(clock)} required /></WardField>
     <WardField label="Shift end (WAT)"><input name="end" type="datetime-local" required /></WardField>

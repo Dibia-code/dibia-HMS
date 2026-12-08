@@ -5,6 +5,7 @@ import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { useHospital } from '@/hooks/useHospital'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { Button, Card, CardHead, Field, Input, Select, usePageHeader, useToast } from '@/components'
+import './wardSettings.css'
 
 export default function WardSettings() {
   const { user } = useAuth()
@@ -58,7 +59,45 @@ export default function WardSettings() {
     }
   }
 
+  async function saveCover(wardCover) {
+    if (!admin || busy || wardCover === config.wardCover) return
+    setBusy(true)
+    try {
+      if (sync.remote.configured) {
+        const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/ward-cover`, {
+          method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wardCover }),
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.message || 'Could not save ward cover')
+        window.dispatchEvent(new CustomEvent('dibia:hospital-settings-updated', { detail: data.settings }))
+      } else {
+        await repo.update('hospitals', user.hospitalId, { wardCover })
+      }
+      toast.success('Ward cover saved')
+    } catch (error) {
+      toast.error(error.message || 'Could not save ward cover')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <div className="stack-gap">
+    {admin && <Card>
+      <CardHead title="Ward cover when no registered nurse is on duty" />
+      <fieldset className="ward-cover-options" disabled={busy}>
+        <legend className="sr-only">Ward cover policy</legend>
+        <label className="ward-cover-option">
+          <input type="radio" name="ward-cover" checked={config.wardCover !== 'rn_only'} onChange={() => saveCover('flexible')} />
+          <span><strong>Doctors and nursing support can cover (recommended)</strong>
+            <span className="r-sub">For facilities that often have no RN on a shift. A doctor, or a nursing-support staff member (auxiliary nurse, CHEW) working under a named supervisor, can take ward duty, record observations and give medicines. Every entry shows who covered.</span></span>
+        </label>
+        <label className="ward-cover-option">
+          <input type="radio" name="ward-cover" checked={config.wardCover === 'rn_only'} onChange={() => saveCover('rn_only')} />
+          <span><strong>Registered nurses only</strong>
+            <span className="r-sub">Only nurses with a verified NMCN licence can hold ward duty and give medicines. Without one, the ward shows a coverage gap.</span></span>
+        </label>
+      </fieldset>
+    </Card>}
     <Card>
       <CardHead title={admin ? 'Hospital wards' : 'Your assigned wards'}>
         {admin && <Button variant="primary" disabled={busy} onClick={() => setDraft({ id: crypto.randomUUID(), name: '', spaces: '', leadId: '' })}>Add ward</Button>}

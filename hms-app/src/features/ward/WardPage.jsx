@@ -5,7 +5,8 @@ import { Button, EmptyState, Pill, usePageHeader } from '@/components'
 import { activeOrders } from '../../../../backend/src/ward-chart.js'
 import { useWard, useWardNotifications } from './useWard'
 import { authorAt, formatWAT, fromWAT, medicationRows } from './wardTiming'
-import { ActualTime, HandoverForm, Note, WardField, WardForm } from './WardForms'
+import { ActualTime, HandoverForm, Note, TakeDutyForm, WardField, WardForm } from './WardForms'
+import { COVER_LABELS } from '../../../../backend/src/ward-chart.js'
 import WardMedications from './WardMedications'
 import OutpatientTriage from '@/features/nursing/OutpatientTriage'
 import './ward.css'
@@ -62,9 +63,13 @@ function Coverage({ chart, disabled, save, clock, eligible }) {
   const nextOffer = offer && duty?.offerId !== offer.id && Date.parse(offer.end) > clock
   return <section className="ward-panel">
     <h3>Shift coverage and handover</h3>
-    {current && <p><Pill tone={access.covered ? 'active' : 'critical'}>{access.covered ? 'Registered nurse on duty' : 'Coverage gap'}</Pill></p>}
-    {access.covered && duty && <p>{duty.author} · through {formatWAT(duty.end)}</p>}
-    {current && !access.covered && <p>Contact the facility duty lead. Nursing work stays open until an eligible nurse accepts duty.</p>}
+    {current && <p><Pill tone={access.covered ? 'active' : 'critical'}>{access.covered ? `${COVER_LABELS[duty?.coverKind] || COVER_LABELS.rn} on duty` : 'Coverage gap'}</Pill></p>}
+    {access.covered && duty && <p>{duty.author} · through {formatWAT(duty.end)}
+      {duty.supervisor && <> · supervised by {duty.supervisor}</>}</p>}
+    {current && !access.covered && <p>{access.canTakeDuty
+      ? 'No one is on ward duty for this patient. You can take duty below, or contact the facility duty lead.'
+      : 'No one is on ward duty for this patient. Contact the facility duty lead; a doctor or nursing-support staff can take duty if the facility allows it.'}</p>}
+    {access.canTakeDuty && <TakeDutyForm disabled={disabled} onSave={save} clock={clock} coverKind={access.actorCover} />}
     {accepted && (access.nurse || access.doctor) && <p>Accepted handover: {accepted.note} · {authorAt(accepted)}</p>}
     {nextOffer && <p>Handover offered by {offer.author} · acceptance from {formatWAT(offer.start)}{access.incoming && <> · {offer.note}</>}</p>}
     {access.incoming && <Button variant="primary" size="sm" disabled={disabled}

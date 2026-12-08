@@ -1,13 +1,17 @@
 import { getDB } from '@/data/db'
-import { chartEvent, isCurrentAdmission, wardAccess, wardChart } from '../../../../backend/src/ward-chart.js'
+import { buildCoverKinds, chartEvent, isCurrentAdmission, wardAccess, wardChart } from '../../../../backend/src/ward-chart.js'
 
 const demoNurse = 'st_h_nurse'
 const demoVisit = 'vi_clinical_ward'
 const demoOrder = '281dac39-79bc-4b9e-97b1-91244ed5b07b'
 const demoDay = 86400000
+// Demo roster. Amina and Ifeoma have verified RN licences; Chinyere is a CHEW (nursing support).
 const demoStaff = [
-  { id: demoNurse, name: 'Nurse Amina Bello', verified: true },
-  { id: 'st_h_nurse_relief', name: 'Nurse Ifeoma Eze', verified: true },
+  { id: demoNurse, name: 'Nurse Amina Bello', roles: ['nurse'], verified: true },
+  { id: 'st_h_nurse_relief', name: 'Nurse Ifeoma Eze', roles: ['nurse'], verified: true },
+  { id: 'st_h_chew', name: 'Chinyere Okonkwo (CHEW)', roles: ['nurse'], verified: false },
+  { id: 'st_h_doctor', name: 'Dr. Okafor', roles: ['doctor'], verified: false },
+  { id: 'st_h_doctor_bassey', name: 'Dr. Bassey', roles: ['doctor'], verified: false },
 ]
 
 // Demo Hospital runs the same ward-chart rules as the backend (backend/src/ward-chart.js), on
@@ -34,19 +38,22 @@ function seedEvents(visit, wards) {
   ]
 }
 
-function demoScope(visit, user, wards) {
+function demoScope(visit, user, wards, policy) {
   const actor = {
     id: user.userId, name: user.name, roles: user.roles, branchId: visit.branchId,
     manager: user.userId === 'st_h_admin', desk: user.permGrants?.includes('ward.support') && !user.permDenies?.includes('ward.support'),
   }
   return { now: Date.now(), actor, visit, events: [...seedEvents(visit, wards), ...(visit.demoWardEvents || [])],
-    eligibleIds: new Set(demoStaff.map(({ id }) => id)), medicationEnabled: true }
+    coverKinds: buildCoverKinds(demoStaff, policy), medicationEnabled: true }
 }
 
 async function demoRequest(user, path, body) {
   const db = await getDB()
   const tx = db.transaction(['visits', 'patients', 'hospitals'], body ? 'readwrite' : 'readonly')
-  const wards = (await tx.objectStore('hospitals').get('hosp_demo'))?.wards || []
+  const hospital = await tx.objectStore('hospitals').get('hosp_demo')
+  const wards = hospital?.wards || []
+  const policy = hospital?.wardCover === 'rn_only' ? 'rn_only' : 'flexible'
+  const cover = buildCoverKinds(demoStaff, policy)
   // Responsible doctor: the routed doctor, else the doctor who signed the admitting consultation.
   const withAllergies = async (visit) => ({
     ...visit, clinicianId: visit.route?.doctorId || visit.clinicianId || visit.clinical?.consultation?.authorId,
@@ -56,7 +63,7 @@ async function demoRequest(user, path, body) {
     const visitId = decodeURIComponent(path.match(/^\/([^/]+)\/events$/)?.[1] || '')
     const visit = visitId && await tx.objectStore('visits').get(visitId)
     if (!visit || visit.hospitalId !== 'hosp_demo' || !isCurrentAdmission(visit)) throw new Error('Demo admission is unavailable.')
-    const scope = demoScope(await withAllergies(visit), user, wards)
+    const scope = demoScope(await withAllergies(visit), user, wards, policy)
     const event = chartEvent({ ...scope, request: body })
     if (!scope.events.includes(event)) await tx.objectStore('visits').put({ ...visit, demoWardEvents: [...(visit.demoWardEvents || []), event] })
     await tx.done
@@ -68,15 +75,17 @@ async function demoRequest(user, path, body) {
     .sort((a, b) => String(a.admission.admittedAt).localeCompare(String(b.admission.admittedAt)))
   const charts = []
   for (const visit of visits) {
-    const scope = demoScope(await withAllergies(visit), user, wards)
+    const scope = demoScope(await withAllergies(visit), user, wards, policy)
     const access = wardAccess(scope)
-    const allowed = doctorVisit ? access.doctor : access.nurse || access.incoming || access.desk || access.manager
+    const allowed = doctorVisit ? access.doctor : access.nurse || access.incoming || access.desk || access.manager || access.canTakeDuty
     if (allowed) charts.push(wardChart(scope.visit, scope.events, access))
   }
   await tx.done
   return {
     charts, serverTime: new Date().toISOString(), medicationEnabled: true, patientSupplyEnabled: true,
-    manager: false, eligible: demoStaff,
+    manager: false, wardCover: policy,
+    eligible: demoStaff.filter((person) => cover.has(person.id))
+      .map(({ id, name }) => ({ id, name, verified: true, coverKind: cover.get(id) })),
   }
 }
 

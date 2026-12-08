@@ -18,7 +18,7 @@ export const HOSPITAL_ID = 'hosp_demo'
 export const HOSPITAL_SLUG = 'demohospital'
 const HOSP_BRANCH = 'br_demo_hosp'
 const HOSP_BRANCH_OUTREACH = 'br_demo_hosp_outreach'
-const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_duty', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_nurse_relief', 'st_h_lab'])
+const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_duty', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_nurse_relief', 'st_h_chew', 'st_h_lab'])
 
 // Remove only the known synthetic Demo Hospital tenant when switching a local
 // browser from the demo repository to the real backend-backed workspace.
@@ -177,6 +177,9 @@ export async function ensureHospitalDemoStaff() {
   const accounts = [
     { staff: { id: 'st_h_nurse', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Nurse Amina Bello', email: 'nursing@demohospital.ng', active: true }, role: ROLE.NURSE },
     { staff: { id: 'st_h_nurse_relief', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Nurse Ifeoma Eze', email: 'relief@demohospital.ng', active: true }, role: ROLE.NURSE },
+    // Community health extension worker: a nurse account with no verified RN licence, so the ward
+    // chart treats her as nursing support (covers only under a named supervisor).
+    { staff: { id: 'st_h_chew', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chinyere Okonkwo (CHEW)', email: 'chew@demohospital.ng', active: true }, role: ROLE.NURSE },
     { staff: { id: 'st_h_lab', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tari Adebayo', email: 'lab@demohospital.ng', active: true }, role: ROLE.LABORATORY_TECHNICIAN },
     { staff: { id: 'st_h_admin', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true }, role: ROLE.FACILITY_ADMIN },
     { staff: { id: 'st_h_recep', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true }, role: ROLE.RECEPTIONIST },
