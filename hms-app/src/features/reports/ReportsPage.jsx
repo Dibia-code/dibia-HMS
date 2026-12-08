@@ -100,7 +100,8 @@ export default function ReportsPage() {
     { key: 'visits', header: 'Visits billed', align: 'num', render: (row) => row.visits.size },
     { key: 'fees', header: 'Consultations billed', align: 'num', render: (row) => naira(row.fees / 100) },
     { key: 'prescriptions', header: 'Medicines billed from prescriptions', align: 'num', render: (row) => naira(row.prescriptions / 100) },
-    { key: 'attributed', header: 'Total attributed', align: 'num', render: (row) => naira((row.fees + row.prescriptions) / 100) },
+    { key: 'diagnostics', header: 'Diagnostics billed', align: 'num', render: (row) => naira(row.diagnostics / 100) },
+    { key: 'attributed', header: 'Total attributed', align: 'num', render: (row) => naira((row.fees + row.prescriptions + row.diagnostics) / 100) },
   ]
 
   return (
@@ -159,8 +160,11 @@ export default function ReportsPage() {
         <DoctorFeesChart doctors={care.doctors} nameFor={doctorName} />
         <Card>
           <CardHead title="Billed activity by doctor" />
-          <p className="text-muted">Consultations follow the doctor on the charge. Medicine charges follow their linked prescription, less medicine returns. These are billed amounts, and medicine charges already count in Pharmacy totals.</p>
-          <DataTable columns={doctorCols} rows={care.doctors} empty={<div className="empty-row">No consultation or medicine charges in this period.</div>} />
+          <p className="text-muted">Consultations follow the doctor on the charge. Medicine charges follow their linked prescription, less medicine returns. Diagnostic charges follow the ordering clinician. Charges also appear under their respective services.</p>
+          {care.diagnosticServices.map(([name, kobo]) => (
+            <div key={name} className="row-line"><span className="grow">{name}</span><strong>{naira(kobo / 100)}</strong></div>
+          ))}
+          <DataTable columns={doctorCols} rows={care.doctors} empty={<div className="empty-row">No attributed charges in this period.</div>} />
         </Card>
         </>
       )}

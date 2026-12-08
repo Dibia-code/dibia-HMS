@@ -1,0 +1,22 @@
+.diagnostic-form { display: grid; gap: .8rem; max-width: 52rem; margin-block: 1rem; }
+.diagnostic-form label { display: grid; gap: .3rem; }
+.diagnostic-form :is(input, select, textarea) { width: 100%; }
+.diagnostic-form :is(input, select, textarea), .diagnostic-table + select {
+  padding: .55rem;
+  border: 1px solid #aab5c0;
+  border-radius: .35rem;
+  color: inherit;
+  background: transparent;
+}
+.diagnostic-fields { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.diagnostic-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
+.diagnostic-table { overflow-x: auto; margin-top: 1rem; }
+.diagnostic-table table { width: 100%; text-align: left; border-collapse: collapse; }
+.diagnostic-table :is(td, th) { padding: .65rem; border-bottom: 1px solid #d8e1e8; }
+.specimen-label, .diagnostic-print { border: 1px solid #b9c7d1; border-radius: .35rem; padding: .8rem; margin: .75rem 0; }
+@media print {
+  body:has([data-diagnostic-print]) * { visibility: hidden; }
+  [data-diagnostic-print], [data-diagnostic-print] * { visibility: visible !important; }
+  [data-diagnostic-print] { position: absolute; inset: 0 auto auto 0; width: 100%; margin: 0; background: white; color: black; }
+  [data-diagnostic-print] .diagnostic-no-print { display: none; }
+}

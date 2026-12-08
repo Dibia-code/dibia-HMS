@@ -12,7 +12,7 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
   const { config } = useHospital()
   const backendEnabled = hmsBackendAuthEnabled()
   const slug = user?.hospitalSlug
-  const sections = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [])
+  const sections = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [], user?.hospitalId)
   const roles = (user?.roles || []).map(roleLabel).join(', ')
 
   return (

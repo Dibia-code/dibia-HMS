@@ -15,7 +15,7 @@ export function BottomNav() {
   const [open, setOpen] = useState(false)
   const slug = user?.hospitalSlug
 
-  const all = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || []).flatMap((s) => s.items)
+  const all = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [], user?.hospitalId).flatMap((s) => s.items)
   const pinned = all.filter((it) => it.bottom)
   const needsMore = all.length > 5
   const shown = needsMore ? pinned.slice(0, 4) : all
