@@ -29,8 +29,8 @@ export const NAV = [
     items: [
       { to: 'ward-settings', label: 'Ward settings', icon: 'settings', perm: [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW] },
       { to: 'doctor', label: 'Consultations', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
-      { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, demoRole: 'doctor' },
-      { to: 'nursing', label: 'Nursing handovers', icon: 'queue', perm: PERM.CLINICAL_WORKSPACE, demoRole: 'nurse' },
+      { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, wardRoles: ['doctor'] },
+      { to: 'nursing', label: 'Nursing worklist', icon: 'queue', perm: [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], wardRoles: ['nurse', 'facility_admin', 'ceo_owner', 'super_admin'] },
       { to: 'laboratory', label: 'Laboratory', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician' },
     ],
   },
@@ -110,6 +110,8 @@ export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCol
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
+    if (it.wardRoles && !roles.some((role) => it.wardRoles.includes(role)) &&
+        !(it.to === 'nursing' && can(PERM.WARD_SUPPORT))) return false
     if (it.demoRole && (!demo || !roles.includes(it.demoRole))) return false
     if (it.to === 'doctor' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('doctor')) return false
     if (it.to === 'ward-settings' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('nurse')) return false

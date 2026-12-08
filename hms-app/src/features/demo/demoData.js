@@ -1,9 +1,11 @@
 export const DEMO_ROLES = [
   { id: 'st_h_admin', label: 'Hospital Admin', email: 'admin@demohospital.ng', note: 'Set up the hospital, manage staff and review operations', route: 'dashboard' },
   { id: 'st_h_recep', label: 'Receptionist', email: 'reception@demohospital.ng', note: 'Register patients and manage appointments and queue', route: 'reception' },
+  { id: 'st_h_duty', label: 'Ward duty desk', email: 'dutydesk@demohospital.ng', note: 'Record operational updates and escalate nursing coverage gaps', route: 'nursing' },
   { id: 'st_h_cash', label: 'Cashier', email: 'cashier@demohospital.ng', note: 'Review bills and record patient payments', route: 'cashier' },
   { id: 'st_h_pharm', label: 'Pharmacist', email: 'pharmacy@demohospital.ng', note: 'Manage medicine stock and dispense prescriptions', route: 'inventory' },
-  { id: 'st_h_nurse', label: 'Nurse', email: 'nursing@demohospital.ng', note: 'Review ward handovers', route: 'nursing' },
+  { id: 'st_h_nurse', label: 'Nurse', email: 'nursing@demohospital.ng', note: 'Open the shift worklist, shared ward chart and medication rounds', route: 'nursing' },
+  { id: 'st_h_nurse_relief', label: 'Incoming nurse', email: 'relief@demohospital.ng', note: 'Accept an offered handover and take over the patient worklist', route: 'nursing' },
   { id: 'st_h_lab', label: 'Laboratory Technician', email: 'lab@demohospital.ng', note: 'Receive investigation orders and record results', route: 'laboratory' },
   { id: 'st_h_doctor', label: 'Doctor', email: 'doctor@demohospital.ng', note: 'Review patients and clinical work', route: 'doctor' },
 ]

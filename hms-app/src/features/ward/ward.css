@@ -1,0 +1,36 @@
+.ward-workspace, .ward-chart { display: grid; gap: 16px; min-width: 0; }
+.ward-layout { display: grid; grid-template-columns: minmax(185px, 1fr) minmax(0, 4fr); gap: 16px; align-items: start; }
+.ward-secondary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; }
+.ward-panel, .ward-patient { min-width: 0; padding: 16px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
+.ward-panel > h3, .ward-heading, .ward-panel > h2 { margin: 0 0 12px; }
+.ward-patient { border-inline-start: 4px solid var(--teal); }
+.ward-patient h2, .ward-patient p { margin: 0 0 6px; }
+.ward-actions, .ward-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.ward-heading { justify-content: space-between; }
+.ward-heading h3 { margin: 0; }
+.ward-field, .ward-patient-link { display: grid; gap: 4px; min-width: 0; }
+.ward-panel :is(input:not([type=checkbox]), select, textarea) { width: 100%; padding: 8px; min-height: 42px; font: inherit; }
+.ward-form fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 12px 0 0; }
+.ward-form legend { font-weight: 600; margin-bottom: 8px; }
+.ward-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; margin-bottom: 12px; }
+.ward-patient-link { width: 100%; text-align: start; color: inherit; font: inherit; background: transparent; border: 1px solid var(--hairline); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+.ward-patient-link[aria-current=true] { border-color: var(--teal); box-shadow: inset 3px 0 var(--teal); }
+.ward-patient-link span { font-size: .875rem; }
+.ward-worklist h2 { font-size: 1rem; }
+.ward-block { display: block; }
+.ward-table { max-width: 100%; overflow: auto; }
+.ward-table table { width: 100%; min-width: 490px; text-align: start; border-collapse: collapse; }
+.ward-table td, .ward-table th { text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+.ward-table .pill { text-transform: capitalize; }
+.ward-record { padding-block: 10px; border-bottom: 1px solid var(--hairline); }
+.ward-record :is(p, h4) { margin: 4px 0; white-space: pre-wrap; }
+.ward-record small { display: block; }
+.ward-details, .ward-history { margin-top: 12px; }
+.ward-history li { margin-block: 7px; }
+.ward-workspace summary { font-weight: 600; cursor: pointer; padding-block: 8px; }
+@media (max-width: 780px) {
+  .ward-layout { grid-template-columns: minmax(0, 1fr); }
+  .ward-worklist { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ward-worklist h2 { width: 100%; }
+  .ward-patient-link { flex: 1 1 180px; }
+}

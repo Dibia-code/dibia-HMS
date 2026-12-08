@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DoctorWardChart } from '@/features/ward/WardPage'
 import { Button, Card, CardHead, Field, Input, Select, Textarea, Pill } from '@/components'
 import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
@@ -121,6 +122,10 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
         <div>{patient.dibiaId} · {visit.visitNo} · {round ? [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' / ') : visit.route?.department || 'General outpatient'}</div></div>
       <Pill tone={signed ? 'active' : 'pending'}>{signed && !editing ? 'Signed' : clinical[draftKey] ? 'Draft saved' : 'Ready to review'}</Pill>
     </header>
+    {round && <details className="ward-panel">
+      <summary>Shared ward chart and medication administration</summary>
+      <DoctorWardChart visitId={visit.id} />
+    </details>}
     <div className="clinical-layout">
       <aside className="clinical-context">
         <Card><CardHead title="Patient context" />

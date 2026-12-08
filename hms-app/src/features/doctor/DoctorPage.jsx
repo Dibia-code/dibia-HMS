@@ -6,6 +6,7 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { ROLE } from '@/auth/roles'
 import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState, Select, useToast } from '@/components'
 import { relativeTime } from '@/lib/format'
+import { DoctorWardChart } from '@/features/ward/WardPage'
 import ClinicalVisit from './ClinicalVisit'
 import ConsultationPrescription from './ConsultationPrescription'
 import PatientRecord from '@/features/reception/PatientRecord'
@@ -31,7 +32,8 @@ export default function DoctorPage({ ward = false }) {
   const { config } = useHospital()
   const [legacyWard, setLegacyWard] = useState(false)
   const demo = user?.hospitalId === 'hosp_demo'
-  const showWard = demo ? ward : legacyWard
+  const showWard = ward || legacyWard
+  const [wardVisit, setWardVisit] = useState(null)
   const [selected, setSelected] = useState(null)
   const [worklistFilter, setWorklistFilter] = useState('active')
   const [wardFilter, setWardFilter] = useState('')
@@ -75,6 +77,11 @@ export default function DoctorPage({ ward = false }) {
   if (!isAdmin && !user?.roles?.includes(ROLE.DOCTOR)) {
     return <EmptyState icon="activity" title="Doctor workspace access required" />
   }
+
+  if (wardVisit) return <>
+    <Button variant="quiet" onClick={() => setWardVisit(null)}>Back to ward worklist</Button>
+    <DoctorWardChart key={wardVisit} visitId={wardVisit} />
+  </>
 
   if (activeVisit && activePatient) return <ClinicalVisit key={activeVisit.id} visit={activeVisit} patient={activePatient}
     history={(visits || []).filter((visit) => visit.patientId === activePatient.id && visit.id !== activeVisit.id)}
@@ -124,6 +131,12 @@ export default function DoctorPage({ ward = false }) {
                     event.stopPropagation()
                     setSelected(visit.id)
                   }}>{showWard ? 'Open ward chart' : 'Open consultation'}</Button>,
+                }] : showWard && user.roles?.includes(ROLE.DOCTOR) ? [{
+                  key: 'open-ward', header: 'Ward chart',
+                  render: (visit) => isAssigned(visit, user) && <Button size="sm" variant="secondary" onClick={(event) => {
+                    event.stopPropagation()
+                    setWardVisit(visit.id)
+                  }}>Open ward chart</Button>,
                 }] : !showWard && user.roles?.includes(ROLE.DOCTOR) ? [{
                   key: 'prescribe', header: 'Prescription',
                   render: (visit) => isAssigned(visit, user) && patientById.has(visit.patientId) && (

@@ -1,0 +1,209 @@
+const minute = 60_000
+const day = 1440 * minute
+export const outcomes = ['given', 'held', 'refused', 'omitted']
+
+function fail(message, status = 400) {
+  throw Object.assign(new Error(message), { status })
+}
+
+function requireValue(value, message) {
+  if (!value) fail(message)
+  return value
+}
+
+function content(value, label, max = 500) {
+  const result = typeof value === 'string' ? value.trim() : ''
+  return requireValue(result.length <= max && result, `Enter ${label} (up to ${max} characters).`)
+}
+
+const wholeSecond = (value) => Math.floor(Date.parse(value) / 1000) * 1000
+
+function timestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|\+01:00)$/.test(value)) fail('Enter a valid time.')
+  const time = Date.parse(value)
+  const date = new Date(value.slice(0, 10) + 'T00:00:00Z')
+  if (!Number.isFinite(time) || !Number.isFinite(date.valueOf()) ||
+      date.toISOString().slice(0, 10) !== value.slice(0, 10)) fail('Enter a valid time.')
+  return new Date(time).toISOString()
+}
+
+export function isAdmission(visit) {
+  return visit?.type === 'inpatient' && Number.isFinite(Date.parse(visit.admission?.admittedAt))
+}
+
+export function isCurrentAdmission(visit) {
+  return isAdmission(visit) && !visit.deleted && visit.status !== 'closed' && !visit.admission.dischargedAt
+}
+
+export function dutyOf(events, now) {
+  const duty = events.findLast((event) => event.kind === 'duty')
+  return duty && Date.parse(duty.start) <= now && now < Date.parse(duty.end) ? duty : null
+}
+
+export function wardAccess({ visit, events, actor, eligibleIds, now }) {
+  const recordedDuty = dutyOf(events, now)
+  const duty = recordedDuty?.ward === visit.admission?.ward ? recordedDuty : null
+  const offer = events.findLast((event) => event.kind === 'offer')
+  const inBranch = Boolean(actor.branchId && visit.branchId === actor.branchId)
+  const doctor = inBranch && actor.roles.includes('doctor') &&
+    [actor.id, ...(actor.staffIds || [])].includes(visit.route?.doctorId || visit.clinicianId)
+  const active = isCurrentAdmission(visit)
+  const covered = active && Boolean(duty && eligibleIds.has(duty.staffId))
+  const nurse = active && inBranch && covered && duty.staffId === actor.id
+  const incoming = active && inBranch && eligibleIds.has(actor.id) && offer?.staffId === actor.id && offer.ward === visit.admission?.ward &&
+    Date.parse(offer.start) <= now && now < Date.parse(offer.end) &&
+    !events.some((entry) => entry.kind === 'duty' && entry.offerId === offer.id)
+  const desk = active && inBranch && actor.desk
+  const manager = active && inBranch && actor.manager
+  return { doctor, nurse, incoming, desk, manager, covered, duty, offer }
+}
+
+export function activeOrders(events) {
+  return events.filter((entry) => entry.kind === 'order').map((order) => ({
+    ...order,
+    state: events.findLast((entry) => entry.kind === 'order-state' && entry.orderId === order.id)?.state || 'active',
+  }))
+}
+
+export function wardChart(visit, events, access) {
+  const { doctor, nurse, incoming, desk, manager, covered } = access
+  const clinical = doctor || nurse
+  const shownEvents = clinical ? events : events
+    .filter((entry) => ['duty', 'offer', 'escalation', 'support-note'].includes(entry.kind))
+    .map((entry) => entry.kind === 'offer' && !incoming ? { ...entry, note: undefined } : entry)
+  return {
+    id: visit.id, name: visit.patientName, identifier: visit.dibiaId || visit.patientId,
+    visitNo: visit.visitNo, current: isCurrentAdmission(visit),
+    admission: { admittedAt: visit.admission.admittedAt, ward: visit.admission.ward, bed: visit.admission.bed,
+      decisionBy: clinical ? visit.admission.decisionBy : undefined },
+    allergies: clinical ? visit.allergies : undefined,
+    initialObservation: clinical ? visit.vitals : undefined,
+    events: shownEvents,
+    access: { doctor, nurse, incoming, desk, manager, covered },
+  }
+}
+
+export function chartEvent({ request, actor, visit, events, eligibleIds, now, medicationEnabled }) {
+  const { doctor, nurse, incoming, desk, manager, covered, duty, offer } = wardAccess({ visit, events, actor, eligibleIds, now })
+  const { kind, id } = request
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id || '')) fail('Invalid request identifier.')
+  if (!(doctor || nurse || incoming || desk || manager)) fail('Current patient assignment is required.', 403)
+  const prior = events.find((event) => event.id === id)
+  if (prior) {
+    if (prior.actorId !== actor.id || prior.kind !== kind) fail('Request identifier is in use.', 409)
+    return prior
+  }
+  if (!isCurrentAdmission(visit)) fail('This admission is closed.', 409)
+  const at = new Date(now).toISOString()
+  const stamp = { id, kind, actorId: actor.id, author: actor.name, enteredAt: at }
+  const permitted = (allowed) => { if (!allowed) fail('Your current duty and role do not permit this action.', 403) }
+  const actual = () => {
+    const time = timestamp(request.actualAt)
+    const ms = Date.parse(time)
+    if (ms > now || ms < wholeSecond(visit.admission.admittedAt)) fail('Actual time must fall between admission and now.')
+    if (nurse && !doctor && ms < wholeSecond(duty.start)) fail('Actual time precedes your confirmed duty.')
+    return time
+  }
+
+  switch (kind) {
+    case 'offer': {
+      permitted(manager || nurse)
+      const start = timestamp(request.start)
+      const end = timestamp(request.end)
+      requireValue(Date.parse(end) > Math.max(now, Date.parse(start)), 'Enter a shift end after its start and the current time.')
+      requireValue(eligibleIds.has(request.staffId), 'Select a nurse with a current verified licence in this branch.')
+      requireValue(visit.admission.ward, 'Record the ward placement before offering nursing duty.')
+      return { ...stamp, ward: visit.admission.ward, staffId: request.staffId, start, end, note: content(request.note, 'handover instructions') }
+    }
+    case 'duty':
+      permitted(incoming && offer.id === request.offerId)
+      return { ...stamp, ward: offer.ward, staffId: actor.id, start: at, end: offer.end, offerId: offer.id }
+    case 'escalation':
+      permitted(!covered && (desk || manager || doctor))
+      return { ...stamp, note: content(request.note, 'the duty lead contacted and action taken') }
+    case 'support-note':
+      permitted(desk)
+      return { ...stamp, note: content(request.note, 'a placement or operational update') }
+    case 'observation':
+      permitted(nurse || doctor)
+      return { ...stamp, actualAt: actual(), values: content(request.values, 'observations with units and missing values', 2000) }
+    case 'reconciliation':
+      permitted(nurse || doctor)
+      return { ...stamp, actualAt: actual(), medicine: content(request.medicine, 'medicine and strength'),
+        verifiedSupply: request.verifiedSupply === true,
+        note: content(request.note, 'reported regimen, source and verification or follow-up', 2000) }
+    case 'addendum': {
+      permitted(nurse || doctor)
+      const original = events.find((entry) => entry.id === request.targetId && ['observation', 'administration', 'reconciliation'].includes(entry.kind))
+      requireValue(original, 'Select a signed clinical entry.')
+      return { ...stamp, targetId: original.id, note: content(request.note, 'the clarification or correction', 2000) }
+    }
+    case 'order': {
+      permitted(doctor && medicationEnabled)
+      const mode = request.mode
+      requireValue(['scheduled', 'once', 'prn'].includes(mode), 'Select the order type.')
+      const dose = content(request.dose, 'dose with units')
+      const timing = {}
+      if (mode === 'prn') {
+        timing.indication = content(request.indication, 'PRN indication')
+        timing.interval = Number(request.interval)
+        timing.maxDoses = Number(request.maxDoses)
+        requireValue(Number.isSafeInteger(timing.interval) && timing.interval > 0 &&
+          Number.isSafeInteger(timing.maxDoses) && timing.maxDoses > 0, 'Enter a minimum interval and maximum doses per 24 hours.')
+      } else {
+        requireValue(Array.isArray(request.times) && request.times.length > 0 && request.times.length <= 100, 'Enter up to 100 explicit WAT due times.')
+        timing.times = [...new Set(request.times.map(timestamp))].sort()
+        requireValue((mode !== 'once' || timing.times.length === 1) && timing.times.every((time) => Date.parse(time) >= Math.floor(now / minute) * minute), 'Enter current or future due times.')
+        timing.earlyMinutes = Number(request.earlyMinutes)
+        timing.dueMinutes = Number(request.dueMinutes)
+        requireValue([timing.earlyMinutes, timing.dueMinutes].every((value) => Number.isSafeInteger(value) && value >= 0 && value <= 1440), 'Enter early and overdue windows in minutes.')
+        requireValue(timing.times.every((time, i) => i === 0 || Date.parse(time) - Date.parse(timing.times[i - 1]) > (timing.earlyMinutes + timing.dueMinutes) * minute), 'Scheduled windows must not overlap.')
+      }
+      requireValue(['hospital', 'patient'].includes(request.source), 'Select the authorised supply source.')
+      if (request.source === 'patient') requireValue(events.some((event) =>
+        event.kind === 'reconciliation' && event.verifiedSupply && event.id === request.reconciliationId), 'Link a reconciliation record before authorising patient-brought supply.')
+      return { ...stamp, mode, dose, medicine: content(request.medicine, 'medicine and strength'),
+        route: content(request.route, 'route'), source: request.source, reconciliationId: request.source === 'patient' ? request.reconciliationId : null, ...timing }
+    }
+    case 'order-state': {
+      permitted(doctor && medicationEnabled)
+      const order = activeOrders(events).find((entry) => entry.id === request.orderId)
+      requireValue(order && order.state !== 'stopped' && order.state !== request.state && ['active', 'held', 'stopped'].includes(request.state), 'Invalid order state change.')
+      return { ...stamp, orderId: order.id, state: request.state, note: content(request.note, 'the reason') }
+    }
+    case 'administration': {
+      permitted(nurse && medicationEnabled)
+      const order = activeOrders(events).find((entry) => entry.id === request.orderId)
+      requireValue(order && outcomes.includes(request.outcome), 'Select a valid order and outcome.')
+      const actualAt = actual()
+      const ms = Date.parse(actualAt)
+      if (ms < wholeSecond(order.enteredAt)) fail('Actual time precedes the signed order.')
+      const given = request.outcome === 'given'
+      if (given && order.state !== 'active') fail('This order is no longer active. Contact the prescriber.', 409)
+      let occurrence = null
+      let dueAt = null
+      if (order.mode === 'prn') {
+        requireValue(request.outcome !== 'omitted', 'PRN orders do not have scheduled omissions.')
+        if (given) {
+          const doses = events.filter((event) => event.kind === 'administration' && event.orderId === order.id && event.outcome === 'given')
+            .map((event) => Date.parse(event.actualAt))
+          requireValue(doses.every((time) => Math.abs(ms - time) >= order.interval * minute), 'PRN minimum interval has not elapsed. Review the chart.')
+          const all = [...doses, ms]
+          requireValue(all.every((end) => all.filter((time) => time > end - day && time <= end).length <= order.maxDoses), 'PRN maximum doses per 24 hours would be exceeded.')
+        }
+      } else {
+        dueAt = timestamp(request.dueAt)
+        requireValue(order.times.includes(dueAt), 'Select a scheduled occurrence.')
+        occurrence = `${order.id}/${dueAt}`
+        if (events.some((event) => event.occurrence === occurrence)) fail('This dose already has a recorded outcome. Refresh the chart.', 409)
+        const due = Date.parse(dueAt)
+        requireValue(ms >= due - order.earlyMinutes * minute, 'This dose is outside its early administration window.')
+        if (given && ms > due + order.dueMinutes * minute) content(request.note, 'reason for the late administration')
+      }
+      const note = given && order.mode !== 'prn' && !String(request.note || '').trim() ? '' : content(request.note, given ? 'indication or timing explanation' : 'an outcome reason')
+      return { ...stamp, orderId: order.id, outcome: request.outcome, note, actualAt, dueAt, occurrence }
+    }
+    default:
+      fail('Unknown ward chart action.')
+  }
+}

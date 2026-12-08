@@ -43,7 +43,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   const saleProductIds = new Set(ops.filter((operation) => operation?.entity === 'sales').flatMap((operation) => (operation.payload?.items || []).map((item) => String(item.productId || ''))))
   const adminOnly = new Set(['hospitals'])
   const elevatedRoles = new Set(['facility_admin', 'ceo_owner', 'super_admin'])
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view'])
+  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support'])
   const acked = []
   const rejected = []
 

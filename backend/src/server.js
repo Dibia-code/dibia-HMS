@@ -9,6 +9,7 @@ import { createSupabaseUser, deleteSupabaseUser, findSupabaseUserByEmail, update
 import { applySupabaseSync, readSupabaseChanges, readSupabaseSnapshot } from './supabase-sync.js'
 import { hasPermission } from './policy.js'
 import { uploadProductImage } from './supabase-storage.js'
+import { registerWardRoutes } from './ward-routes.js'
 
 const production = process.env.NODE_ENV === 'production'
 const PORT = Number(process.env.PORT || 4000)
@@ -575,7 +576,7 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (roleNames.length !== roles.length) return apiError(res, 'Each staff role can only be assigned once', 400)
   const permGrants = Array.isArray(req.body?.permGrants) ? req.body.permGrants.filter((value) => typeof value === 'string').slice(0, 100) : []
   const permDenies = Array.isArray(req.body?.permDenies) ? req.body.permDenies.filter((value) => typeof value === 'string').slice(0, 100) : []
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view'])
+  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support'])
   if (!req.auth.roles.some((role) => elevated.has(role)) && permGrants.some((permission) => adminOnlyPermissions.has(permission))) return apiError(res, 'Only hospital administrators can grant administrator permissions', 403)
   const previous = await query('select id,role from public.staff_roles where hospital_id=$1 and staff_id=$2', [req.auth.tenantId, staffId])
   const nextStaff = { ...staff, roles: roleNames, permGrants, permDenies, updatedAt: now() }
@@ -921,6 +922,7 @@ app.patch('/devices/:deviceId', auth, requireRole('facility_admin','ceo_owner','
   res.json({ device })
 }))
 
+registerWardRoutes(app, auth, asyncRoute)
 app.get('/sync/snapshot', auth, asyncRoute(async (req, res) => { let pageState = null; if (req.query.cursor) { try { const cursor = jwt.verify(String(req.query.cursor),JWT_SECRET,{ algorithms:['HS256'],audience:'sync-snapshot' }); if (cursor.tenantId !== req.auth.tenantId || !Number.isSafeInteger(cursor.highWater) || (cursor.after !== null && typeof cursor.after !== 'string')) throw new Error(); pageState = { after: cursor.after, highWater: cursor.highWater } } catch { return apiError(res,'Invalid or expired snapshot cursor. Restart the snapshot.',400) } } const result = await readSupabaseSnapshot({ tenantId:req.auth.tenantId,pageState,pageSize:200,auth:req.auth }); const nextCursor = result.nextState ? jwt.sign({ ...result.nextState,tenantId:req.auth.tenantId,aud:'sync-snapshot' },JWT_SECRET,{ expiresIn:'1h' }) : null; res.json({ records:result.records,nextCursor,deltaCursor:result.deltaCursor }) }))
 app.post('/sync', auth, asyncRoute(async (req, res) => { const ops = Array.isArray(req.body?.ops) ? req.body.ops.slice(0,50) : []; try { res.json(await applySupabaseSync({ tenantId:req.auth.tenantId,actorId:req.auth.sub,ops,allowedEntities,timestamp:now })) } catch (error) { console.error('Supabase sync failed',{ requestId:req.requestId,...errorDiagnostics(error) }); apiError(res,'Sync failed') } }))
 app.post('/products/image', auth, requirePermission('inventory.manage'), express.raw({ type: 'image/jpeg', limit: '2mb' }), asyncRoute(async (req, res) => {

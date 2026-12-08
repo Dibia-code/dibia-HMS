@@ -132,7 +132,7 @@
   gap: 16px;
   padding: 0 40px;
 }
-.mb-module { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.mb-module { font-size: 18px; font-weight: 700; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mb-hospital { font-size: 13px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mb-right { margin-left: auto; display: flex; align-items: center; gap: 16px; min-width: 0; }
 .mb-who { text-align: right; line-height: 1.25; min-width: 0; }
@@ -1004,6 +1004,9 @@ table.data tr.row-info { --row-status: var(--pharm); }
   .sidebar { padding: 16px 10px; align-items: stretch; }
   .content { padding: 32px 32px 72px; }
   .module-bar, .banner { padding-left: 32px; padding-right: 32px; }
+  .module-bar, .mb-right { gap: 8px; }
+  .mb-right { flex: none; }
+  .mb-who { display: none; }
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
   .stat-row { grid-template-columns: repeat(2, 1fr); }
 }
@@ -1016,7 +1019,7 @@ table.data tr.row-info { --row-status: var(--pharm); }
   .bottom-nav { display: flex; }
   .content { padding: 24px 24px calc(96px + env(safe-area-inset-bottom)); }
   .module-bar, .banner { padding-left: 16px; padding-right: 16px; }
-  .mb-hospital, .mb-who { display: none; }
+  .mb-hospital { display: none; }
   .toast-region { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .grid-3, .grid-2 { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }

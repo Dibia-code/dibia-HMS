@@ -7,7 +7,12 @@ import { usePageHeader, Card, CardHead, Button, EmptyState, Field, Textarea, Pil
 import './clinical.css'
 import { clinicalDate } from './clinicalFormat'
 
-export default function ClinicalInbox({ laboratory = false }) {
+function InboxPageHeader({ title }) {
+  usePageHeader({ title, subtitle: 'Demo Hospital · saved on this device' }, [title])
+  return null
+}
+
+export default function ClinicalInbox({ laboratory = false, embeddedVisitId }) {
   const { user } = useAuth()
   const repo = useRepo()
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -15,12 +20,11 @@ export default function ClinicalInbox({ laboratory = false }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const title = laboratory ? 'Laboratory worklist' : 'Nursing workspace'
-  usePageHeader({ title, subtitle: 'Demo Hospital · saved on this device' }, [title])
   if (user?.hospitalId !== 'hosp_demo' ||
       !user?.roles?.includes(laboratory ? ROLE.LABORATORY_TECHNICIAN : ROLE.NURSE)) {
     return <EmptyState icon="activity" title="This inbox requires the matching Demo Hospital role" />
   }
-  const items = (visits || []).flatMap((visit) =>
+  const items = (visits || []).filter((visit) => !embeddedVisitId || visit.id === embeddedVisitId).flatMap((visit) =>
     (laboratory ? visit.clinical?.orders || [] : visit.status !== 'closed' ? visit.clinical?.rounds || [] : [])
       .map((entry) => ({ visit, entry }))).sort((a, b) => b.entry.at.localeCompare(a.entry.at))
 
@@ -46,7 +50,8 @@ export default function ClinicalInbox({ laboratory = false }) {
     }
   }
   return <div className="clinical-visit">
-    {!laboratory && (
+    {!embeddedVisitId && <InboxPageHeader title={title} />}
+    {!laboratory && !embeddedVisitId && (
       <Card>
         <CardHead title="Ward intake and medication rounds" />
         <p className="text-muted">Walk through a fictional shift handover, chart observations and review scheduled medication.</p>

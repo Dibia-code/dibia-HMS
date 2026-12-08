@@ -38,6 +38,7 @@ export const PERM = {
   SETTINGS_MANAGE: 'settings.manage',
   SUBSCRIPTION_MANAGE: 'subscription.manage',
   CEO_VIEW: 'ceo.view',
+  WARD_SUPPORT: 'ward.support',
   CLINICAL_WORKSPACE: 'clinical.workspace',
 }
 

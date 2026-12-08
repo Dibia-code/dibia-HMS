@@ -31,7 +31,7 @@ const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const backendAuthEnabled = hmsBackendAuthEnabled
 const ADMIN_ONLY_PERMS = new Set([
   PERM.DASHBOARD_ADMIN, PERM.STAFF_MANAGE, PERM.SETTINGS_MANAGE,
-  PERM.SUBSCRIPTION_MANAGE, PERM.CEO_VIEW,
+  PERM.SUBSCRIPTION_MANAGE, PERM.CEO_VIEW, PERM.WARD_SUPPORT,
 ])
 
 // Staff — the many-to-many role model in the UI (§4). Each person can hold

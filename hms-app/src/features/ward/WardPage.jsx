@@ -1,0 +1,249 @@
+import { useMemo, useRef, useState } from 'react'
+import { useAuth } from '@/auth/AuthContext'
+import ClinicalInbox from '@/features/doctor/ClinicalInbox'
+import { Button, EmptyState, Pill, usePageHeader } from '@/components'
+import { activeOrders } from '../../../../backend/src/ward-chart.js'
+import { useWard, useWardNotifications } from './useWard'
+import { authorAt, formatWAT, fromWAT, medicationRows } from './wardTiming'
+import { ActualTime, HandoverForm, Note, WardField, WardForm } from './WardForms'
+import WardMedications from './WardMedications'
+import './ward.css'
+
+function useChartWrite(service) {
+  const busy = useRef(false)
+  const [message, setMessage] = useState(null)
+  const [pending, setPending] = useState(null)
+  const [saving, setSaving] = useState(false)
+  async function send(path, payload, retry = false) {
+    if (busy.current || !service.live || (pending && !retry)) return false
+    busy.current = true
+    setSaving(true)
+    setMessage(null)
+    try {
+      await service.write(path, payload)
+      setPending(null)
+      const fresh = await service.refresh()
+      setMessage({ text: fresh ? 'Saved to the shared ward chart.' : 'Saved. Refresh to see the latest chart.' })
+      return true
+    } catch (error) {
+      const uncertain = !error.status || error.status >= 500
+      setPending(uncertain ? { path, payload } : null)
+      setMessage({ text: uncertain ? 'Save confirmation was interrupted. Refresh and check the chart before retrying this entry.' : error.message, error: true })
+      await service.refresh()
+      return false
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+  return { disabled: !service.live || saving || Boolean(pending), saving, pending, message,
+    submit: (path, payload) => send(path, { ...payload, id: crypto.randomUUID() }),
+    retry: () => send(pending.path, pending.payload, true),
+  }
+}
+
+function Status({ service, writer }) {
+  return <div className="ward-status">
+    <div className="ward-actions"><small>{service.live ? 'Updated ' + formatWAT(service.data.serverTime) :
+      service.data ? 'Chart may be stale · writes paused · last update ' + formatWAT(service.data.serverTime) : 'Connecting to ward service'}</small>
+      <Button size="sm" variant="quiet" onClick={service.refresh}>Refresh chart</Button></div>
+    {service.error && <p role="alert">{service.error}</p>}
+    {writer.message && <p role={writer.message.error ? 'alert' : 'status'}>{writer.message.text}</p>}
+    {writer.pending && <Button size="sm" variant="secondary" disabled={!service.live || writer.saving} onClick={writer.retry}>Retry same saved entry</Button>}
+  </div>
+}
+
+function Coverage({ chart, disabled, save, clock, eligible }) {
+  const { access, events, current } = chart
+  const offer = events.findLast((entry) => entry.kind === 'offer')
+  const duty = events.findLast((entry) => entry.kind === 'duty')
+  const accepted = duty?.offerId && events.find((entry) => entry.id === duty.offerId)
+  const nextOffer = offer && duty?.offerId !== offer.id && Date.parse(offer.end) > clock
+  return <section className="ward-panel">
+    <h3>Shift coverage and handover</h3>
+    {current && <p><Pill tone={access.covered ? 'active' : 'critical'}>{access.covered ? 'Registered nurse on duty' : 'Coverage gap'}</Pill></p>}
+    {access.covered && duty && <p>{duty.author} · through {formatWAT(duty.end)}</p>}
+    {current && !access.covered && <p>Contact the facility duty lead. Nursing work stays open until an eligible nurse accepts duty.</p>}
+    {accepted && (access.nurse || access.doctor) && <p>Accepted handover: {accepted.note} · {authorAt(accepted)}</p>}
+    {nextOffer && <p>Handover offered by {offer.author} · acceptance from {formatWAT(offer.start)}{access.incoming && <> · {offer.note}</>}</p>}
+    {access.incoming && <Button variant="primary" size="sm" disabled={disabled}
+      onClick={() => save({ kind: 'duty', offerId: offer.id })}>Accept nursing duty</Button>}
+    {(access.manager || access.nurse) && <details className="ward-details">
+      <summary>Offer a handover</summary>
+      <HandoverForm disabled={disabled} onSave={save} eligible={eligible} clock={clock} />
+    </details>}
+    {current && !access.covered && (access.desk || access.manager || access.doctor) && <WardForm title="Coverage escalation"
+      blocked={disabled} onSave={(values) => save({ ...values, kind: 'escalation' })} submit="Record escalation">
+      <Note label="Duty lead contacted and action taken" />
+    </WardForm>}
+    {access.desk && <WardForm title="Duty desk update" blocked={disabled}
+      onSave={(values) => save({ ...values, kind: 'support-note' })} submit="Record operational note">
+      <Note label="Placement or operational update" />
+    </WardForm>}
+    <ul className="ward-history">
+      {events.filter((entry) => ['escalation', 'support-note'].includes(entry.kind)).reverse().map((entry) =>
+        <li key={entry.id}><strong>{entry.kind === 'escalation' ? 'Coverage escalation' : 'Operational note'}</strong>
+          <div>{entry.note}</div><small>{authorAt(entry)}</small></li>)}
+    </ul>
+  </section>
+}
+
+function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled }) {
+  const observations = chart.events.filter((entry) => entry.kind === 'observation').sort((a, b) => b.actualAt.localeCompare(a.actualAt))
+  const home = chart.events.filter((entry) => entry.kind === 'reconciliation').reverse()
+  const initial = chart.initialObservation
+  return <div className="ward-secondary">
+    <section className="ward-panel">
+      <h3>Observations</h3>
+      {initial && <div className="ward-record">
+        <strong>Admission observations</strong>
+        <p>{[
+          initial.bloodPressure && `BP ${initial.bloodPressure} mmHg`, initial.pulse && `Pulse ${initial.pulse} bpm`,
+          initial.temperature && `Temperature ${initial.temperature} °C`, initial.oxygen && `SpO₂ ${initial.oxygen}%`,
+          initial.respiratoryRate && `Respiratory rate ${initial.respiratoryRate}/min`, initial.consciousness,
+        ].filter(Boolean).join(' · ') || 'Values unavailable'}</p>
+        <small>{formatWAT(initial.at)} · {initial.author || 'Author unavailable in original record'}</small>
+      </div>}
+      {!initial && !observations.length && <p>No observations recorded.</p>}
+      {observations.map((entry) => <div className="ward-record" key={entry.id}>
+        <strong>{formatWAT(entry.actualAt)}</strong><p>{entry.values}</p><small>{authorAt(entry)}</small>
+      </div>)}
+      {chart.current && <details className="ward-details">
+        <summary>Record observation</summary>
+        <WardForm title="Observed values" blocked={disabled} submit="Sign observation"
+          onSave={(values) => save({ ...values, kind: 'observation', actualAt: fromWAT(values.actualAt) })}>
+          <ActualTime clock={clock} />
+          <Note name="values" label="Measured values and units, oxygen support, consciousness and any missing observations" />
+        </WardForm>
+      </details>}
+    </section>
+    <section className="ward-panel">
+      <h3>Home medicines and reconciliation</h3>
+      {!home.length && <p>Reconciliation entries are pending.</p>}
+      {home.map((entry) => <div className="ward-record" key={entry.id}>
+        <strong>{entry.medicine}</strong><p>{entry.note}</p>
+        <small>{entry.verifiedSupply ? 'Supply verified · ' : ''}{formatWAT(entry.actualAt)} · {authorAt(entry)}</small>
+      </div>)}
+      {chart.current && <details className="ward-details">
+        <summary>Record reconciliation</summary>
+        <WardForm title="Medicine reconciliation" blocked={disabled} submit="Sign reconciliation entry"
+          onSave={(values) => save({ ...values, verifiedSupply: values.verifiedSupply === 'on', kind: 'reconciliation', actualAt: fromWAT(values.actualAt) })}>
+          <WardField label="Medicine and strength, or none reported"><input name="medicine" required maxLength="500" /></WardField>
+          <ActualTime clock={clock} />
+          <Note label="Reported regimen, information source, discrepancies and follow-up" />
+          {patientSupplyEnabled && <label className="ward-check"><input type="checkbox" name="verifiedSupply" /> Supply verified under facility policy</label>}
+        </WardForm>
+      </details>}
+    </section>
+  </div>
+}
+
+function AdmissionChart({ chart, service, writer }) {
+  const { user } = useAuth()
+  const orders = useMemo(() => activeOrders(chart.events), [chart.events])
+  const save = (payload) => writer.submit('/' + encodeURIComponent(chart.id) + '/events', payload)
+  const clinical = chart.access.nurse || chart.access.doctor
+  return <article className="ward-chart">
+    <header className="ward-patient">
+      <h2>{chart.name}</h2>
+      <p>{chart.identifier} · {chart.visitNo} · {[chart.admission.ward, chart.admission.bed].filter(Boolean).join(' / ') || 'Placement pending'}</p>
+      {clinical && <p>Allergies: {chart.allergies || 'Unconfirmed. Check the patient record.'}</p>}
+      {clinical && chart.admission.decisionBy && <p>Admitting clinician: {chart.admission.decisionBy}</p>}
+      <small>Admitted {formatWAT(chart.admission.admittedAt)}{!chart.current && ' · Closed admission'}</small>
+    </header>
+    {clinical && <WardMedications chart={chart} orders={orders} clock={service.clock} disabled={writer.disabled} save={save}
+      medicationEnabled={service.data.medicationEnabled} patientSupplyEnabled={service.data.patientSupplyEnabled} />}
+    <Coverage chart={chart} disabled={writer.disabled} save={save} clock={service.clock} eligible={service.data.eligible} />
+    {clinical && <ClinicalRecords chart={chart} clock={service.clock} disabled={writer.disabled} save={save}
+      patientSupplyEnabled={service.data.patientSupplyEnabled} />}
+    {chart.access.nurse && user.hospitalId === 'hosp_demo' && <details className="ward-panel">
+      <summary>Signed doctor round handovers</summary>
+      <ClinicalInbox embeddedVisitId={chart.id} />
+    </details>}
+    {clinical && <details className="ward-panel">
+      <summary>Ward chart audit history</summary>
+      <ul className="ward-history">{[...chart.events].reverse().map((entry) => <li key={entry.id}>
+        {entry.kind.replaceAll('-', ' ')} · {authorAt(entry)}{entry.actualAt && <> · actual {formatWAT(entry.actualAt)}</>}
+        {entry.state && <> · {entry.state}</>}{entry.note && <> · {entry.note}</>}
+      </li>)}</ul>
+      {chart.current && chart.events.some((entry) => ['observation', 'administration', 'reconciliation'].includes(entry.kind)) &&
+        <WardForm title="Add a signed clarification" blocked={writer.disabled} submit="Sign addendum"
+          onSave={(values) => save({ ...values, kind: 'addendum' })}>
+          <WardField label="Original clinical entry"><select name="targetId" required defaultValue="">
+            <option value="">Select entry</option>
+            {chart.events.filter((entry) => ['observation', 'administration', 'reconciliation'].includes(entry.kind)).reverse().map((entry) =>
+              <option key={entry.id} value={entry.id}>{entry.kind} · {formatWAT(entry.actualAt)} · {entry.author}</option>)}
+          </select></WardField>
+          <Note label="Clarification or correction for clinical review" />
+        </WardForm>}
+    </details>}
+  </article>
+}
+
+export function DoctorWardChart({ visitId }) {
+  const service = useWard(visitId)
+  const writer = useChartWrite(service)
+  const chart = service.data?.charts[0]
+  return <div className="ward-workspace">
+    <Status service={service} writer={writer} />
+    {chart ? <AdmissionChart chart={chart} service={service} writer={writer} /> :
+      service.data && <EmptyState icon="activity" title="This admission is outside your current doctor assignment" />}
+  </div>
+}
+
+export default function WardPage() {
+  const { user } = useAuth()
+  const [selected, setSelected] = useState('')
+  const service = useWard()
+  const writer = useChartWrite(service)
+  const notifications = useWardNotifications(service.data, service.live, user)
+  usePageHeader({ title: 'Nursing worklist', subtitle: user.hospitalName }, [user.hospitalName])
+  const charts = service.data?.charts || []
+  const chosen = charts.find((chart) => chart.id === selected) || charts[0]
+
+  return <div className="ward-workspace">
+    <Status service={service} writer={writer} />
+    {user.hospitalId === 'hosp_demo' && <a className="btn btn-quiet btn-sm"
+      href="/ward-handoff-demo.html?staffing=shift-gap&view=nursing">Open fictional nursing walkthrough</a>}
+    {charts.some((chart) => chart.access.nurse) && <div className="ward-actions">
+      {notifications.supported && <Button variant="secondary" size="sm" onClick={notifications.optIn}>
+        {notifications.enabled ? 'Turn off device reminders' : 'Enable device reminders'}
+      </Button>}
+      {notifications.feedback && <small role="status">{notifications.feedback}</small>}
+    </div>}
+    {service.data?.manager && <details className="ward-panel">
+      <summary>Verify nursing credentials</summary>
+      <WardForm title="Facility verification record" blocked={writer.disabled} submit="Record licence check"
+        onSave={(values) => writer.submit('/credentials/' + encodeURIComponent(values.staffId), {
+          reference: values.reference, expiresAt: fromWAT(values.expiresAt),
+        })}>
+        <WardField label="Nursing staff account"><select name="staffId" required defaultValue="">
+          <option value="">Select nurse</option>
+          {service.data.eligible.map((person) => <option key={person.id} value={person.id}>{person.name}{person.verified ? ' · Verified' : ''}</option>)}
+        </select></WardField>
+        <WardField label="NMCN verification reference"><input name="reference" maxLength="200" required /></WardField>
+        <WardField label="Licence expires (WAT)"><input name="expiresAt" type="datetime-local" required /></WardField>
+      </WardForm>
+    </details>}
+    {service.data && !charts.length && <EmptyState icon="activity" title="No patients on your current shift worklist"
+      hint="Check with the duty lead for an assignment or pending handover." />}
+    {chosen && <div className="ward-layout">
+      <nav className="ward-panel ward-worklist" aria-label="Shift worklist">
+        <h2>Shift worklist</h2>
+        {charts.map((chart) => {
+          const rows = medicationRows(activeOrders(chart.events), chart.events, service.clock)
+          const overdue = rows.filter((row) => row.state === 'overdue').length
+          const due = rows.filter((row) => row.state === 'due').length
+          return <button type="button" key={chart.id} className="ward-patient-link" aria-current={chart.id === chosen.id}
+            disabled={Boolean(writer.pending)} onClick={() => setSelected(chart.id)}>
+            <strong>{chart.name}</strong><span>{chart.identifier} · {chart.admission.ward || 'Placement pending'}</span>
+            {chart.access.nurse && <span>{overdue} overdue · {due} due</span>}
+            {!chart.access.covered && <span>Coverage gap</span>}
+            {chart.access.incoming && <span>Handover awaiting acceptance</span>}
+          </button>
+        })}
+      </nav>
+      <AdmissionChart key={chosen.id} chart={chosen} service={service} writer={writer} />
+    </div>}
+  </div>
+}
