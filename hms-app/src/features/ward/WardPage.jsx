@@ -71,7 +71,8 @@ function Coverage({ chart, disabled, save, clock, eligible }) {
       onClick={() => save({ kind: 'duty', offerId: offer.id })}>Accept nursing duty</Button>}
     {(access.manager || access.nurse) && <details className="ward-details">
       <summary>Offer a handover</summary>
-      <HandoverForm disabled={disabled} onSave={save} eligible={eligible} clock={clock} />
+      <HandoverForm disabled={disabled} onSave={save} clock={clock}
+        eligible={eligible.filter((person) => !(access.nurse && person.id === duty?.staffId))} />
     </details>}
     {current && !access.covered && (access.desk || access.manager || access.doctor) && <WardForm title="Coverage escalation"
       blocked={disabled} onSave={(values) => save({ ...values, kind: 'escalation' })} submit="Record escalation">

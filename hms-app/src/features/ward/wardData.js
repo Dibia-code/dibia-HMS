@@ -10,49 +10,72 @@ const demoStaff = [
   { id: 'st_h_nurse_relief', name: 'Nurse Ifeoma Eze', verified: true },
 ]
 
-function demoScope(visit, user) {
-  const now = Date.now()
+// Demo Hospital runs the same ward-chart rules as the backend (backend/src/ward-chart.js), on
+// every current admission in this browser. Zainab Sule's seeded chart keeps its sample orders.
+// Other admissions start with the ward lead from Ward settings on duty for 24 hours; a ward with
+// no lead starts with a coverage gap, which the duty desk, doctor or admin must escalate.
+function seedEvents(visit, wards) {
+  const enteredAt = visit.admission?.admittedAt || visit.openedAt
+  const seedAt = Date.parse(enteredAt)
+  if (visit.id !== demoVisit) {
+    const ward = wards.find((item) => item.name?.toLowerCase() === String(visit.admission?.ward || '').trim().toLowerCase())
+    const lead = demoStaff.find((person) => person.id === ward?.leadId)
+    return lead ? [{ id: 'demo-duty-' + visit.id, kind: 'duty', ward: visit.admission.ward, author: 'Ward lead roster',
+      staffId: lead.id, start: enteredAt, enteredAt, end: new Date(seedAt + demoDay).toISOString() }] : []
+  }
+  return [
+    { id: 'demo-duty', kind: 'duty', ward: 'Medical Ward', author: 'Demo duty lead', staffId: demoNurse,
+      start: visit.openedAt, enteredAt: visit.openedAt, end: new Date(Date.parse(visit.openedAt) + demoDay).toISOString() },
+    { id: demoOrder, kind: 'order', mode: 'scheduled', author: 'Dr. Okafor', medicine: 'Sample medicine A',
+      dose: '1 sample tablet', route: 'Oral', source: 'hospital', enteredAt: visit.openedAt, earlyMinutes: 10, dueMinutes: 15,
+      times: [-25, 0, 60, 480].map((offset) => new Date(Date.parse(visit.openedAt) + offset * 60000).toISOString()) },
+    { id: 'demo-prn', kind: 'order', mode: 'prn', author: 'Dr. Okafor', medicine: 'Sample medicine B', dose: '1 sample tablet',
+      route: 'Oral', source: 'hospital', enteredAt: visit.openedAt, indication: 'As specified in the fictional care plan', interval: 240, maxDoses: 3 },
+  ]
+}
+
+function demoScope(visit, user, wards) {
   const actor = {
     id: user.userId, name: user.name, roles: user.roles, branchId: visit.branchId,
     manager: user.userId === 'st_h_admin', desk: user.permGrants?.includes('ward.support') && !user.permDenies?.includes('ward.support'),
   }
-  const seedAt = Date.parse(visit.openedAt)
-  const enteredAt = visit.openedAt
-  const seed = [
-    { id: 'demo-duty', kind: 'duty', ward: 'Medical Ward', author: 'Demo duty lead', staffId: demoNurse,
-      start: enteredAt, enteredAt, end: new Date(seedAt + demoDay).toISOString() },
-    { id: demoOrder, kind: 'order', mode: 'scheduled', author: 'Dr. Okafor', medicine: 'Sample medicine A',
-      dose: '1 sample tablet', route: 'Oral', source: 'hospital', enteredAt, earlyMinutes: 10, dueMinutes: 15,
-      times: [-25, 0, 60, 480].map((offset) => new Date(seedAt + offset * 60000).toISOString()) },
-    { id: 'demo-prn', kind: 'order', mode: 'prn', author: 'Dr. Okafor', medicine: 'Sample medicine B', dose: '1 sample tablet',
-      route: 'Oral', source: 'hospital', enteredAt, indication: 'As specified in the fictional care plan', interval: 240, maxDoses: 3 },
-  ]
-  return { now, actor, visit, events: [...seed, ...(visit.demoWardEvents || [])],
+  return { now: Date.now(), actor, visit, events: [...seedEvents(visit, wards), ...(visit.demoWardEvents || [])],
     eligibleIds: new Set(demoStaff.map(({ id }) => id)), medicationEnabled: true }
 }
 
 async function demoRequest(user, path, body) {
   const db = await getDB()
-  const tx = db.transaction(['visits', 'patients'], body ? 'readwrite' : 'readonly')
-  const visit = await tx.objectStore('visits').get(demoVisit)
-  if (!visit || visit.hospitalId !== 'hosp_demo') throw new Error('Demo admission is unavailable.')
-  const patient = await tx.objectStore('patients').get(visit.patientId)
-  const scope = demoScope({ ...visit, allergies: patient?.allergies }, user)
+  const tx = db.transaction(['visits', 'patients', 'hospitals'], body ? 'readwrite' : 'readonly')
+  const wards = (await tx.objectStore('hospitals').get('hosp_demo'))?.wards || []
+  // Responsible doctor: the routed doctor, else the doctor who signed the admitting consultation.
+  const withAllergies = async (visit) => ({
+    ...visit, clinicianId: visit.route?.doctorId || visit.clinicianId || visit.clinical?.consultation?.authorId,
+    allergies: (await tx.objectStore('patients').get(visit.patientId))?.allergies,
+  })
   if (body) {
-    if (path !== '/' + demoVisit + '/events') throw new Error('Demo admission is unavailable.')
+    const visitId = decodeURIComponent(path.match(/^\/([^/]+)\/events$/)?.[1] || '')
+    const visit = visitId && await tx.objectStore('visits').get(visitId)
+    if (!visit || visit.hospitalId !== 'hosp_demo' || !isCurrentAdmission(visit)) throw new Error('Demo admission is unavailable.')
+    const scope = demoScope(await withAllergies(visit), user, wards)
     const event = chartEvent({ ...scope, request: body })
     if (!scope.events.includes(event)) await tx.objectStore('visits').put({ ...visit, demoWardEvents: [...(visit.demoWardEvents || []), event] })
     await tx.done
     return { ok: true }
   }
+  const doctorVisit = path.startsWith('?visit=') ? decodeURIComponent(path.slice(7)) : null
+  const visits = (await tx.objectStore('visits').index('by_hospital').getAll('hosp_demo'))
+    .filter((visit) => isCurrentAdmission(visit) && (!doctorVisit || visit.id === doctorVisit))
+    .sort((a, b) => String(a.admission.admittedAt).localeCompare(String(b.admission.admittedAt)))
+  const charts = []
+  for (const visit of visits) {
+    const scope = demoScope(await withAllergies(visit), user, wards)
+    const access = wardAccess(scope)
+    const allowed = doctorVisit ? access.doctor : access.nurse || access.incoming || access.desk || access.manager
+    if (allowed) charts.push(wardChart(scope.visit, scope.events, access))
+  }
   await tx.done
-  const access = wardAccess(scope)
-  const doctorRequest = path.startsWith('?visit=')
-  const allowed = doctorRequest ? path === '?visit=' + demoVisit && access.doctor :
-    isCurrentAdmission(visit) && (access.nurse || access.incoming || access.desk || access.manager)
   return {
-    charts: allowed ? [wardChart(visit, scope.events, access)] : [],
-    serverTime: new Date(scope.now).toISOString(), medicationEnabled: true, patientSupplyEnabled: true,
+    charts, serverTime: new Date().toISOString(), medicationEnabled: true, patientSupplyEnabled: true,
     manager: false, eligible: demoStaff,
   }
 }
