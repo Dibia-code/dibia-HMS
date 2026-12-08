@@ -45,7 +45,7 @@ vercel link --yes --project dibia-hms-demo --scope dibia   # first time only
 vercel deploy --prod
 ```
 
-`prepare-demo-deploy.mjs` deliberately leaves out the `/api` proxy that `hms-app/vercel.json` contains. The public demo must never reach the production backend. After deploying, `https://dibia-hms-demo.vercel.app/api/health` must return 404.
+`prepare-demo-deploy.mjs` deliberately leaves out the `/api` proxy that `hms-app/vercel.json` contains. The public demo must never reach the production backend. After deploying, `https://dibia-hms-demo.vercel.app/api/health` must return 404. The app is a PWA (`registerType: 'prompt'`): first-time visitors get the new build at once, and returning visitors see an "A new Dibia update is ready → Update" banner (`components/PwaUpdatePrompt.jsx`) until they click it.
 
 Git rules from the owner:
 - Push feature work only to the review branch that feeds the demo (`review/clinical-and-cashier-workflows`). Never push to, merge into or open PRs against `main` without explicit approval.
