@@ -17,3 +17,9 @@
 .clinical-note summary { cursor: pointer; font-weight: 650; }
 .clinical-feedback { margin-top: 12px; font-weight: 600; }
 @media (max-width: 760px) { .clinical-layout, .clinical-form { grid-template-columns: minmax(0, 1fr); } }
+.clinical-form .col-span-2 { grid-column: 1 / -1; }
+.triage-row { flex-wrap: wrap; }
+.triage-form { flex-basis: 100%; padding-top: 4px; }
+.clinical-field-scope { display: block; font-size: 12px; font-weight: 500; color: var(--muted-2); }
+.clinical-section-label { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; font-weight: 650; color: var(--muted-2); text-transform: uppercase; letter-spacing: .04em; }
+.clinical-triage { margin-top: 6px; }

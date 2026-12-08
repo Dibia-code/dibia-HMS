@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react'
+import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
+import { useLiveQuery } from '@/hooks/useLiveQuery'
+import { naira } from '@/lib/format'
 import { DoctorWardChart } from '@/features/ward/WardPage'
 import { Button, Card, CardHead, Field, Input, Select, Textarea, Pill } from '@/components'
 import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
 import ConsultationPrescription from './ConsultationPrescription'
 import { clinicalDate } from './clinicalFormat'
+import { vitalsSummary } from '@/lib/triage'
+import { CONSULTATION_FIELDS, consultationDiagnosis, consultationEntries, isCrossFacilityField, missingRequired } from '@/lib/consultationRecord'
 import './clinical.css'
 
-const fields = {
-  reason: 'Reason for visit', history: 'Relevant history and current medicines', exam: 'Examination',
+const roundFields = {
+  reason: 'Reason for review', history: 'Relevant history and current medicines', exam: 'Examination',
   observations: 'Additional observations and vitals', workingDiagnosis: 'Working diagnosis',
-  finalDiagnosis: 'Final diagnosis (if established)', assessment: 'Assessment', plan: 'Plan and instructions',
+  finalDiagnosis: 'Final diagnosis (if established)', assessment: 'Assessment', plan: 'Plan, escalation and handover instructions',
 }
-const roundFields = { ...fields, reason: 'Reason for review', plan: 'Plan, escalation and handover instructions' }
+// Where the patient goes in the queue once the consultation is signed.
+const statusAfterSigning = { pharmacy: 'at_pharmacy', cashier: 'at_cashier', complete: 'at_cashier', followup: 'at_cashier', referral: 'at_cashier' }
 const dispositions = {
   review: 'Continue clinical review', pharmacy: 'Pharmacy', cashier: 'Cashier',
   followup: 'Follow-up', referral: 'Referral', admission: 'Request admission', complete: 'Complete visit',
@@ -23,7 +29,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const repo = useRepo()
   const round = visit.type === 'inpatient'
   const [clinical, setClinical] = useState(visit.clinical || {})
-  const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields || {})
+  const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields ||
+    (!round && !clinical.consultation && patient.allergies ? { drugAllergyHistory: `Allergies: ${Array.isArray(patient.allergies) ? patient.allergies.join(', ') : patient.allergies}` } : {}))
   const [test, setTest] = useState('')
   const [amendment, setAmendment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,6 +38,10 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const [error, setError] = useState('')
   const [prescribing, setPrescribing] = useState(false)
   const [reviewed, setReviewed] = useState(false)
+  const [ordering, setOrdering] = useState(false)
+  const { data: diagnostics } = useLiveQuery(() => repo.list('diagnostic_orders', {
+    filter: (item) => item.visitId === visit.id && item.patientId === patient.id,
+  }), [repo, visit.id, patient.id])
   const [newRound, setNewRound] = useState(false)
   const draftKey = round ? 'roundDraft' : 'draft'
   const signed = round ? clinical.rounds?.at(-1) : clinical.consultation
@@ -86,17 +97,27 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       setError('Send a prescription for this encounter before routing the patient to Pharmacy.')
       return
     }
-    if (!form.reason?.trim() || !form.assessment?.trim() || !form.plan?.trim() ||
-        (!round && ['followup', 'referral', 'admission'].includes(destination) && !form.destinationDetail?.trim())) {
-      setError('Enter the reason, assessment, plan and any required destination details before signing.')
+    if (round && (!form.reason?.trim() || !form.assessment?.trim() || !form.plan?.trim())) {
+      setError('Enter the reason, assessment and plan before signing.')
       return
     }
-    const status = { pharmacy: 'at_pharmacy', cashier: 'at_cashier' }[destination]
+    const missing = round ? [] : missingRequired(form)
+    if (missing.length) {
+      setError(`Complete ${missing.join(', ')} before signing.`)
+      return
+    }
+    if (!round && ['followup', 'referral', 'admission'].includes(destination) && !form.destinationDetail?.trim()) {
+      setError('Enter the date or receiving team and instructions for this next step.')
+      return
+    }
+    const status = statusAfterSigning[destination]
     const saved = await save(round ? 'clinical.round_signed' : 'clinical.consultation_signed', (current, entry) => {
       const note = { ...entry, id: current[draftKey]?.id || entry.id, fields: { ...form, destination } }
       if (round) return { roundDraft: null, rounds: [...(current.rounds || []), note] }
       return { draft: null, consultation: note, ...(status ? { status } : {}) }
-    }, round ? 'Round signed. Nursing can review the handover.' : 'Consultation signed.')
+    }, round ? 'Round signed. Nursing can review the handover.' : status
+      ? `Consultation signed. ${patient.fullName} moved to ${status === 'at_pharmacy' ? 'Pharmacy' : 'Cashier'} in the queue.`
+      : 'Consultation signed.')
     if (saved) setNewRound(false)
   }
   async function order() {
@@ -137,15 +158,17 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
                 <dt>Admitting clinician</dt><dd>{visit.admission?.decisionBy || 'Not recorded'}</dd>
               </>}
             <dt>Recent vitals</dt><dd>{visit.vitals ? <>
-              <span className="clinical-vital-line">BP {visit.vitals.bloodPressure} mmHg · HR {visit.vitals.pulse} bpm</span>
-              <span className="clinical-vital-line">{visit.vitals.temperature} °C · SpO₂ {visit.vitals.oxygen}%</span>
-              {clinicalDate(visit.vitals.at)}
+              <span className="clinical-vital-line">{vitalsSummary(visit.vitals)}</span>
+              {clinicalDate(visit.vitals.at)}{visit.vitals.recordedBy && ` · ${visit.vitals.recordedBy}`}
             </> : 'No observations recorded for this visit'}</dd>
+            {!round && <><dt>Nursing handover</dt><dd>{clinical.triage
+              ? <>{clinical.triage.author} · {clinicalDate(clinical.triage.at)}{clinical.triage.note && <span className="clinical-vital-line clinical-triage">{clinical.triage.note}</span>}</>
+              : 'Not yet triaged by Nursing'}</dd></>}
             <dt>Medication record</dt><dd>{prescriptions.length ? prescriptions.map((rx) => (
               <span key={rx.id} className="clinical-vital-line">{rx.lines?.map((item) => item.drugName).join(', ')} · {rx.status}</span>
             )) : 'No prescriptions on file'}</dd>
             <dt>Visit history</dt><dd>{history.length ? history.map((prior) => (
-              <span key={prior.id} className="clinical-vital-line">{prior.visitNo} · {prior.clinical?.consultation?.fields?.finalDiagnosis || prior.route?.department || prior.status}</span>
+              <span key={prior.id} className="clinical-vital-line">{prior.visitNo} · {consultationDiagnosis(prior.clinical?.consultation?.fields) || prior.route?.department || prior.status}</span>
             )) : 'No earlier visits recorded'}</dd>
           </dl>
         </Card>
@@ -156,8 +179,9 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           {(round ? clinical.rounds || [] : signed ? [signed] : []).map((note) => (
             <details className="clinical-note" key={note.id} open={!round}>
               <summary>Signed by {note.author} · {clinicalDate(note.at)}</summary>
-              <dl>{Object.entries(round ? roundFields : fields).filter(([key]) => note.fields[key]).map(([key, label]) => (
-                <div key={key}><dt>{label}</dt><dd>{note.fields[key]}</dd></div>
+              <dl>{(round ? Object.entries(roundFields).filter(([key]) => note.fields[key]).map(([key, label]) => ({ key, label, value: note.fields[key] }))
+                : consultationEntries(note.fields)).map(({ key, label, value }) => (
+                <div key={key}><dt>{label}</dt><dd>{value}</dd></div>
               ))}</dl>
               {round && clinical.acknowledgements?.[note.id] && <p>Acknowledged by {clinical.acknowledgements[note.id].author} · {clinicalDate(clinical.acknowledgements[note.id].at)}</p>}
               {!round && <p><strong>Next step</strong> {dispositions[note.fields.destination]} {note.fields.destinationDetail}</p>}
@@ -169,9 +193,15 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           </div>)}
           {editing ? <>
             <fieldset className="clinical-form" disabled={busy}>
-              {Object.entries(round ? roundFields : fields).map(([key, label]) => (
+              {round ? Object.entries(roundFields).map(([key, label]) => (
                 <Field key={key} label={label} htmlFor={key} required={['reason', 'assessment', 'plan'].includes(key)}>
                   <Textarea id={key} rows={2} value={form[key] || ''} onChange={(event) => changeField(key, event.target.value)} />
+                </Field>
+              )) : CONSULTATION_FIELDS.map(({ key, label, required }) => (
+                <Field key={key} label={label} htmlFor={key} required={required}
+                  hint={isCrossFacilityField(key) ? "Can be shared in the patient's cross-facility record" : 'Private to this facility'}>
+                  <Textarea id={key} rows={key === 'historyOfPresentingComplaint' || key === 'treatmentPlan' ? 3 : 2}
+                    value={form[key] || ''} onChange={(event) => changeField(key, event.target.value)} />
                 </Field>
               ))}
               {!round && <>
@@ -189,7 +219,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
             <div className="clinical-actions">
               {!round && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Save draft</Button>}
               {round && error && unsavedRound && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Retry draft save</Button>}
-              <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : 'Sign consultation'}</Button>
+              <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : 'Sign and complete encounter'}</Button>
             </div>
           </> : signed && <>
             {round && visit.status !== 'closed' && <Button variant="primary" onClick={() => { setForm({}); setNewRound(true) }}>Start next round</Button>}
@@ -210,7 +240,20 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
             <span className="grow"><strong>{item.name}</strong><span className="clinical-vital-line">{item.result?.text || 'Waiting for Laboratory'}{item.result && ` · ${item.result.author}`}</span></span>
             <Pill tone={item.status === 'final' ? 'active' : 'pending'}>{item.status === 'final' ? 'Final' : 'Requested'}</Pill>
           </div>)}
+          {(diagnostics || []).map((item) => <div key={item.id} className="row-line triage-row">
+            <span className="grow"><strong>{item.service.name}</strong>
+              <span className="clinical-vital-line">{naira(item.service.priceKobo / 100)} added to the bill · {item.releases.length ? 'Report released' : item.status === 'cancelled' ? 'Cancelled' : 'With Diagnostics'}</span></span>
+            <Pill tone={item.releases.length ? 'active' : 'pending'}>{item.releases.length ? 'Released' : 'Ordered'}</Pill>
+            {item.releases.length > 0 && <div className="triage-form"><ReleasedDiagnostic order={item} hospital={user.hospitalName} /></div>}
+          </div>)}
           {visit.status !== 'closed' && <>
+            {ordering ? <>
+              <DiagnosticOrderForm visit={visit} onCreated={() => {
+                setOrdering(false)
+                setMessage('Investigation sent to Diagnostics and added to the bill for Cashier.')
+              }} />
+              <Button variant="quiet" onClick={() => setOrdering(false)}>Close order form</Button>
+            </> : <Button variant="secondary" onClick={() => setOrdering(true)}>Order billed investigation</Button>}
             <Field label="Laboratory investigation" htmlFor="clinical-test"><Input id="clinical-test" value={test} onChange={(event) => setTest(event.target.value)} /></Field>
             <Button variant="secondary" disabled={busy || !test.trim()} onClick={order}>Send to Laboratory</Button>
             <div className="clinical-prescribe">

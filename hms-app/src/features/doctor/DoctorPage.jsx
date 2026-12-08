@@ -14,6 +14,7 @@ import PatientRecord from '@/features/reception/PatientRecord'
 import { useHospital } from '@/hooks/useHospital'
 import { canReviewVisit } from '@/lib/consultation'
 import { routingDepartments } from '@/lib/hospital'
+import { vitalsSummary } from '@/lib/triage'
 
 function isAssigned(visit, user) {
   if (visit.route?.doctorId) return visit.route.doctorId === user?.userId
@@ -66,6 +67,10 @@ export default function DoctorPage({ ward = false }) {
     ? demoVisits.filter((visit) => showWard ? visit.status !== 'closed' && (!wardFilter || wardFilter === visit.admission?.ward) :
       worklistFilter === 'completed' ? Boolean(visit.clinical?.consultation) :
         !visit.clinical?.consultation && ['waiting', 'with_doctor'].includes(visit.status))
+      // Patients handed over by Nursing (with vitals) come first, then emergencies, then by arrival.
+      .sort((a, b) => showWard || worklistFilter === 'completed' ? 0
+        : Boolean(b.clinical?.triage) - Boolean(a.clinical?.triage) || Boolean(b.route?.emergency) - Boolean(a.route?.emergency) ||
+          new Date(a.openedAt) - new Date(b.openedAt))
     : queue.filter((visit) => (visit.type === 'inpatient') === showWard)
   const activeVisit = demoVisits.find((visit) => visit.id === selected)
   const activePatient = activeVisit && patientById.get(activeVisit.patientId)
@@ -122,11 +127,17 @@ export default function DoctorPage({ ward = false }) {
               onRowClick={(visit) => setPatient(patientById.get(visit.patientId) || null)}
               columns={[
                 { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
+                ...(demo && !showWard ? [{
+                  key: 'nursing', header: 'Nursing handover',
+                  render: (visit) => visit.clinical?.triage ? <div><div className="cell-strong">{vitalsSummary(visit.vitals)}</div>
+                    <div className="cell-sub">{visit.clinical.triage.author} · {relativeTime(visit.clinical.triage.at)}</div></div>
+                    : <span className="cell-sub">Awaiting nursing triage</span>,
+                }] : []),
                 showWard
                   ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }
                   : { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : [visit.route?.department, visit.route?.unit].filter(Boolean).join(' / ') || 'Not assigned' },
                 { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{demo ? visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
-                    showWard && visit.clinical?.rounds?.length ? 'Round signed' : 'Ready for review' : visit.status.replace(/_/g, ' ')}</Pill> },
+                    showWard && visit.clinical?.rounds?.length ? 'Round signed' : !showWard && visit.clinical?.triage ? 'Ready for doctor' : 'Ready for review' : visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
                 ...(user.hospitalId === 'hosp_demo' ? [{
                   key: 'diagnostics', header: 'Diagnostics',
