@@ -189,7 +189,7 @@ export default function QueuePage() {
       {admissionsView && canManage && !pharmacyStaff && user?.hospitalId === 'hosp_demo' && (
         <div className="q-actions mb-3">
           <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?view=desk">Open fictional admission placement walkthrough</a>
-          <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?view=support">Open fictional ward support walkthrough</a>
+          <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?view=support">Open nursing workspace · support view</a>
         </div>
       )}
       {visits && visible.length === 0 && <EmptyState icon="queue" title={admissionsView ? 'No current admissions' : 'No open visits'} />}

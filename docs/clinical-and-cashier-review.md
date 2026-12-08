@@ -130,3 +130,19 @@ Primary references reviewed 8 December 2026. [NMCN registration](https://www.nmc
 - The event ledger binds entries to the admission and patient identity and enforces one outcome per scheduled occurrence. The API locks the admission for check-and-append, retries reuse the same request identifier, and PRN limits are evaluated against actual event times within the lock. Real-world administration during downtime still requires staff to check the approved downtime record. The database cannot prevent a medicine being physically given twice.
 - Run `node --test backend/test/ward-chart.test.js` from the repository root. The cases cover scheduled deduplication, retry after an ambiguous response, actual and entry times, duty change, expiry and revoked eligibility, duty-desk scope, patient-supply reconciliation, PRN limits and notification deduplication.
 - Review checks passed in desktop Chromium at 1440 × 900, tablet landscape at 1024 × 768, tablet portrait at 768 × 1024 and phone at 390 × 844. The browser test exercised notification opt-in with simulated device delivery, reconnection, doctor–nurse chart readback, accepted handover and duty-desk access. The SQL migration, read queries, occurrence constraint and direct-read permissions were exercised in a local PostgreSQL engine. Live hospital sign-in and native device notifications remain to be verified in facility staging.
+
+### Shared nursing workspace and Parklane reference index
+
+Use one Nursing workspace for registered nursing and auxiliary ward support. In the walkthrough, the no-RN scenario opens the support view, and the temporary staffing gap uses it until the RN handover. The view shows the staff designation and the outstanding intake. Do not infer clinical authority from a workspace label or from who is present. Continue both workflows in the nursing implementation, with separate facility-approved permissions and qualified sign-off. The authenticated auxiliary role and scoped delegation remain implementation work.
+
+The [dibia lab forms folder](https://drive.google.com/drive/folders/1-bf2bkeZDaC5YvQ96I973lbzcUqvCxPR) contains two standalone JPEGs and five ZIP archives. The archives were opened and their image counts verified.
+
+| Archive | Images | Relevant workflow to review |
+| --- | ---: | --- |
+| Chemical Pathology lab | 2 | Chemistry request and specimen workflow |
+| Cardiology Lab | 2 | Cardiology investigation requests and reporting |
+| Hematology lab | 1 | Haematology request and reporting |
+| Physiotherapy Department | 1 | Allied health referrals and handover |
+| Microbiology lab | 2 | Microbiology requests, specimen and reporting |
+
+These are review targets based on archive labels. Verify the photographed form fields before translating them into software requirements. Keep the originals and any identifiable records in Drive.

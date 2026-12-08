@@ -29,8 +29,7 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 </nav>
 <nav aria-label="Demo workflow">
 <button type="button" data-stage="desk">Duty desk</button>
-<button type="button" data-stage="support" id="support-tab">Support handover</button>
-<button type="button" data-stage="nursing" id="nursing-tab">Nursing intake</button>
+<button type="button" data-stage="nursing" id="nursing-tab">Nursing workspace</button>
 <button type="button" data-stage="doctor">Doctor round</button>
 </nav>
 <div class="grid">
@@ -43,6 +42,8 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 <div class="notice" id="coverage-message" role="status"></div>
 <div class="actions"><button class="primary" id="open-support" type="button">Open support handover</button><button class="primary" id="cover" type="button">Simulate 14:00 shift handover</button></div>
 </section>
+<section class="panel" id="nursing" hidden>
+<h2>Nursing workspace</h2>
 <section class="panel" id="support" hidden>
 <h2>Support handover</h2>
 <p class="muted">Chika Eze · Healthcare Assistant (Auxiliary)</p>
@@ -50,8 +51,7 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 <label>Placement and support tasks<span class="field-hint" id="support-hint">Record what you did and anything the doctor should follow up.</span><textarea id="support-note" aria-label="Placement and support tasks" aria-describedby="support-hint" placeholder="e.g., Escorted patient to Bed A. Recorded belongings and showed the patient the call bell."></textarea></label>
 <div class="actions"><button class="primary" id="share-support" type="button">Send to doctor</button></div>
 </section>
-<section class="panel" id="nursing" hidden>
-<h2>Nursing workspace</h2>
+<div id="registered-nursing">
 <p id="nurse-status" class="muted"></p>
 <p><strong>Monitoring plan</strong> · Every 4 hours · Next due 13:50 WAT · Sample clinician order</p>
 <details class="chart-panel" id="nursing-meds" hidden>
@@ -100,6 +100,7 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 <button type="submit">Record observations</button>
 <p class="muted" id="repeat-status" role="status"></p>
 </form>
+</div>
 </section>
 <section class="panel" id="doctor" hidden>
 <h2>First doctor round</h2>
@@ -182,7 +183,7 @@ const workspaces = {
   doctor: { path: '/demohospital/ward-rounds', label: 'Ward rounds' },
   nursing: { path: '/demohospital/nursing', label: 'Nursing workspace' },
   desk: { path: '/demohospital/queue?view=admissions', label: 'Admissions' },
-  support: { path: '/demohospital/queue?view=admissions', label: 'Admissions' },
+  support: { path: '/demohospital/nursing', label: 'Nursing workspace' },
 };
 const key = noRn ? 'dibia.fictional-ward-handoff.emeka.no-rn.v1' : 'dibia.fictional-ward-handoff.emeka.v1';
 document.querySelector(`[href="?staffing=${noRn ? 'no-rn' : 'shift-gap'}"]`).setAttribute('aria-current', 'page');
@@ -201,7 +202,7 @@ if (workspace && Object.hasOwn(workspaces, entry)) {
   }
 }
 let stage = entry === 'doctor' || entry === 'support' ? entry
-  : entry === 'nursing' && !noRn && state.covered ? 'nursing' : 'desk';
+  : entry === 'nursing' ? 'nursing' : 'desk';
 const form = get('intake');
 const round = get('round-note');
 const support = get('support-note');
@@ -394,12 +395,15 @@ function store() {
   }
 }
 function show(next, resume = false) {
-  stage = next;
+  stage = next === 'support' ? 'nursing' : next;
+  const supportView = next === 'support' || noRn || !state.covered;
+  get('support').hidden = !supportView;
+  get('registered-nursing').hidden = supportView;
   for (const button of document.querySelectorAll('[data-stage]')) {
     button.setAttribute('aria-pressed', String(button.dataset.stage === stage));
     get(button.dataset.stage).hidden = button.dataset.stage !== stage;
   }
-  get('nursing-tab').hidden = noRn;
+
   get('repeat-observation').hidden = noRn || !state.covered || !state.signed;
   get('coverage-message').textContent = noRn
     ? 'No registered nurse on staff · Nursing intake outstanding · Dr. Okafor to review · Duty lead to arrange qualified cover or coordinate referral as directed'
