@@ -67,11 +67,14 @@ export default function PosPage() {
   const inCart = useMemo(() => new Map(cart.map((l) => [l.productId, l])), [cart])
   const subtotal = cart.reduce((s, l) => s + l.price * l.qty, 0)
   const requiresCustomer = payment === 'credit'
-  const hasRx = cart.some((l) => l.rx)
   const pharmacyStaff = (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const collectionBlocked = !config.pharmacyCollectPayments && pharmacyStaff && !can(PERM.SETTINGS_MANAGE)
 
   function addToCart(p) {
+    if (p.rx || p.controlled) {
+      toast.error('Use Dispensing for prescription-only and controlled medicines.')
+      return
+    }
     if (p.quantity <= 0) return
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === p.id)
@@ -82,7 +85,7 @@ export default function PosPage() {
         }
         return prev.map((l) => (l.productId === p.id ? { ...l, qty: l.qty + 1 } : l))
       }
-      return [...prev, { productId: p.id, name: p.name, price: p.price, qty: 1, rx: p.rx, stock: p.quantity }]
+      return [...prev, { productId: p.id, name: p.name, price: p.price, qty: 1, stock: p.quantity }]
     })
   }
 
@@ -178,7 +181,7 @@ export default function PosPage() {
                   {p.image && <img className="product-tile-image" src={p.image} alt="" loading="lazy" onError={(event) => { event.currentTarget.hidden = true }} />}
                   <div className="pname">
                     {p.name}
-                    {p.rx && <span className="role-badge" style={{ marginLeft: 6 }}>Rx</span>}
+                    {(p.rx || p.controlled) && <span className="role-badge" style={{ marginLeft: 6 }}>{p.controlled ? 'Controlled · Dispensing only' : 'Rx · Dispensing only'}</span>}
                   </div>
                   <div className="pmeta">
                     <span className={`stock-dot ${stockClass(p)}`} />
@@ -243,13 +246,6 @@ export default function PosPage() {
             ))}
           </Select>
         )}
-        {hasRx && (
-          <div className="mt-2 text-muted" style={{ fontSize: 12.5 }}>
-            <span className="stock-dot low" />
-            Contains prescription (Rx) items — verify prescription before dispensing.
-          </div>
-        )}
-
         <Button variant="primary" block className="mt-3" disabled={!cart.length || busy} onClick={complete}>
           {busy ? 'Recording…' : `Complete sale · ${naira(subtotal)}`}
         </Button>

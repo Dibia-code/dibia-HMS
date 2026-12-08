@@ -137,13 +137,20 @@ export class LocalRepository {
     const db = await getDB()
     const tx = db.transaction(['sales', 'products', 'batches', 'stock_movements', 'audit_log', 'outbox'], 'readwrite')
 
+    const products = tx.objectStore('products')
+    const saleLines = await Promise.all((record.items || []).map(async (line) => ({
+      line, product: await products.get(line.productId),
+    })))
+    for (const { product } of saleLines) {
+      if (!product || product.hospitalId !== record.hospitalId) throw new Error('A sale item is no longer available.')
+      if (product.rx || product.controlled) throw new Error(`${product.name} must be handled through Dispensing.`)
+    }
+
     await tx.objectStore('sales').put(record)
     await this._enqueue(tx, { entity: 'sales', op: 'create', recordId: record.id, payload: record })
 
     // Take stock first-expiry-first-out from batches, in the same transaction.
-    for (const line of record.items || []) {
-      const product = await tx.objectStore('products').get(line.productId)
-      if (!product) continue
+    for (const { line, product } of saleLines) {
       const { draws, shortfall, all } = await this._drawFefo(tx, product, line.qty)
       await this._commitDraws(tx, product, all, draws, shortfall, {
         type: 'sale', staffId: record.cashierId, staffName: record.cashierName, ref: record.reference,

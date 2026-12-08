@@ -136,6 +136,19 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (entity === 'sales' && action === 'create') {
+          const productIds = [...new Set((Array.isArray(payload.items) ? payload.items : []).map((line) => String(line?.productId || '')))]
+          const products = await client.query(
+            'select id, attributes from public.products where hospital_id = $1 and id = any($2::text[]) and not is_deleted for share',
+            [tenantId, productIds],
+          )
+          if (!productIds.length || products.rowCount !== productIds.length) {
+            return { rejected: { code: 'validation_error', message: 'A sale item is missing from the hospital inventory', retryable: false } }
+          }
+          if (products.rows.some(({ attributes }) => attributes?.rx || attributes?.controlled)) {
+            return { rejected: { code: 'validation_error', message: 'Prescription-only and controlled medicines must be handled through Dispensing', retryable: false } }
+          }
+        }
         if (doctorPrescription) {
           const result = await client.query(
             'select patient_id, branch_id, status, attributes from public.visits where hospital_id=$1 and id=$2 and not is_deleted',
