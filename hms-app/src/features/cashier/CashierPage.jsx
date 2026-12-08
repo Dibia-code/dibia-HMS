@@ -6,7 +6,8 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, CardHead, Field, Input, Pill, PayToggle, ConfirmDialog, EmptyState, Icon } from '@/components'
-import { isPendingPayment, settlement, BILL_STATUS, METHOD_LABEL, vatLabel } from '@/lib/billing'
+import { isPendingPayment, settlement, BILL_STATUS, METHOD_LABEL } from '@/lib/billing'
+import { TaxBreakdown } from './TaxBreakdown'
 import { STATUS_BY_KEY } from '@/lib/hospital'
 import { naira, relativeTime } from '@/lib/format'
 import { ReceiptView } from './Receipt'
@@ -272,6 +273,7 @@ export default function CashierPage() {
                       <span className="grow">
                         <span className="r-title">{l.label}</span>
                         {l.qty > 1 && <span className="r-sub">{l.qty} x {naira(l.unitPrice)}</span>}
+                        {l.taxClass === 'standard' && <span className="r-sub">Standard-rated (VAT applies)</span>}
                       </span>
                       <span className="tabular">{naira(l.amount)}</span>
                     </div>
@@ -280,7 +282,7 @@ export default function CashierPage() {
               )}
               <div className="bill-totals">
                 <div><span>Subtotal</span><span>{naira(st.subtotal)}</span></div>
-                {st.vat > 0 && <div><span>{vatLabel(st)}</span><span>{naira(st.vat)}</span></div>}
+                <TaxBreakdown totals={st} />
                 <div className="strong"><span>Total</span><span>{naira(st.total)}</span></div>
                 {st.paid > 0 && <div><span>Paid so far</span><span>{naira(st.paid)}</span></div>}
                 {st.hmo > 0 && <div><span>Billed to HMO</span><span>{naira(st.hmo)}</span></div>}

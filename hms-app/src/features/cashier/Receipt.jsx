@@ -1,5 +1,6 @@
 import { Button, Modal, useToast } from '@/components'
 import { METHOD_LABEL } from '@/lib/billing'
+import { TaxBreakdown } from './TaxBreakdown'
 import { naira, formatDateTime } from '@/lib/format'
 import { hospitalConfig } from '@/lib/hospital'
 import { getHardwareConfig, printReceiptToUsb } from '@/lib/hardware'
@@ -110,7 +111,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
         {!isRefund && totals && (
           <div className="rc-totals">
             <div><span>Subtotal</span><span>{naira(totals.subtotal)}</span></div>
-            {totals.vat > 0 && <div><span>{totals.vatMode === 'inclusive' ? `Includes VAT (${totals.vatRate}%)` : `VAT (${totals.vatRate}%)`}</span><span>{naira(totals.vat)}</span></div>}
+            <TaxBreakdown totals={totals} />
             <div className="b"><span>Bill total</span><span>{naira(totals.total)}</span></div>
           </div>
         )}

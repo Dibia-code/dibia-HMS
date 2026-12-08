@@ -1,3 +1,6 @@
+import { chargeTaxClass, vatBreakdown, TAX_CLASSES } from './tax.js'
+import { naira } from './format.js'
+
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100
 const DAY = 86_400_000
 
@@ -26,24 +29,23 @@ export function computeBill(visit, config) {
       unit += levyAmount
     }
     if (c.type === 'consultation') firstConsult = false
-    return { id: c.id, type: c.type, label: c.label, qty, unitPrice: unit, amount: round2(qty * unit) }
+    return { id: c.id, type: c.type, label: c.label, qty, unitPrice: unit, amount: round2(qty * unit), taxClass: chargeTaxClass(c) }
   })
   if (admitted) {
     const adm = config.admission
-    if (adm.fee > 0) lines.push({ id: 'admission-fee', type: 'bed', label: 'Admission fee', qty: 1, unitPrice: adm.fee, amount: adm.fee })
-    if (adm.bedPerDay > 0) lines.push({ id: 'bed-days', type: 'bed', label: `Bed, ${days} day${days === 1 ? '' : 's'}`, qty: days, unitPrice: adm.bedPerDay, amount: round2(days * adm.bedPerDay) })
+    if (adm.fee > 0) lines.push({ id: 'admission-fee', type: 'bed', label: 'Admission fee', qty: 1, unitPrice: adm.fee, amount: adm.fee, taxClass: chargeTaxClass({ type: 'bed', taxClass: adm.taxClass }) })
+    if (adm.bedPerDay > 0) lines.push({ id: 'bed-days', type: 'bed', label: `Bed, ${days} day${days === 1 ? '' : 's'}`, qty: days, unitPrice: adm.bedPerDay, amount: round2(days * adm.bedPerDay), taxClass: chargeTaxClass({ type: 'bed', taxClass: adm.taxClass }) })
   }
   if (showLevy) {
     const label = admitted ? `${levy.name || 'Levy'}, ${days} day${days === 1 ? '' : 's'}` : levy.name || 'Levy'
-    lines.push({ id: 'levy', type: 'levy', label, qty: 1, unitPrice: levyAmount, amount: levyAmount })
+    lines.push({ id: 'levy', type: 'levy', label, qty: 1, unitPrice: levyAmount, amount: levyAmount, taxClass: chargeTaxClass({ type: 'levy', taxClass: levy.taxClass }) })
   }
 
   const subtotal = round2(lines.reduce((sum, l) => sum + l.amount, 0))
-  const vatRate = config.vat.enabled ? Number(config.vat.rate) || 0 : 0
-  const inclusive = config.vat.mode === 'inclusive'
-  const vat = inclusive ? round2(subtotal - subtotal / (1 + vatRate / 100)) : round2((subtotal * vatRate) / 100)
-  const total = inclusive ? subtotal : round2(subtotal + vat)
-  return { lines, subtotal, vatRate, vatMode: inclusive ? 'inclusive' : 'exclusive', vat, total }
+  // VAT applies to standard-rated lines only (see lib/tax.js, NTA 2025).
+  const { byClass, vatRate, vatMode, vat } = vatBreakdown(lines, config.vat)
+  const total = vatMode === 'inclusive' ? subtotal : round2(subtotal + vat)
+  return { lines, subtotal, vatRate, vatMode, vat, total, byClass }
 }
 
 export const isPendingPayment = (payment) => payment.type === 'pending'
@@ -91,5 +93,12 @@ export const METHOD_LABEL = {
 }
 
 export function vatLabel(st) {
-  return st.vatMode === 'inclusive' ? `Includes VAT (${st.vatRate}%)` : `VAT (${st.vatRate}%)`
+  const on = st.byClass ? ` on ${naira(st.byClass.standard)} standard-rated` : ''
+  return st.vatMode === 'inclusive' ? `Includes VAT (${st.vatRate}%${on})` : `VAT (${st.vatRate}%${on})`
+}
+
+// Rows for the per-class breakdown on bills and receipts; classes with no lines are left out.
+export function taxClassRows(st) {
+  return Object.entries(st?.byClass || {}).filter(([, amount]) => amount > 0)
+    .map(([key, amount]) => ({ key, label: TAX_CLASSES[key].label, amount }))
 }

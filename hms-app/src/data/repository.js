@@ -10,6 +10,7 @@ import { canReviewVisit, consultationCharges } from '@/lib/consultation'
 import { settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
 import { resultMediaProblem, RESULT_MEDIA_MAX_FILES } from '@/lib/resultMedia'
+import { chargeTaxClass, productTaxClass } from '@/lib/tax'
 
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
 // can refresh without a manual reload. detail.entities lists what changed.
@@ -676,7 +677,7 @@ export class LocalRepository {
     const now = new Date().toISOString()
     const billed = draws.map(({ batch, qty: count }) => ({
       id: uuid(), type: 'pharmacy', label: product.name, qty: count,
-      unitPrice: batch.price || product.price || 0, at: now,
+      unitPrice: batch.price || product.price || 0, taxClass: productTaxClass(product), at: now,
       prescriptionId: rx.id, lineId, productId, batchId: batch.id,
     }))
     const record = { ...visit, charges: [...charges, ...billed], updatedAt: now }
@@ -787,7 +788,7 @@ export class LocalRepository {
       await this._enqueue(tx, { entity: 'dispensings', op: 'create', recordId: d.id, payload: d })
       const charge = billed.find((c) => c.batchId === batch.id)
       if (charge) charges[charges.indexOf(charge)] = { ...charge, dispensingId: d.id }
-      else charges.push({ id: uuid(), type: 'pharmacy', label: product.name, qty: take, unitPrice: d.unitPrice, at: now, dispensingId: d.id })
+      else charges.push({ id: uuid(), type: 'pharmacy', label: product.name, qty: take, unitPrice: d.unitPrice, taxClass: productTaxClass(product), at: now, dispensingId: d.id })
       records.push(d)
     }
 
@@ -862,7 +863,7 @@ export class LocalRepository {
       }, { staffId: actor.id, staffName: actor.name, ref: `${rx.patientName} · ${rx.visitNo}` })
     }
 
-    const charges = [...(visit.charges || []), { id: uuid(), type: 'pharmacy', label: name, qty, unitPrice: d.unitPrice, at: now, dispensingId: d.id }]
+    const charges = [...(visit.charges || []), { id: uuid(), type: 'pharmacy', label: name, qty, unitPrice: d.unitPrice, taxClass: product ? productTaxClass(product) : 'zero_rated', at: now, dispensingId: d.id }]
     const dispensed = (line.dispensedQty || 0) + qty
     const status = dispensed >= line.qty ? 'done' : 'partial'
     const lines = rx.lines.map((l) => (l.id === lineId ? { ...l, dispensedQty: dispensed, status, outstandingNote: status === 'partial' ? `${line.qty - dispensed} outstanding` : '' } : l))
@@ -1186,7 +1187,7 @@ export class LocalRepository {
     }
     const charge = {
       id, diagnosticOrderId: id, serviceId: service.id, type: 'diagnostics', label: service.name,
-      department: service.area, source: 'diagnostics', qty: 1, unitPrice: service.priceKobo / 100,
+      department: service.area, source: 'diagnostics', qty: 1, unitPrice: service.priceKobo / 100, taxClass: chargeTaxClass({ type: 'diagnostics', taxClass: service.taxClass }),
       doctorId: order.clinicianId, doctorName: order.clinicianName, at,
     }
     const billed = { ...visit, charges: [...(visit.charges || []), charge], updatedAt: at }
@@ -1270,7 +1271,7 @@ export class LocalRepository {
       }
       if (pending && existing.some((payment) => payment.type === 'pending')) throw new Error('This bill already has a pending payment.')
       record.lines = bill.lines
-      record.totals = { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total }
+      record.totals = { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total, byClass: bill.byClass }
       record.balanceAfter = advance || pending ? bill.balance : Math.round((bill.balance - amount) * 100) / 100
     })
     return record
@@ -1316,7 +1317,7 @@ export class LocalRepository {
       receiptNo: newReceiptNo(),
       methods: pending.methods.map((method) => ({ ...method, verification: 'manual' })),
       lines,
-      totals: { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total },
+      totals: { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total, byClass: bill.byClass },
       balanceAfter: Math.round((balance - pending.amount) * 100) / 100,
       priorPaymentIds: existing.filter((p) => p.type !== 'pending' && !p.syncConflict).map((p) => p.id).sort(),
       pendingAt: pending.createdAt,

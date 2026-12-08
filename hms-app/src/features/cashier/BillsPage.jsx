@@ -6,7 +6,9 @@ import { useRepo, useSync } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, DataTable, Pill, Modal, ConfirmDialog, Field, Input, Select, Textarea } from '@/components'
-import { isPendingPayment, settlement, BILL_STATUS, METHOD_LABEL, vatLabel } from '@/lib/billing'
+import { isPendingPayment, settlement, BILL_STATUS, METHOD_LABEL } from '@/lib/billing'
+import { TAX_CLASSES } from '@/lib/tax'
+import { TaxBreakdown } from './TaxBreakdown'
 import { naira, formatDateTime, formatDate } from '@/lib/format'
 import { uuid } from '@/lib/id'
 import { ReceiptView } from './Receipt'
@@ -50,6 +52,7 @@ export default function BillsPage() {
   const [busy, setBusy] = useState(false)
   const [chargeLabel, setChargeLabel] = useState('')
   const [chargeAmount, setChargeAmount] = useState('')
+  const [chargeTaxClass, setChargeTaxClass] = useState('zero_rated')
 
   usePageHeader({ title: 'Bills and receipts', subtitle: 'Every patient bill, current and settled' }, [])
 
@@ -115,8 +118,9 @@ export default function BillsPage() {
       return
     }
     try {
-      await repo.updateVisit(visit.id, { charges: [...(visit.charges || []), { id: uuid(), type: 'service', label, qty: 1, unitPrice: Math.round(amount * 100) / 100, at: new Date().toISOString() }] }, { actorId: user.userId, action: 'bill.charge.added', ref: `${visit.patientName} · ${label}` })
+      await repo.updateVisit(visit.id, { charges: [...(visit.charges || []), { id: uuid(), type: 'service', label, qty: 1, unitPrice: Math.round(amount * 100) / 100, taxClass: chargeTaxClass, at: new Date().toISOString() }] }, { actorId: user.userId, action: 'bill.charge.added', ref: `${visit.patientName} · ${label} · ${TAX_CLASSES[chargeTaxClass].label}` })
       setChargeLabel('')
+      setChargeTaxClass('zero_rated')
       setChargeAmount('')
       toast.success('Bill item added')
     } catch (error) {
@@ -217,7 +221,7 @@ export default function BillsPage() {
           <div className="bill-lines">
             {detail.st.lines.map((l) => (
               <div key={l.id} className="bill-line">
-                <span className="grow"><span className="r-title">{l.label}</span>{l.qty > 1 && <span className="r-sub">{l.qty} x {naira(l.unitPrice)}</span>}</span>
+                <span className="grow"><span className="r-title">{l.label}</span>{l.qty > 1 && <span className="r-sub">{l.qty} x {naira(l.unitPrice)}</span>}{l.taxClass === 'standard' && <span className="r-sub">Standard-rated (VAT applies)</span>}</span>
                 <span className="tabular">{naira(l.amount)}</span>
                 {can(PERM.BILLING_EDIT) && detail.visit.charges?.some((charge) => charge.id === l.id && charge.source !== 'diagnostics' && !charge.source?.startsWith('visit-routing')) && <Button size="sm" variant="danger" onClick={() => setChargeToRemove(detail.visit.charges.find((charge) => charge.id === l.id))}>Remove</Button>}
               </div>
@@ -227,11 +231,16 @@ export default function BillsPage() {
             <div className="section-label">Edit bill items</div>
             <Field label="Item description" htmlFor="bill-item-label"><Input id="bill-item-label" value={chargeLabel} onChange={(event) => setChargeLabel(event.target.value)} /></Field>
             <Field label="Amount" htmlFor="bill-item-amount"><Input id="bill-item-amount" inputMode="decimal" value={chargeAmount} onChange={(event) => setChargeAmount(event.target.value)} /></Field>
+            <Field label="VAT class" htmlFor="bill-item-tax" hint="Medical services and products are zero-rated. Use Standard for non-medical items, as your accountant advises.">
+              <Select id="bill-item-tax" value={chargeTaxClass} onChange={(event) => setChargeTaxClass(event.target.value)}>
+                {Object.entries(TAX_CLASSES).map(([key, item]) => <option key={key} value={key}>{item.label}{key === 'standard' ? ' (VAT applies)' : ''}</option>)}
+              </Select>
+            </Field>
             <Button variant="secondary" onClick={() => addBillItem(detail.visit)}>Add item to bill</Button>
           </div>}
           <div className="bill-totals">
             <div><span>Subtotal</span><span>{naira(detail.st.subtotal)}</span></div>
-            {detail.st.vat > 0 && <div><span>{vatLabel(detail.st)}</span><span>{naira(detail.st.vat)}</span></div>}
+            <TaxBreakdown totals={detail.st} />
             <div className="strong"><span>Total</span><span>{naira(detail.st.total)}</span></div>
             <div><span>Paid</span><span>{naira(detail.st.paid)}</span></div>
             {detail.st.hmo > 0 && <div><span>Billed to HMO</span><span>{naira(detail.st.hmo)}</span></div>}

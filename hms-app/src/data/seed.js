@@ -3,6 +3,7 @@ import { TENANT_STORES } from './schema'
 import { ROLE } from '@/auth/roles'
 import { defaultHospitalConfig } from '@/lib/hospital'
 import { hashPin } from '@/lib/pin'
+import { withTaxClass } from '@/lib/tax'
 import { LocalRepository } from './repository'
 
 
@@ -139,8 +140,8 @@ function buildHospital() {
 
   const oldLines = [{ id: 'ch_0a', type: 'consultation', label: 'Consultation, General outpatient', qty: 1, unitPrice: 3500, amount: 3500 }]
   const payments = [
-    { id: 'pay_old', receiptNo: 'RCP-DEMO01', type: 'payment', visitId: 'vi_old', visitNo: 'V-DEMO-0000', patientId: 'pt_1', patientName: 'Chinedu Okeke', dibiaId: 'DBA-7K2M-Q9XA', hospitalId: P, branchId: B, methods: [{ method: 'cash', amount: 3762.5 }], amount: 3762.5, lines: oldLines, totals: { subtotal: 3500, vat: 262.5, total: 3762.5 }, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', note: '', createdAt: daysFromNow(-30), updatedAt: daysFromNow(-30) },
-    { id: 'pay_2', receiptNo: 'RCP-DEMO02', type: 'payment', visitId: 'vi_2', visitNo: 'V-DEMO-0002', patientId: 'pt_2', patientName: 'Ngozi Adeleke', dibiaId: 'DBA-3PZ8-N4RD', hospitalId: P, branchId: B, methods: [{ method: 'pos', amount: 2000 }], amount: 2000, lines: [{ id: 'ch_2a', type: 'consultation', label: 'Consultation, Antenatal', qty: 1, unitPrice: 5000, amount: 5000 }], totals: { subtotal: 5500, vat: 412.5, total: 5912.5 }, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', note: '', createdAt: hoursAgo(1.5), updatedAt: hoursAgo(1.5) },
+    { id: 'pay_old', receiptNo: 'RCP-DEMO01', type: 'payment', visitId: 'vi_old', visitNo: 'V-DEMO-0000', patientId: 'pt_1', patientName: 'Chinedu Okeke', dibiaId: 'DBA-7K2M-Q9XA', hospitalId: P, branchId: B, methods: [{ method: 'cash', amount: 3500 }], amount: 3500, lines: oldLines, totals: { subtotal: 3500, vat: 0, total: 3500 }, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', note: '', createdAt: daysFromNow(-30), updatedAt: daysFromNow(-30) },
+    { id: 'pay_2', receiptNo: 'RCP-DEMO02', type: 'payment', visitId: 'vi_2', visitNo: 'V-DEMO-0002', patientId: 'pt_2', patientName: 'Ngozi Adeleke', dibiaId: 'DBA-3PZ8-N4RD', hospitalId: P, branchId: B, methods: [{ method: 'pos', amount: 2000 }], amount: 2000, lines: [{ id: 'ch_2a', type: 'consultation', label: 'Consultation, Antenatal', qty: 1, unitPrice: 5000, amount: 5000 }], totals: { subtotal: 5500, vat: 0, total: 5500 }, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', note: '', createdAt: hoursAgo(1.5), updatedAt: hoursAgo(1.5) },
   ]
 
   const audit_log = [
@@ -148,7 +149,7 @@ function buildHospital() {
     { id: 'au_h_2', hospitalId: P, action: 'payment.recorded', ref: 'RCP-DEMO02 Â· Ngozi Adeleke', actorId: 'st_h_cash', amount: 2000, at: hoursAgo(1.5) },
   ]
 
-  return { hospitals, branches, staff, staff_roles, products, patients, visits, payments, audit_log }
+  return { hospitals, branches, staff, staff_roles, products: products.map(withTaxClass), patients, visits, payments, audit_log }
 }
 
 export async function ensureHospitalSeed() {
@@ -270,7 +271,7 @@ export async function ensureHospitalPharmacySeed() {
   ]
   const pinHash = await hashPin('1234', 'st_h_pharm')
   const tx = db.transaction(['products', 'batches', 'stock_movements', 'prescriptions', 'patients', 'staff', 'visits'], 'readwrite')
-  for (const p of products) await tx.objectStore('products').put(p)
+  for (const p of products) await tx.objectStore('products').put(withTaxClass(p))
   for (const b of batches) await tx.objectStore('batches').put(b)
   for (const m of movements) await tx.objectStore('stock_movements').put(m)
   for (const r of prescriptions) await tx.objectStore('prescriptions').put(r)

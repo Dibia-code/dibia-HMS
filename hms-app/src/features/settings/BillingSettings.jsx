@@ -239,14 +239,14 @@ export default function BillingSettings() {
         <CardHead title="VAT" />
         <div className="toggle-row">
           <div>
-            <div className="tname">Apply VAT to bills</div>
-            <div className="tsub">Confirm the correct rate and scope for your hospital with your accountant.</div>
+            <div className="tname">Apply VAT to standard-rated items</div>
+            <div className="tsub">Under the Nigeria Tax Act 2025, medical services, medicines and medical consumables are zero-rated, so consultations, lab tests, bed days and drugs carry no VAT. Only items set to Standard (for example non-medical retail goods) are taxed. Each product&apos;s VAT class is set in Inventory; your accountant confirms the classification.</div>
           </div>
           <Switch checked={vat.enabled} disabled={!canManage} onChange={(enabled) => setVat({ ...vat, enabled })} />
         </div>
         {vat.enabled && (
           <div className="form-grid mt-2">
-            <Field label="VAT rate (%)" htmlFor="vat-rate">
+            <Field label="Standard VAT rate (%)" htmlFor="vat-rate" hint="Nigeria's standard rate is 7.5%.">
               <Input id="vat-rate" disabled={!canManage} inputMode="decimal" value={vat.rate} onChange={(e) => setVat({ ...vat, rate: e.target.value })} />
             </Field>
             <Field label="How VAT shows on the bill" htmlFor="vat-mode">

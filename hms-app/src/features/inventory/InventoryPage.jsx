@@ -13,6 +13,7 @@ import { naira, formatDate, formatDateTime, number } from '@/lib/format'
 import { summarise, STATUS_META, daysLeft, isExpired, expiryWindowLabel, unitsFrom } from '@/lib/stock'
 import { getDB } from '@/data/db'
 import { uuid } from '@/lib/id'
+import { TAX_CLASSES, productTaxClass, defaultProductTaxClass } from '@/lib/tax'
 
 function prepareProductImage(file, max = 512) {
   return new Promise((resolve, reject) => {
@@ -53,7 +54,7 @@ const MOVE_LABEL = {
 }
 
 const emptyDraft = () => ({
-  name: '', genericName: '', category: '', unit: 'tablet', packSize: '10', cartonSize: '10', barcode: '',
+  name: '', genericName: '', category: '', taxClass: '', unit: 'tablet', packSize: '10', cartonSize: '10', barcode: '',
   strengthValue: '', strengthUnit: 'mg', dosageForm: 'solid', rx: false, controlled: false, image: '', imageBlob: null, price: '', batchNo: '', mfgDate: '', expiry: '', quantity: '', cost: '', supplier: '',
 })
 
@@ -142,6 +143,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
       unit: product.unit || 'unit', strengthValue: strength?.[1] || '', strengthUnit: strength?.[2] || 'mg',
       dosageForm: product.dosageForm || 'solid', price: String(product.price ?? ''), cost: String(product.costPrice ?? ''),
       rx: Boolean(product.rx), controlled: Boolean(product.controlled), image: product.image || '', imageBlob: null, error: '',
+      taxClass: productTaxClass(product),
     })
   }
 
@@ -172,7 +174,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
         name: edit.name.trim(), genericName: edit.genericName.trim().toLowerCase(), category: edit.category.trim(),
         strength: [edit.strengthValue.trim(), edit.strengthUnit.trim()].filter(Boolean).join(' '), unit: edit.unit.trim() || 'unit',
         dosageForm: edit.dosageForm, price: Number(edit.price), costPrice: Number(edit.cost || 0),
-        rx: edit.rx, controlled: edit.controlled, image: imageUrl,
+        rx: edit.rx, controlled: edit.controlled, image: imageUrl, taxClass: edit.taxClass,
       })
       await sync.notifyWrite()
       setEdit(null)
@@ -351,6 +353,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
             <Field label="Drug name" htmlFor="edit-drug-name"><Input id="edit-drug-name" value={edit.name} onChange={(event) => setEdit({ ...edit, name: event.target.value, error: '' })} /></Field>
             <Field label="Generic name" htmlFor="edit-drug-generic"><Input id="edit-drug-generic" value={edit.genericName} onChange={(event) => setEdit({ ...edit, genericName: event.target.value })} /></Field>
             <Field label="Category" htmlFor="edit-drug-category"><Input id="edit-drug-category" list="edit-drug-categories" value={edit.category} onChange={(event) => setEdit({ ...edit, category: event.target.value })} /><datalist id="edit-drug-categories">{['Pain relief', 'Antibiotic', 'Antimalarial', 'Allergy', 'Vitamins and supplements'].map((category) => <option key={category} value={category} />)}</datalist></Field>
+            <Field label="VAT class" htmlFor="edit-drug-tax" hint="Medicines and medical consumables are zero-rated under the Nigeria Tax Act 2025. Your accountant confirms each item."><Select id="edit-drug-tax" value={edit.taxClass} onChange={(event) => setEdit({ ...edit, taxClass: event.target.value })}>{Object.entries(TAX_CLASSES).map(([key, item]) => <option key={key} value={key}>{item.label}{key === 'standard' ? ' (VAT applies)' : ''}</option>)}</Select></Field>
             <Field label="Strength amount" htmlFor="edit-drug-strength"><Input id="edit-drug-strength" type="number" min="0" step="any" value={edit.strengthValue} onChange={(event) => setEdit({ ...edit, strengthValue: event.target.value })} /></Field>
             <Field label="Strength unit" htmlFor="edit-drug-strength-unit"><Input id="edit-drug-strength-unit" list="edit-strength-units" value={edit.strengthUnit} onChange={(event) => setEdit({ ...edit, strengthUnit: event.target.value })} /><datalist id="edit-strength-units">{['mg', 'mcg', 'g', 'mL', 'mg/5 mL', 'mg/mL', 'IU', '%'].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
             <Field label="Dispensing unit" htmlFor="edit-drug-unit"><Input id="edit-drug-unit" list="edit-dispensing-units" value={edit.unit} onChange={(event) => setEdit({ ...edit, unit: event.target.value })} /><datalist id="edit-dispensing-units">{['tablet', 'capsule', 'bottle', 'vial', 'ampoule', 'sachet', 'tube', 'strip', 'inhaler', 'pack'].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
@@ -578,6 +581,7 @@ export default function InventoryPage() {
         unit: draft.unit || 'unit', packSize: Number(draft.packSize) || 1, cartonSize: Number(draft.cartonSize) || 1,
         barcode: draft.barcode.trim(), rx: !!draft.rx, controlled: !!draft.controlled, image: imageUrl,
         price: Number(draft.price), costPrice: Number(draft.cost || 0),
+        taxClass: draft.taxClass || defaultProductTaxClass({ category: draft.category }),
       }
       const received = Number(draft.quantity) || 0
       await repo.createProduct({
@@ -639,6 +643,7 @@ export default function InventoryPage() {
               <Field label="Strength unit" htmlFor="p-strength-unit"><Input id="p-strength-unit" list="strength-units" value={draft.strengthUnit} onChange={(e) => set('strengthUnit', e.target.value)} placeholder="mg, mL" /><datalist id="strength-units">{['mg', 'mcg', 'g', 'mL', 'mg/5 mL', 'mg/mL', 'IU', '%'].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
               <Field label="Drug form" htmlFor="p-form"><Select id="p-form" value={draft.dosageForm} onChange={(e) => set('dosageForm', e.target.value)}><option value="solid">Solid</option><option value="liquid">Liquid / fluid</option></Select></Field>
               <Field label="Category" htmlFor="p-cat"><Input id="p-cat" list="drug-categories" value={draft.category} onChange={(e) => set('category', e.target.value)} placeholder="Choose or type a category" /><datalist id="drug-categories">{[...new Set(['Pain relief', 'Antibiotic', 'Antimalarial', 'Allergy', 'Vitamins and supplements', 'Stomach and digestion', 'Blood pressure', 'Diabetes', 'First aid', 'Other', ...(products || []).map((product) => product.category).filter(Boolean)])].map((category) => <option key={category} value={category} />)}</datalist></Field>
+              <Field label="VAT class" htmlFor="p-tax" hint="Medicines and medical consumables are zero-rated under the Nigeria Tax Act 2025. Your accountant confirms each item."><Select id="p-tax" value={draft.taxClass || defaultProductTaxClass({ category: draft.category })} onChange={(e) => set('taxClass', e.target.value)}>{Object.entries(TAX_CLASSES).map(([key, item]) => <option key={key} value={key}>{item.label}{key === 'standard' ? ' (VAT applies)' : ''}</option>)}</Select></Field>
               <Field label="Dispensing unit" htmlFor="p-unit" hint="What staff count or give: tablets, capsules, bottles, etc."><Input id="p-unit" list="dispensing-units" value={draft.unit} onChange={(e) => set('unit', e.target.value)} placeholder="tablet, bottle, sachet" /><datalist id="dispensing-units">{[...new Set(['tablet', 'capsule', 'bottle', 'vial', 'ampoule', 'sachet', 'tube', 'strip', 'inhaler', 'suppository', 'dropper', 'pack', ...(products || []).map((product) => product.unit).filter(Boolean)])].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
               <Field label="Units per pack" htmlFor="p-pack"><Input id="p-pack" type="number" min="1" value={draft.packSize} onChange={(e) => set('packSize', e.target.value)} /></Field>
               <Field label="Packs per carton" htmlFor="p-carton"><Input id="p-carton" type="number" min="1" value={draft.cartonSize} onChange={(e) => set('cartonSize', e.target.value)} /></Field>
