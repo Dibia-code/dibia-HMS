@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useAuth } from '@/auth/AuthContext'
+import { ROLE } from '@/auth/roles'
+import { useRepo } from '@/data/RepositoryContext'
+import { useLiveQuery } from '@/hooks/useLiveQuery'
+import { Button, Card, CardHead, EmptyState, Field, Input, Pill, Textarea } from '@/components'
+import { clinicalDate } from '@/features/doctor/clinicalFormat'
+import { awaitingConsultation, vitalsSummary } from '@/lib/triage'
+import '@/features/doctor/clinical.css'
+
+const VITALS = [
+  { key: 'bloodPressure', label: 'Blood pressure (mmHg)', placeholder: '120/80', required: true, pattern: '\\d{2,3}/\\d{2,3}' },
+  { key: 'pulse', label: 'Pulse (beats/min)', placeholder: '72', required: true, inputMode: 'numeric' },
+  { key: 'temperature', label: 'Temperature (°C)', placeholder: '36.8', required: true, inputMode: 'decimal' },
+  { key: 'respiratoryRate', label: 'Respiratory rate (breaths/min)', placeholder: '16', inputMode: 'numeric' },
+  { key: 'oxygen', label: 'SpO₂ (%)', placeholder: '98', inputMode: 'numeric' },
+  { key: 'weight', label: 'Weight (kg)', placeholder: '70', inputMode: 'decimal' },
+]
+
+function TriageForm({ visit, onDone }) {
+  const { user } = useAuth()
+  const repo = useRepo()
+  const [values, setValues] = useState({})
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (key, value) => setValues((previous) => ({ ...previous, [key]: value }))
+
+  async function submit(event) {
+    event.preventDefault()
+    const missing = VITALS.filter((item) => item.required && !values[item.key]?.trim()).map((item) => item.label)
+    if (missing.length) {
+      setError(`Record ${missing.join(', ')} before handing over.`)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await repo.recordDemoClinical({
+        visitId: visit.id, revision: visit.clinical?.revision || 0, actorId: user.userId,
+        action: 'clinical.triage_handover',
+        change: (_clinical, entry) => {
+          const vitals = { at: entry.at, recordedBy: entry.author, ...Object.fromEntries(
+            VITALS.map(({ key }) => [key, values[key]?.trim() || '']).filter(([, value]) => value)) }
+          return { vitals, triage: { ...entry, note: note.trim(), vitals } }
+        },
+      })
+      onDone(visit)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form onSubmit={submit}>
+    <fieldset className="clinical-form" disabled={busy}>
+      {VITALS.map((item) => <Field key={item.key} label={item.label} htmlFor={`${visit.id}-${item.key}`} required={item.required}>
+        <Input id={`${visit.id}-${item.key}`} value={values[item.key] || ''} placeholder={item.placeholder}
+          inputMode={item.inputMode} pattern={item.pattern} onChange={(event) => set(item.key, event.target.value)} />
+      </Field>)}
+      <Field label="Triage note for the doctor" htmlFor={`${visit.id}-note`} span2>
+        <Textarea id={`${visit.id}-note`} rows={2} value={note} placeholder="e.g. Feels feverish since yesterday, walked in unaided"
+          onChange={(event) => setNote(event.target.value)} />
+      </Field>
+    </fieldset>
+    <div className="clinical-actions">
+      <Button type="submit" variant="primary" disabled={busy}>Hand over to doctor</Button>
+    </div>
+    {error && <p className="clinical-feedback" role="alert">{error}</p>}
+  </form>
+}
+
+export default function OutpatientTriage() {
+  const { user } = useAuth()
+  const repo = useRepo()
+  const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
+  const [open, setOpen] = useState(null)
+  const [message, setMessage] = useState('')
+  if (user?.hospitalId !== 'hosp_demo' || !user?.roles?.includes(ROLE.NURSE)) return null
+
+  const outpatients = (visits || []).filter(awaitingConsultation)
+    .sort((a, b) => Boolean(a.clinical?.triage) - Boolean(b.clinical?.triage) ||
+      Boolean(b.route?.emergency) - Boolean(a.route?.emergency) || new Date(a.openedAt) - new Date(b.openedAt))
+  const waiting = outpatients.filter((visit) => !visit.clinical?.triage).length
+
+  return <Card>
+    <CardHead title="Outpatient triage">
+      <Pill tone={waiting ? 'pending' : 'active'}>{waiting ? `${waiting} awaiting vitals` : 'All handed over'}</Pill>
+    </CardHead>
+    <p className="text-muted">Record vitals for patients sent from Reception, then hand them over to the doctor’s consultation queue.</p>
+    {message && <p className="clinical-feedback" role="status">{message}</p>}
+    {!outpatients.length && <EmptyState icon="activity" title="No outpatients waiting for the doctor" />}
+    {outpatients.map((visit) => {
+      const triage = visit.clinical?.triage
+      return <div className="row-line triage-row" key={visit.id}>
+        <span className="grow">
+          <span className="r-title">{visit.patientName}</span>
+          <span className="r-sub">{visit.dibiaId} · {visit.visitNo} · {[visit.route?.department, visit.route?.doctor].filter(Boolean).join(' · ') || 'Not assigned'}</span>
+          {triage && <span className="r-sub">{vitalsSummary(triage.vitals)} · {triage.author} · {clinicalDate(triage.at)}</span>}
+        </span>
+        {visit.route?.emergency && <Pill tone="critical">Emergency</Pill>}
+        {triage ? <Pill tone="active">Handed to doctor</Pill> : open === visit.id
+          ? <Button size="sm" variant="quiet" onClick={() => setOpen(null)}>Cancel</Button>
+          : <Button size="sm" variant="secondary" onClick={() => { setOpen(visit.id); setMessage('') }}>Record vitals</Button>}
+        {open === visit.id && !triage && <div className="triage-form"><TriageForm visit={visit} onDone={(done) => {
+          setOpen(null)
+          setMessage(`${done.patientName} handed over to the doctor with vitals.`)
+        }} /></div>}
+      </div>
+    })}
+  </Card>
+}

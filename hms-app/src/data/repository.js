@@ -999,7 +999,7 @@ export class LocalRepository {
     const actor = await tx.objectStore('staff').get(actorId)
     const links = await tx.objectStore('staff_roles').index('by_staff').getAll(actorId)
     const role = action === 'clinical.result' ? 'laboratory_technician' :
-      action === 'clinical.handover_acknowledged' ? 'nurse' : 'doctor'
+      ['clinical.handover_acknowledged', 'clinical.triage_handover'].includes(action) ? 'nurse' : 'doctor'
     const branchId = this.branchId || actor?.branchId
     if (!visit || visit.hospitalId !== this.hospitalId || actor?.hospitalId !== this.hospitalId ||
         actor.active === false || (branchId && visit.branchId !== branchId) ||
@@ -1017,12 +1017,17 @@ export class LocalRepository {
     }
     const at = new Date().toISOString()
     const entry = { id: uuid(), at, authorId: actorId, author: actor.name }
-    const { status = visit.status, ...next } = change(clinical, entry)
+    if (action === 'clinical.triage_handover' && (visit.type === 'inpatient' || clinical.consultation)) {
+      throw new Error('This visit has already been seen by the doctor.')
+    }
+    const { status = visit.status, vitals, ...next } = change(clinical, entry)
     if (role === 'doctor' && !visit.route?.doctorId && !visit.route?.doctor && visit.clinical?.draft?.authorId &&
         visit.clinical.draft.authorId !== actorId) {
       throw new Error('Another doctor has started this consultation. Review the assignment in Queue.')
     }
-    const record = { ...visit, status, clinical: { ...clinical, ...next, revision: revision + 1 }, updatedAt: at }
+    // Only the nursing triage handover may replace the visit's current vitals.
+    const nextVitals = action === 'clinical.triage_handover' && vitals ? { vitals } : {}
+    const record = { ...visit, ...nextVitals, status, clinical: { ...clinical, ...next, revision: revision + 1 }, updatedAt: at }
     await visits.put(record)
     await tx.objectStore('audit_log').put({
       ...this._audit(action, visit.visitNo, { actorId }), branchId: visit.branchId, at,

@@ -7,6 +7,7 @@ import { useWard, useWardNotifications } from './useWard'
 import { authorAt, formatWAT, fromWAT, medicationRows } from './wardTiming'
 import { ActualTime, HandoverForm, Note, WardField, WardForm } from './WardForms'
 import WardMedications from './WardMedications'
+import OutpatientTriage from '@/features/nursing/OutpatientTriage'
 import './ward.css'
 
 function useChartWrite(service) {
@@ -202,6 +203,7 @@ export default function WardPage() {
   const chosen = charts.find((chart) => chart.id === selected) || charts[0]
 
   return <div className="ward-workspace">
+    <OutpatientTriage />
     <Status service={service} writer={writer} />
     {user.hospitalId === 'hosp_demo' && <a className="btn btn-quiet btn-sm"
       href="/ward-handoff-demo.html?staffing=shift-gap&view=nursing">Open fictional nursing walkthrough</a>}
