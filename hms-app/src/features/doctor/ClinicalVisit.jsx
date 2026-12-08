@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import ResultMedia from '@/features/laboratory/ResultMedia'
+import { VitalsForm } from '@/features/nursing/OutpatientTriage'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { naira } from '@/lib/format'
 import { DoctorWardChart } from '@/features/ward/WardPage'
@@ -40,6 +41,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const [prescribing, setPrescribing] = useState(false)
   const [reviewed, setReviewed] = useState(false)
   const [ordering, setOrdering] = useState(false)
+  const [recordingVitals, setRecordingVitals] = useState(false)
   const { data: diagnostics } = useLiveQuery(() => repo.list('diagnostic_orders', {
     filter: (item) => item.visitId === visit.id && item.patientId === patient.id,
   }), [repo, visit.id, patient.id])
@@ -162,10 +164,15 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
             <dt>Recent vitals</dt><dd>{visit.vitals ? <>
               <span className="clinical-vital-line">{vitalsSummary(visit.vitals)}</span>
               {clinicalDate(visit.vitals.at)}{visit.vitals.recordedBy && ` · ${visit.vitals.recordedBy}`}
-            </> : 'No observations recorded for this visit'}</dd>
+            </> : 'No observations recorded for this visit'}
+              {!round && editing && (recordingVitals
+                ? <div className="triage-form"><VitalsForm visit={visit} action="clinical.vitals_recorded" submitLabel="Save vitals"
+                    record={(action, change) => save(action, change, 'Vitals saved.')} onDone={() => setRecordingVitals(false)} />
+                    <Button size="sm" variant="quiet" onClick={() => setRecordingVitals(false)}>Cancel</Button></div>
+                : <Button size="sm" variant="secondary" onClick={() => setRecordingVitals(true)}>{visit.vitals ? 'Update vitals' : 'Record vitals'}</Button>)}</dd>
             {!round && <><dt>Nursing handover</dt><dd>{clinical.triage
               ? <>{clinical.triage.author} · {clinicalDate(clinical.triage.at)}{clinical.triage.note && <span className="clinical-vital-line clinical-triage">{clinical.triage.note}</span>}</>
-              : 'Not yet triaged by Nursing'}</dd></>}
+              : 'No nursing triage. Record vitals here if no nurse is on shift.'}</dd></>}
             <dt>Medication record</dt><dd>{prescriptions.length ? prescriptions.map((rx) => (
               <span key={rx.id} className="clinical-vital-line">{rx.lines?.map((item) => item.drugName).join(', ')} · {rx.status}</span>
             )) : 'No prescriptions on file'}</dd>

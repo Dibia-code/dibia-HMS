@@ -141,7 +141,7 @@ export default function DoctorPage({ ward = false }) {
                   key: 'nursing', header: 'Nursing handover',
                   render: (visit) => visit.clinical?.triage ? <div><div className="cell-strong">{vitalsSummary(visit.vitals)}</div>
                     <div className="cell-sub">{visit.clinical.triage.author} · {relativeTime(visit.clinical.triage.at)}</div></div>
-                    : <span className="cell-sub">Awaiting nursing triage</span>,
+                    : <span className="cell-sub">No vitals yet</span>,
                 }] : []),
                 showWard
                   ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }

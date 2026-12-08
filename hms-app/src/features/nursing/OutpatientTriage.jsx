@@ -17,7 +17,11 @@ const VITALS = [
   { key: 'weight', label: 'Weight (kg)', placeholder: '70', inputMode: 'decimal' },
 ]
 
-function TriageForm({ visit, onDone }) {
+// Nurses and nursing support hand over with vitals. In a facility with no nurse on shift the doctor
+// records the same vitals from the consultation (action 'clinical.vitals_recorded').
+// `record(action, change)` lets the consultation save through its own revision-aware path.
+export function VitalsForm({ visit, onDone, action = 'clinical.triage_handover', submitLabel = 'Hand over to doctor', record }) {
+  const triage = action === 'clinical.triage_handover'
   const { user } = useAuth()
   const repo = useRepo()
   const [values, setValues] = useState({})
@@ -30,21 +34,22 @@ function TriageForm({ visit, onDone }) {
     event.preventDefault()
     const missing = VITALS.filter((item) => item.required && !values[item.key]?.trim()).map((item) => item.label)
     if (missing.length) {
-      setError(`Record ${missing.join(', ')} before handing over.`)
+      setError(`Record ${missing.join(', ')}${triage ? ' before handing over' : ''}.`)
       return
     }
     setBusy(true)
     setError('')
     try {
-      await repo.recordDemoClinical({
-        visitId: visit.id, revision: visit.clinical?.revision || 0, actorId: user.userId,
-        action: 'clinical.triage_handover',
-        change: (_clinical, entry) => {
-          const vitals = { at: entry.at, recordedBy: entry.author, ...Object.fromEntries(
-            VITALS.map(({ key }) => [key, values[key]?.trim() || '']).filter(([, value]) => value)) }
-          return { vitals, triage: { ...entry, note: note.trim(), vitals } }
-        },
-      })
+      const change = (_clinical, entry) => {
+        const vitals = { at: entry.at, recordedBy: entry.author, ...Object.fromEntries(
+          VITALS.map(({ key }) => [key, values[key]?.trim() || '']).filter(([, value]) => value)) }
+        return triage ? { vitals, triage: { ...entry, note: note.trim(), vitals } } : { vitals }
+      }
+      if (record) {
+        if (!await record(action, change)) return
+      } else {
+        await repo.recordDemoClinical({ visitId: visit.id, revision: visit.clinical?.revision || 0, actorId: user.userId, action, change })
+      }
       onDone(visit)
     } catch (err) {
       setError(err.message)
@@ -59,13 +64,13 @@ function TriageForm({ visit, onDone }) {
         <Input id={`${visit.id}-${item.key}`} value={values[item.key] || ''} placeholder={item.placeholder}
           inputMode={item.inputMode} pattern={item.pattern} onChange={(event) => set(item.key, event.target.value)} />
       </Field>)}
-      <Field label="Triage note for the doctor" htmlFor={`${visit.id}-note`} span2>
+      {triage && <Field label="Triage note for the doctor" htmlFor={`${visit.id}-note`} span2>
         <Textarea id={`${visit.id}-note`} rows={2} value={note} placeholder="e.g. Feels feverish since yesterday, walked in unaided"
           onChange={(event) => setNote(event.target.value)} />
-      </Field>
+      </Field>}
     </fieldset>
     <div className="clinical-actions">
-      <Button type="submit" variant="primary" disabled={busy}>Hand over to doctor</Button>
+      <Button type="submit" variant="primary" disabled={busy}>{submitLabel}</Button>
     </div>
     {error && <p className="clinical-feedback" role="alert">{error}</p>}
   </form>
@@ -103,7 +108,7 @@ export default function OutpatientTriage() {
         {triage ? <Pill tone="active">Handed to doctor</Pill> : open === visit.id
           ? <Button size="sm" variant="quiet" onClick={() => setOpen(null)}>Cancel</Button>
           : <Button size="sm" variant="secondary" onClick={() => { setOpen(visit.id); setMessage('') }}>Record vitals</Button>}
-        {open === visit.id && !triage && <div className="triage-form"><TriageForm visit={visit} onDone={(done) => {
+        {open === visit.id && !triage && <div className="triage-form"><VitalsForm visit={visit} onDone={(done) => {
           setOpen(null)
           setMessage(`${done.patientName} handed over to the doctor with vitals.`)
         }} /></div>}

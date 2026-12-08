@@ -1072,8 +1072,8 @@ export class LocalRepository {
         visit.clinical.draft.authorId !== actorId) {
       throw new Error('Another doctor has started this consultation. Review the assignment in Queue.')
     }
-    // Only the nursing triage handover may replace the visit's current vitals.
-    const nextVitals = action === 'clinical.triage_handover' && vitals ? { vitals } : {}
+    // Only nursing triage, or the doctor recording vitals (no nurse on shift), may replace the visit's vitals.
+    const nextVitals = ['clinical.triage_handover', 'clinical.vitals_recorded'].includes(action) && vitals ? { vitals } : {}
     const record = { ...visit, ...nextVitals, status, clinical: { ...clinical, ...next, revision: revision + 1 }, updatedAt: at }
     await visits.put(record)
     await tx.objectStore('audit_log').put({
