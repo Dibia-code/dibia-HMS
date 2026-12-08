@@ -201,6 +201,7 @@ function hospitalSettingsResponse(settings) {
     pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
     doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
     wards: Object.values(settings.wards || {}),
+    wardCover: settings.wardCover === 'rn_only' ? 'rn_only' : 'flexible',
     ...(Array.isArray(settings.departments) ? { departments: settings.departments } : {}),
   }
 }
@@ -293,6 +294,23 @@ app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
   if (result.error) return apiError(res, result.error, result.status)
   await recordAudit(tenantId, sub, 'settings.ward.updated', 'hospital_settings', id, { ward: result.ward.name, leadId: result.ward.leadId })
   res.json({ settings: hospitalSettingsResponse(result.settings) })
+}))
+// Ward cover policy: 'flexible' (default; doctors and nursing support may cover when no RN is on
+// duty, as in many Nigerian facilities) or 'rn_only'. Admins only; audited.
+app.put('/settings/ward-cover', auth, asyncRoute(async (req, res) => {
+  const { tenantId, sub, roles } = req.auth
+  if (!roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))) return apiError(res, 'Ward settings access required', 403)
+  const policy = req.body?.wardCover
+  if (!['flexible', 'rn_only'].includes(policy)) return apiError(res, 'Choose flexible or RN-only ward cover', 400)
+  const settings = await transaction(async (client) => {
+    await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
+    const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
+    const value = { ...(rows[0]?.value || {}), wardCover: policy }
+    await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify(value)])
+    return value
+  })
+  await recordAudit(tenantId, sub, 'settings.ward_cover.updated', 'hospital_settings', tenantId, { wardCover: policy })
+  res.json({ settings: hospitalSettingsResponse(settings) })
 }))
 app.get('/health/ready', asyncRoute(async (_req, res) => {
   const checks = await Promise.allSettled([checkSupabaseDatabase(), supabaseAuthReady(), (async () => { const result = await query("select exists(select 1 from public.profiles where active and roles @> array['platform_super_admin']::text[]) as ready"); return result.rows[0].ready })()])

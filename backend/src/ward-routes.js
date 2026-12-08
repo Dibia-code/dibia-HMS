@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { query, transaction } from './supabase-store.js'
-import { chartEvent, isAdmission, isCurrentAdmission, wardAccess, wardChart } from './ward-chart.js'
+import { buildCoverKinds, chartEvent, isAdmission, isCurrentAdmission, wardAccess, wardChart } from './ward-chart.js'
 
 const admins = ['facility_admin', 'ceo_owner', 'super_admin']
 const enabled = (name, hospital) => (process.env[name] || '').split(',').map((id) => id.trim()).includes(hospital)
@@ -25,17 +25,21 @@ async function actorAndRoster(db, auth) {
   `, [auth.tenantId, auth.branchId])
   const profile = result.rows.find((row) => row.id === auth.sub)
   if (!profile?.staff_ids.length) return null
-  const staff = result.rows.filter((row) => row.roles.includes('nurse') &&
-    row.staff_ids.length && !row.perm_denies?.includes('clinical.workspace'))
   const now = Date.now()
+  const settings = await db.query('select value from public.hospital_settings where hospital_id=$1', [auth.tenantId])
+  const policy = settings.rows[0]?.value?.wardCover === 'rn_only' ? 'rn_only' : 'flexible'
+  const staff = result.rows.filter((row) => (row.roles.includes('nurse') || row.roles.includes('doctor')) &&
+    row.staff_ids.length && !row.perm_denies?.includes('clinical.workspace'))
+    .map((row) => ({ ...row, verified: row.roles.includes('nurse') && Date.parse(row.expires_at) > now }))
   const actor = {
     id: profile.id, name: profile.name, staffIds: profile.staff_ids, branchId: profile.branch_id,
     roles: profile.perm_denies?.includes('clinical.workspace') ? profile.roles.filter((role) => role !== 'doctor') : profile.roles,
     desk: profile.perm_grants?.includes('ward.support') && !profile.perm_denies?.includes('ward.support'),
     manager: profile.roles.some((role) => admins.includes(role)) && !profile.perm_denies?.includes('ward.manage'),
   }
-  const eligibleIds = new Set(staff.filter((row) => Date.parse(row.expires_at) > now).map((row) => row.id))
-  return { actor, eligibleIds, staff, now }
+  const coverKinds = buildCoverKinds(staff, policy)
+  const eligibleIds = new Set(coverKinds.keys())
+  return { actor, eligibleIds, coverKinds, staff: staff.filter((row) => coverKinds.has(row.id) || row.roles.includes('nurse')), now, policy }
 }
 
 export function registerWardRoutes(app, auth, asyncRoute) {
@@ -77,14 +81,16 @@ export function registerWardRoutes(app, auth, asyncRoute) {
       const visit = decodeVisit(row)
       if (!isAdmission(visit) || (!visitId && !isCurrentAdmission(visit))) return []
       const access = wardAccess({ ...scope, visit, events: row.events })
-      if (visitId ? !access.doctor : !(access.nurse || access.incoming || access.desk || access.manager)) return []
+      if (visitId ? !access.doctor : !(access.nurse || access.incoming || access.desk || access.manager || access.canTakeDuty)) return []
       return [wardChart(visit, row.events, access)]
     })
     res.json({ charts, medicationEnabled: medication(req), patientSupplyEnabled: reconcileSupply(req),
       serverTime: new Date(now).toISOString(),
       eligible: (actor.manager || charts.some(({ access }) => access.nurse)) ? staff
         .filter((person) => actor.manager || eligibleIds.has(person.id))
-        .map((person) => ({ id: person.id, name: person.name, verified: eligibleIds.has(person.id) })) : [],
+        .map((person) => ({ id: person.id, name: person.name, verified: eligibleIds.has(person.id),
+          coverKind: scope.coverKinds.get(person.id) || null })) : [],
+      wardCover: scope.policy,
       manager: actor.manager,
     })
   }))
@@ -95,7 +101,7 @@ export function registerWardRoutes(app, auth, asyncRoute) {
     if (!reference || reference.length > 200 || !Number.isFinite(expiry)) return res.status(400).json({ message: 'Enter verification evidence and licence expiry.' })
     const result = await transaction(async (db) => {
       const scope = await actorAndRoster(db, req.auth)
-      if (!scope?.actor.manager || !scope.staff.some((person) => person.id === req.params.staffId)) return false
+      if (!scope?.actor.manager || !scope.staff.some((person) => person.id === req.params.staffId && person.roles.includes('nurse'))) return false
       await db.query(`
         insert into public.ward_credentials (hospital_id,staff_id,verified_by,expires_at,reference)
         values ($1,$2,$3,$4,$5)
