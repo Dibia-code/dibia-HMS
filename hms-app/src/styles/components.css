@@ -318,6 +318,10 @@
 .btn-ghost { background: var(--surface); border-color: var(--teal); color: var(--teal); }
 .btn-ghost:hover:not(:disabled) { background: var(--accent-tint); }
 
+/* Secondary: same outline as ghost, used for row actions (Open queue, Diagnostics, Open ward chart…). */
+.btn-secondary { background: var(--surface); border-color: var(--teal); color: var(--teal); }
+.btn-secondary:hover:not(:disabled) { background: var(--accent-tint); }
+
 .btn-amber { background: var(--amber); color: #2A1B00; }
 .btn-amber:hover:not(:disabled) { filter: brightness(0.95); }
 
