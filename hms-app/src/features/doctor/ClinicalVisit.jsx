@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
+import ResultMedia from '@/features/laboratory/ResultMedia'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { naira } from '@/lib/format'
 import { DoctorWardChart } from '@/features/ward/WardPage'
@@ -175,7 +176,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       </aside>
       <div className="clinical-content">
         <Card>
-          <CardHead title={round ? 'Round notes' : 'Consultation note'} />
+          <CardHead title={round ? 'Round notes' : 'Clerking and consultation note'} />
           {(round ? clinical.rounds || [] : signed ? [signed] : []).map((note) => (
             <details className="clinical-note" key={note.id} open={!round}>
               <summary>Signed by {note.author} · {clinicalDate(note.at)}</summary>
@@ -236,15 +237,17 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           {message && <p className="clinical-feedback" role="status">{message}</p>}
         </Card>
         <Card><CardHead title="Orders and results" />
-          {(clinical.orders || []).map((item) => <div className="row-line" key={item.id}>
+          {(clinical.orders || []).map((item) => <div className="row-line triage-row" key={item.id}>
             <span className="grow"><strong>{item.name}</strong><span className="clinical-vital-line">{item.result?.text || 'Waiting for Laboratory'}{item.result && ` · ${item.result.author}`}</span></span>
             <Pill tone={item.status === 'final' ? 'active' : 'pending'}>{item.status === 'final' ? 'Final' : 'Requested'}</Pill>
+            <div className="triage-form"><ResultMedia visitId={visit.id} orderId={item.id} /></div>
           </div>)}
           {(diagnostics || []).map((item) => <div key={item.id} className="row-line triage-row">
             <span className="grow"><strong>{item.service.name}</strong>
               <span className="clinical-vital-line">{naira(item.service.priceKobo / 100)} added to the bill · {item.releases.length ? 'Report released' : item.status === 'cancelled' ? 'Cancelled' : 'With Diagnostics'}</span></span>
             <Pill tone={item.releases.length ? 'active' : 'pending'}>{item.releases.length ? 'Released' : 'Ordered'}</Pill>
             {item.releases.length > 0 && <div className="triage-form"><ReleasedDiagnostic order={item} hospital={user.hospitalName} /></div>}
+            <div className="triage-form"><ResultMedia visitId={visit.id} orderId={item.id} /></div>
           </div>)}
           {visit.status !== 'closed' && <>
             {ordering ? <>

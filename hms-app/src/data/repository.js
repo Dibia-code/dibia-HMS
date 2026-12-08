@@ -9,6 +9,7 @@ import { hospitalConfig, routingDepartments } from '@/lib/hospital'
 import { canReviewVisit, consultationCharges } from '@/lib/consultation'
 import { settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
+import { resultMediaProblem, RESULT_MEDIA_MAX_FILES } from '@/lib/resultMedia'
 
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
 // can refresh without a manual reload. detail.entities lists what changed.
@@ -36,6 +37,52 @@ export class LocalRepository {
   constructor({ hospitalId = null, branchId = null } = {}) {
     this.hospitalId = hospitalId
     this.branchId = branchId
+  }
+
+  // Lab scientist attaches a photo or video to a result. Demo Hospital only:
+  // the Blob stays in this browser's IndexedDB and is never synced.
+  async addDemoResultMedia({ visitId, orderId, actorId, file }) {
+    if (this.hospitalId !== 'hosp_demo') throw new Error('Result attachments are available in Demo Hospital.')
+    const check = resultMediaProblem(file)
+    if (check) throw new Error(check)
+    const db = await getDB()
+    const tx = db.transaction(['visits', 'staff', 'staff_roles', 'result_media', 'audit_log'], 'readwrite')
+    const visit = await tx.objectStore('visits').get(visitId)
+    const actor = await tx.objectStore('staff').get(actorId)
+    const links = await tx.objectStore('staff_roles').index('by_staff').getAll(actorId)
+    const branchId = this.branchId || actor?.branchId
+    if (!visit || visit.hospitalId !== this.hospitalId || actor?.hospitalId !== this.hospitalId || actor.active === false ||
+        (branchId && visit.branchId !== branchId) || !links.some((link) => link.role === 'laboratory_technician')) {
+      throw new Error('Only the laboratory can attach result media to this visit.')
+    }
+    const existing = await tx.objectStore('result_media').index('by_order').getAll(orderId)
+    if (existing.length >= RESULT_MEDIA_MAX_FILES) throw new Error(`Up to ${RESULT_MEDIA_MAX_FILES} files per investigation.`)
+    const at = new Date().toISOString()
+    const row = {
+      id: uuid(), hospitalId: this.hospitalId, branchId: visit.branchId, visitId, orderId,
+      name: file.name || 'attachment', type: file.type, size: file.size, blob: file,
+      at, authorId: actorId, author: actor.name,
+    }
+    await tx.objectStore('result_media').put(row)
+    await tx.objectStore('audit_log').put({
+      ...this._audit('clinical.result_media_added', visit.visitNo, { actorId, file: row.name }), branchId: visit.branchId, at,
+    })
+    await tx.done
+    emitChange(['result_media', 'audit_log'])
+    return row
+  }
+
+  async removeDemoResultMedia({ id, actorId }) {
+    const db = await getDB()
+    const tx = db.transaction(['result_media', 'audit_log'], 'readwrite')
+    const row = await tx.objectStore('result_media').get(id)
+    if (!row || row.hospitalId !== this.hospitalId || row.authorId !== actorId) throw new Error('You can only remove files you attached.')
+    await tx.objectStore('result_media').delete(id)
+    await tx.objectStore('audit_log').put({
+      ...this._audit('clinical.result_media_removed', row.visitId, { actorId, file: row.name }), branchId: row.branchId, at: new Date().toISOString(),
+    })
+    await tx.done
+    emitChange(['result_media', 'audit_log'])
   }
 
   // Return a copy scoped to a tenant/branch without mutating this instance.

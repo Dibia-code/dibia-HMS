@@ -9,6 +9,7 @@ import { diagnosticActions, diagnosticServices } from '@/lib/diagnostics'
 import { settlement } from '@/lib/billing'
 import { naira, relativeTime } from '@/lib/format'
 import { uuid } from '@/lib/id'
+import ResultMedia from '@/features/laboratory/ResultMedia'
 import './diagnostics.css'
 
 const verifyActions = ['sign', 'release', 'amend', 'return', 'cancel']
@@ -206,6 +207,8 @@ function OrderDetail({ order, onClose }) {
         }}>{label}</Button>)}
     </div>}
     <ReleasedDiagnostic order={order} hospital={user.hospitalName} />
+    {order.visitId && <ResultMedia visitId={order.visitId} orderId={order.id}
+      editable={user.roles.includes('laboratory_technician') && order.status !== 'cancelled'} />}
     {(order.notifications || []).map((notice, index) => <p key={index}>Critical result, version {notice.version} · {notice.recipient} · {notice.channel} · {new Date(notice.at).toLocaleString('en-NG')} · {notice.acknowledgement || 'Awaiting acknowledgement'}</p>)}
     <details className="mt-3"><summary>Order history</summary>
       {order.history.map((item, index) => <p key={index}>{new Date(item.at).toLocaleString('en-NG')} · {item.name} · {item.action} {item.detail && `· ${item.detail}`}</p>)}

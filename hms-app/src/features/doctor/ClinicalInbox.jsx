@@ -5,6 +5,7 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { usePageHeader, Card, CardHead, Button, EmptyState, Field, Textarea, Pill } from '@/components'
 import './clinical.css'
+import ResultMedia from '@/features/laboratory/ResultMedia'
 import { clinicalDate } from './clinicalFormat'
 
 function InboxPageHeader({ title }) {
@@ -69,6 +70,7 @@ export default function ClinicalInbox({ laboratory = false, embeddedVisitId }) {
         <p className="text-muted">{visit.dibiaId} · {visit.visitNo}{!laboratory && ` · ${visit.admission?.ward || 'Ward pending'} / ${visit.admission?.bed || 'Bed pending'}`}</p>
         <p>{entry.author} · {clinicalDate(entry.at)}</p>
         <p>{laboratory ? entry.name : entry.fields.plan}</p>
+        {laboratory && <ResultMedia visitId={visit.id} orderId={entry.id} editable />}
         {done ? <p role="status">{done.text || 'Acknowledged'} · {done.author} · {clinicalDate(done.at)}</p> : <>
           {laboratory && <Field label="Final result" htmlFor={`result-${entry.id}`}>
             <Textarea id={`result-${entry.id}`} value={results[entry.id] || ''} onChange={(event) => setResults((previous) => ({
