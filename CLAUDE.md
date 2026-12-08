@@ -1,0 +1,106 @@
+# Dibia HMS — notes for AI agents and developers
+
+Hospital management system for i.ebbing Ltd / Dibia. Offline-first React apps with a Node backend on Supabase.
+
+## Stack
+
+| Part | Path | Tech | Runs on |
+| --- | --- | --- | --- |
+| Hospital app (staff workspaces + `/demo`) | `hms-app/` | React 18, Vite 6, React Router 6, IndexedDB (`idb`), PWA | Vercel |
+| Super Admin console | `console-app/` | React 18, Vite 6 | Vercel |
+| API | `backend/` | Node ≥22, Express, Supabase Auth + Postgres | Render (`dibia-hms-frontend-2ftu.onrender.com`) |
+| Design references | `design-prefrence/`, `docs/` | HTML/Markdown | — |
+
+No TypeScript. Imports use the `@/` alias for `hms-app/src`. No CSS framework: tokens and shared classes live in `hms-app/src/styles/`, and feature CSS sits beside its feature.
+
+## Run it
+
+```sh
+cd hms-app && npm ci && npm run dev        # http://localhost:5173 → open /demo
+cd hms-app && npm run build                # what Vercel runs (vite build → dist/)
+cd hms-app && npx eslint src               # 0 errors expected; some react-refresh warnings pre-exist
+cd hms-app && node --test tests/           # frontend unit tests (plain JS libs only)
+node --test backend/test/                  # backend ward-chart tests
+cd backend && npm ci && npm run dev        # API; needs backend/.env (see backend/README.md)
+```
+
+On Windows PowerShell, `npm.ps1` is blocked by execution policy on the owner's machine. Use `npm.cmd`.
+
+## Deployment (read before pushing)
+
+| Vercel project (team `dibia`) | URL | Source | Notes |
+| --- | --- | --- | --- |
+| **dibia-hms-demo** | https://dibia-hms-demo.vercel.app/demo | **Not connected to Git.** Prebuilt static upload via Vercel CLI | Shared with prospective clients. Browser-only; no API |
+| dibia-hms | https://dibia-hms.vercel.app | GitHub `Dibia-code/dibia-HMS`, root `hms-app`, production branch `main` | Has `/api` proxy to the Render backend |
+| dibia-hms-cpjv | https://dibia-hms-cpjv.vercel.app | Same repo, root `console-app`, branch `main` | Console |
+
+**Pushing to GitHub does not update dibia-hms-demo.** The demo currently serves branch `review/clinical-and-cashier-workflows`. To update it:
+
+```sh
+cd hms-app
+npm run build
+node scripts/prepare-demo-deploy.mjs           # dist → dist-demo, adds / → /demo redirect + SPA rewrites
+cd dist-demo
+vercel link --yes --project dibia-hms-demo --scope dibia   # first time only
+vercel deploy --prod
+```
+
+`prepare-demo-deploy.mjs` deliberately leaves out the `/api` proxy that `hms-app/vercel.json` contains. The public demo must never reach the production backend. After deploying, `https://dibia-hms-demo.vercel.app/api/health` must return 404.
+
+Git rules from the owner:
+- Push feature work only to the review branch that feeds the demo (`review/clinical-and-cashier-workflows`). Never push to, merge into or open PRs against `main` without explicit approval.
+- Remote is `https://Dibia-code@github.com/Dibia-code/dibia-HMS.git`. Push as the `Dibia-code` GitHub account. Never push through the `blackandboldenugu` account; it belongs to a separate business.
+- Commit identity used in this repo: `Dibia <dibiateam@gmail.com>`.
+- No `git reset --hard`, force pushes or branch deletion without asking.
+
+Other branches: `review/diagnostics` is one commit ahead on Diagnostics (`d8d2b74`, connects encounters to the lab scientist's Diagnostics worklist) and is **not** merged into the demo branch.
+
+## Module map (`hms-app/src`)
+
+| Area | Where | Notes |
+| --- | --- | --- |
+| Routing and guards | `router.jsx`, `auth/guards.jsx` | `guarded(path, element, perms, moduleCode)`; `/demo` → `pages/Login` role picker |
+| Roles and permissions | `auth/roles.js`, `auth/permissions.js` | Access = union of roles' permissions; per-role matrix in `ROLE-MODULE-AUDIT.md` |
+| Navigation | `components/shell/nav.js` | Sections per workspace; `demoRole` gates demo-only items |
+| Data layer | `data/repository.js`, `data/db.js`, `data/schema.js`, `data/sync.js` | IndexedDB stores, outbox sync to `/api` for live tenants |
+| Demo seed | `data/seed.js` (`hosp_demo`, patients incl. **Emeka Nnamdi** `pt_3`), `features/demo/` | Demo roles + walkthrough in `features/demo/demoData.js` |
+| Reception | `features/reception/` | Register/find patient, open visit, route to department and doctor |
+| Queue | `features/queue/` | Visit statuses: `waiting`, `with_doctor`, `at_pharmacy`, `at_cashier`, `closed` (`lib/hospital.js`) |
+| Nursing | `features/ward/WardPage.jsx` (route `nursing`), `features/nursing/OutpatientTriage.jsx` | Outpatient triage + ward shift worklist, medication rounds |
+| Doctor | `features/doctor/` (`DoctorPage`, `ClinicalVisit`, `ConsultationPrescription`, `ClinicalInbox`) | Consultations, ward rounds |
+| Laboratory | route `laboratory` → `ClinicalInbox laboratory`; route `diagnostics` → `features/diagnostics/` | Simple lab requests vs billed Diagnostics orders |
+| Pharmacy | `features/dispensing/`, `pos/`, `inventory/` … | Prescriptions arrive from the doctor |
+| Cashier | `features/cashier/` | Bills from `visit.charges` via `lib/billing.js` (`settlement`) |
+| Feedback notebook | `feedback/` | See `docs/feedback-notebook.md` |
+
+### Patient journey (demo)
+
+Reception opens visit → **Nursing** records vitals under *Outpatient triage* and hands over (`clinical.triage_handover`) → **Doctor** opens the patient from *Consultations*, writes the note, orders lab (simple request or billed Diagnostics order) and/or prescription, then signs with a next step → status moves to `at_pharmacy` / `at_cashier` (complete, follow-up and referral go to Cashier) → **Lab** releases results back to the encounter → **Cashier** collects against the bill.
+
+Clinical writes go through `repo.recordDemoClinical({ visitId, revision, actorId, action, change })`: role check, branch check, doctor assignment, optimistic revision, audit log entry. Only `hosp_demo` uses this path so far.
+
+### Data-sharing rule (do not break)
+
+History of presenting complaint and treatment plan stay private to the facility. Only presenting complaint and drug/allergy, past medical/surgical, and family and social history may go into a cross-facility patient record. `src/lib/consultationRecord.js` holds the allow-list (`CROSS_FACILITY_FIELDS`). Any future sharing path (FHIR export, network summary, referral to another facility) **must** use `crossFacilitySummary(note)`. `tests/consultationRecord.test.js` enforces this. No cross-facility sharing path exists yet.
+
+## Conventions
+
+- Copy the existing feature pattern: page component + `usePageHeader`, shared UI from `@/components` (`Card`, `CardHead`, `Field`, `Pill`, `Button`, `DataTable`, `EmptyState`), live data via `useLiveQuery(() => repo.list(store), [repo])`.
+- Money in the Diagnostics catalogue is integer kobo; visit charges and bills are naira (`naira()` in `lib/format.js`).
+- Times shown in WAT (`Africa/Lagos`); see `features/doctor/clinicalFormat.js`.
+- Demo data is fictional and stays in the visitor's browser. Don't put real patient data in seeds, docs or screenshots.
+- Keep plain-JS helpers in `src/lib/` (testable with `node --test`); components only export components (react-refresh lint rule).
+- Small, descriptive commits.
+
+## Status (8 Dec 2026)
+
+Done and live on the demo: Reception, Queue, Cashier (incl. shift close, pending transfers), Pharmacy/dispensing, Nursing ward charts and medication rounds, Diagnostics, ward rounds, and the Doctor Consultation flow (structured note, nursing triage handover, lab/Diagnostics orders, prescriptions, completion → queue status).
+
+## What's left
+
+- Merge `review/diagnostics` (`d8d2b74`) into the demo branch. Expect a conflict in `features/doctor/ClinicalVisit.jsx`, which now has both the simple lab request and the billed Diagnostics order form.
+- Clinical writes (`recordDemoClinical`) are Demo Hospital only; live tenants need Supabase tables, RLS, sync allow-lists and backend policy for consultations, triage and orders (see `ROLE-MODULE-AUDIT.md`).
+- Build the cross-facility patient record on top of `crossFacilitySummary()` only.
+- Outpatient triage has no vitals range validation or early-warning scoring yet.
+- Pre-existing console warning: duplicate React key `workstation` in `components/shell/Sidebar.jsx`.
+- Connect `dibia-hms-demo` to Git (or a dedicated branch) so deploys stop depending on manual CLI uploads.
