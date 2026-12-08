@@ -146,7 +146,7 @@ export default function DoctorPage({ ward = false }) {
                 showWard
                   ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }
                   : { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : [visit.route?.department, visit.route?.unit].filter(Boolean).join(' / ') || 'Not assigned' },
-                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{demo ? visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
+                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{demo ? !showWard && visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
                     showWard && visit.clinical?.rounds?.length ? 'Round signed' : !showWard && visit.clinical?.triage ? 'Ready for doctor' : 'Ready for review' : visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
                 ...(user.hospitalId === 'hosp_demo' ? [{

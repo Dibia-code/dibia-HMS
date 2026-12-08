@@ -118,7 +118,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       return { draft: null, consultation: note, ...(status ? { status } : {}) }
     }, round ? 'Round signed. Nursing can review the handover.' : status
       ? `Consultation signed. ${patient.fullName} moved to ${status === 'at_pharmacy' ? 'Pharmacy' : 'Cashier'} in the queue.`
-      : 'Consultation signed.')
+      : destination === 'admission' ? `Admission requested. The ward desk will place ${patient.fullName} in a ward and bed from the Queue.`
+        : 'Consultation signed.')
     if (saved) setNewRound(false)
   }
   async function order() {
@@ -220,7 +221,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
             <div className="clinical-actions">
               {!round && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Save draft</Button>}
               {round && error && unsavedRound && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Retry draft save</Button>}
-              <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : 'Sign and complete encounter'}</Button>
+              <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : form.destination === 'admission' ? 'Sign and request admission' : 'Sign and complete encounter'}</Button>
             </div>
           </> : signed && <>
             {round && visit.status !== 'closed' && <Button variant="primary" onClick={() => { setForm({}); setNewRound(true) }}>Start next round</Button>}
