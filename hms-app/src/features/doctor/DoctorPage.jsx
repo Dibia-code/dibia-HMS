@@ -109,6 +109,9 @@ export default function DoctorPage({ ward = false }) {
           <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>
             <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
+          {demo && !showWard && worklist.length > 0 && (
+            <p className="cell-sub mb-2">Click a patient or <strong>Clerk patient</strong> to write the clerking and consultation note, order tests and prescribe.</p>
+          )}
           {demo && showWard && user.roles?.includes(ROLE.DOCTOR) && (
             <a className="btn btn-quiet btn-sm mb-2" href="/ward-handoff-demo.html?view=doctor">Open fictional ward round walkthrough</a>
           )}
@@ -124,9 +127,16 @@ export default function DoctorPage({ ward = false }) {
           {worklist.length ? (
             <DataTable
               rows={worklist}
-              onRowClick={(visit) => setPatient(patientById.get(visit.patientId) || null)}
+              onRowClick={(visit) => demo && patientById.has(visit.patientId) ? setSelected(visit.id) : setPatient(patientById.get(visit.patientId) || null)}
               columns={[
                 { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
+                ...(demo ? [{
+                  key: 'open', header: 'Action',
+                  render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="primary" onClick={(event) => {
+                    event.stopPropagation()
+                    setSelected(visit.id)
+                  }}>{showWard ? 'Open ward chart' : visit.clinical?.consultation ? 'View consultation' : 'Clerk patient'}</Button>,
+                }] : []),
                 ...(demo && !showWard ? [{
                   key: 'nursing', header: 'Nursing handover',
                   render: (visit) => visit.clinical?.triage ? <div><div className="cell-strong">{vitalsSummary(visit.vitals)}</div>
@@ -147,11 +157,11 @@ export default function DoctorPage({ ward = false }) {
                   }}>{(diagnostics || []).filter((order) => order.visitId === visit.id && order.releases.length).length || ''} Diagnostics</Button>,
                 }] : []),
                 ...(demo ? [{
-                  key: 'open', header: 'Visit',
-                  render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="secondary" onClick={(event) => {
+                  key: 'record', header: 'Record',
+                  render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="quiet" onClick={(event) => {
                     event.stopPropagation()
-                    setSelected(visit.id)
-                  }}>{showWard ? 'Open ward chart' : 'Open consultation'}</Button>,
+                    setPatient(patientById.get(visit.patientId))
+                  }}>Patient record</Button>,
                 }] : showWard && user.roles?.includes(ROLE.DOCTOR) ? [{
                   key: 'open-ward', header: 'Ward chart',
                   render: (visit) => isAssigned(visit, user) && <Button size="sm" variant="secondary" onClick={(event) => {
