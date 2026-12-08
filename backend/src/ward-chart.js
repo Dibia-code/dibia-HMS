@@ -40,7 +40,30 @@ export function dutyOf(events, now) {
   return duty && Date.parse(duty.start) <= now && now < Date.parse(duty.end) ? duty : null
 }
 
-export function wardAccess({ visit, events, actor, eligibleIds, now }) {
+// Who may hold ward duty. Registered nurses with a verified licence always may. Many Nigerian
+// facilities have no RN on a shift, so unless the facility chooses "RN only" (wardCover: 'rn_only'),
+// doctors and nursing-support staff (nurse accounts without a verified licence: auxiliary nurses,
+// CHEWs) may also cover. Every entry records which kind of cover wrote it.
+export const COVER_LABELS = { rn: 'Registered nurse', doctor: 'Doctor (ward cover)', support: 'Nursing support' }
+
+// staff: [{ id, roles, verified }]. policy: 'flexible' (default) or 'rn_only'.
+export function buildCoverKinds(staff, policy = 'flexible') {
+  const kinds = new Map()
+  for (const person of staff) {
+    if (person.roles?.includes('nurse') && person.verified) kinds.set(person.id, 'rn')
+    else if (policy === 'rn_only') continue
+    else if (person.roles?.includes('doctor')) kinds.set(person.id, 'doctor')
+    else if (person.roles?.includes('nurse')) kinds.set(person.id, 'support')
+  }
+  return kinds
+}
+
+export function coverKinds({ eligibleIds, coverKinds: kinds }) {
+  return kinds || new Map([...(eligibleIds || [])].map((id) => [id, 'rn']))
+}
+
+export function wardAccess({ visit, events, actor, eligibleIds, coverKinds: kinds, now }) {
+  const cover = coverKinds({ eligibleIds, coverKinds: kinds })
   const recordedDuty = dutyOf(events, now)
   const duty = recordedDuty?.ward === visit.admission?.ward ? recordedDuty : null
   const offer = events.findLast((event) => event.kind === 'offer')
@@ -48,14 +71,17 @@ export function wardAccess({ visit, events, actor, eligibleIds, now }) {
   const doctor = inBranch && actor.roles.includes('doctor') &&
     [actor.id, ...(actor.staffIds || [])].includes(visit.route?.doctorId || visit.clinicianId)
   const active = isCurrentAdmission(visit)
-  const covered = active && Boolean(duty && eligibleIds.has(duty.staffId))
+  const covered = active && Boolean(duty && cover.has(duty.staffId))
   const nurse = active && inBranch && covered && duty.staffId === actor.id
-  const incoming = active && inBranch && eligibleIds.has(actor.id) && offer?.staffId === actor.id && offer.ward === visit.admission?.ward &&
+  const incoming = active && inBranch && cover.has(actor.id) && offer?.staffId === actor.id && offer.ward === visit.admission?.ward &&
     Date.parse(offer.start) <= now && now < Date.parse(offer.end) &&
     !events.some((entry) => entry.kind === 'duty' && entry.offerId === offer.id)
   const desk = active && inBranch && actor.desk
   const manager = active && inBranch && actor.manager
-  return { doctor, nurse, incoming, desk, manager, covered, duty, offer }
+  // On a coverage gap, anyone permitted to cover may take duty themselves (no RN needed to hand over).
+  const canTakeDuty = active && inBranch && !covered && Boolean(visit.admission?.ward) && cover.has(actor.id)
+  const coverKind = nurse ? cover.get(actor.id) : null
+  return { doctor, nurse, incoming, desk, manager, covered, duty, offer, canTakeDuty, coverKind, actorCover: cover.get(actor.id) || null }
 }
 
 export function activeOrders(events) {
@@ -66,7 +92,7 @@ export function activeOrders(events) {
 }
 
 export function wardChart(visit, events, access) {
-  const { doctor, nurse, incoming, desk, manager, covered } = access
+  const { doctor, nurse, incoming, desk, manager, covered, canTakeDuty, coverKind, actorCover } = access
   const clinical = doctor || nurse
   const shownEvents = clinical ? events : events
     .filter((entry) => ['duty', 'offer', 'escalation', 'support-note'].includes(entry.kind))
@@ -79,23 +105,25 @@ export function wardChart(visit, events, access) {
     allergies: clinical ? visit.allergies : undefined,
     initialObservation: clinical ? visit.vitals : undefined,
     events: shownEvents,
-    access: { doctor, nurse, incoming, desk, manager, covered },
+    access: { doctor, nurse, incoming, desk, manager, covered, canTakeDuty: Boolean(canTakeDuty), coverKind: coverKind || null, actorCover: actorCover || null },
   }
 }
 
-export function chartEvent({ request, actor, visit, events, eligibleIds, now, medicationEnabled }) {
-  const { doctor, nurse, incoming, desk, manager, covered, duty, offer } = wardAccess({ visit, events, actor, eligibleIds, now })
+export function chartEvent({ request, actor, visit, events, eligibleIds, coverKinds: kinds, now, medicationEnabled }) {
+  const cover = coverKinds({ eligibleIds, coverKinds: kinds })
+  const { doctor, nurse, incoming, desk, manager, covered, duty, offer, canTakeDuty } = wardAccess({ visit, events, actor, eligibleIds, coverKinds: cover, now })
   const { kind, id } = request
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id || '')) fail('Invalid request identifier.')
-  if (!(doctor || nurse || incoming || desk || manager)) fail('Current patient assignment is required.', 403)
+  if (!(doctor || nurse || incoming || desk || manager || canTakeDuty)) fail('Current patient assignment is required.', 403)
   const prior = events.find((event) => event.id === id)
   if (prior) {
-    if (prior.actorId !== actor.id || prior.kind !== kind) fail('Request identifier is in use.', 409)
+    if (prior.actorId !== actor.id || (prior.requestKind || prior.kind) !== kind) fail('Request identifier is in use.', 409)
     return prior
   }
   if (!isCurrentAdmission(visit)) fail('This admission is closed.', 409)
   const at = new Date(now).toISOString()
-  const authorRole = doctor ? 'Doctor' : nurse || incoming ? 'Registered nurse' : desk ? 'Ward support' : 'Duty manager'
+  const onDutyRole = COVER_LABELS[cover.get(actor.id)] || COVER_LABELS.rn
+  const authorRole = nurse || incoming ? onDutyRole : doctor ? 'Doctor' : desk ? 'Ward support' : 'Duty manager'
   const stamp = { id, kind, actorId: actor.id, author: actor.name, authorRole, enteredAt: at }
   const permitted = (allowed) => { if (!allowed) fail('Your current duty and role do not permit this action.', 403) }
   const actual = () => {
@@ -112,13 +140,23 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, now, me
       const start = timestamp(request.start)
       const end = timestamp(request.end)
       requireValue(Date.parse(end) > Math.max(now, Date.parse(start)), 'Enter a shift end after its start and the current time.')
-      requireValue(eligibleIds.has(request.staffId), 'Select a nurse with a current verified licence in this branch.')
+      requireValue(cover.has(request.staffId), 'Select a staff member who may cover the ward in this branch.')
       requireValue(visit.admission.ward, 'Record the ward placement before offering nursing duty.')
-      return { ...stamp, ward: visit.admission.ward, staffId: request.staffId, start, end, note: content(request.note, 'handover instructions') }
+      return { ...stamp, ward: visit.admission.ward, staffId: request.staffId, coverKind: cover.get(request.staffId), start, end, note: content(request.note, 'handover instructions') }
     }
     case 'duty':
       permitted(incoming && offer.id === request.offerId)
-      return { ...stamp, ward: offer.ward, staffId: actor.id, start: at, end: offer.end, offerId: offer.id }
+      return { ...stamp, ward: offer.ward, staffId: actor.id, coverKind: cover.get(actor.id), start: at, end: offer.end, offerId: offer.id }
+    case 'take-duty': {
+      permitted(canTakeDuty)
+      const end = timestamp(request.end)
+      requireValue(Date.parse(end) > now && Date.parse(end) - now <= day, 'Enter a shift end within the next 24 hours.')
+      const kind = cover.get(actor.id)
+      // Nursing support works under a named supervising doctor or nurse.
+      const supervisor = kind === 'support' ? content(request.supervisor, 'the supervising doctor or nurse') : undefined
+      return { ...stamp, authorRole: onDutyRole, kind: 'duty', requestKind: 'take-duty', ward: visit.admission.ward, staffId: actor.id, coverKind: kind,
+        start: at, end, supervisor, note: request.note ? content(request.note, 'notes') : undefined }
+    }
     case 'escalation':
       permitted(!covered && (desk || manager || doctor))
       return { ...stamp, note: content(request.note, 'the duty lead contacted and action taken') }
