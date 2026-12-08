@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo \"Dependencies are installed by the build step (hms-app)\"",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "git": { "deploymentEnabled": { "main": false } },
+  "headers": [
+    { "source": "/build-info.json", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] }
+  ],
+  "rewrites": [
+    { "source": "/:path((?!api/).*)", "destination": "/index.html" }
+  ]
+}

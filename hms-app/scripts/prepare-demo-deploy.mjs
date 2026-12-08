@@ -1,17 +1,20 @@
 // Prepares the static bundle served at https://dibia-hms-demo.vercel.app.
 //
-// The `dibia-hms-demo` Vercel project is NOT connected to GitHub: it serves a prebuilt
-// copy of hms-app/dist uploaded with the Vercel CLI. This script copies a fresh build into
-// dist-demo/, makes `/` open the role picker at `/demo`, and adds the SPA rewrites.
+// Normal path: the `dibia-hms-demo` Vercel project builds from GitHub with root directory
+// `demo-site/`, whose build runs this script with `--out ../demo-site/dist`. demo-site/vercel.json
+// holds the SPA rewrites (and no /api proxy).
 //
+// Manual fallback (no --out): copies dist into dist-demo/ with its own vercel.json, for
 //   npm run build && node scripts/prepare-demo-deploy.mjs
 //   cd dist-demo && vercel link --yes --project dibia-hms-demo --scope dibia && vercel deploy --prod
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const app = fileURLToPath(new URL('..', import.meta.url))
 const dist = `${app}dist`
-const out = `${app}dist-demo`
+const outFlag = process.argv.indexOf('--out')
+const out = outFlag > -1 ? resolve(app, process.argv[outFlag + 1]) : `${app}dist-demo`
 if (!existsSync(`${dist}/index.html`)) throw new Error('Run `npm run build` first: dist/index.html is missing.')
 
 // Keep the Vercel project link (dist-demo/.vercel) between runs.
@@ -32,7 +35,7 @@ if (!html.includes(redirect)) {
 // The public demo is browser-only: fictional Demo Hospital data stays in each visitor's
 // IndexedDB. Deliberately do NOT copy hms-app/vercel.json, whose /api rewrite points at the
 // production backend (Supabase). /api/* must stay a 404 on the demo.
-writeFileSync(`${out}/vercel.json`, `${JSON.stringify({
+if (outFlag === -1) writeFileSync(`${out}/vercel.json`, `${JSON.stringify({
   $schema: 'https://openapi.vercel.sh/vercel.json',
   headers: [{ source: '/build-info.json', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] }],
   rewrites: [{ source: '/:path((?!api/).*)', destination: '/index.html' }],
