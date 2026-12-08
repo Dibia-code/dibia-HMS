@@ -30,22 +30,15 @@ On Windows PowerShell, `npm.ps1` is blocked by execution policy on the owner's m
 
 | Vercel project (team `dibia`) | URL | Source | Notes |
 | --- | --- | --- | --- |
-| **dibia-hms-demo** | https://dibia-hms-demo.vercel.app/demo | **Not connected to Git.** Prebuilt static upload via Vercel CLI | Shared with prospective clients. Browser-only; no API |
+| **dibia-hms-demo** | https://dibia-hms-demo.vercel.app/demo | GitHub `Dibia-code/dibia-HMS`, root **`demo-site/`**, production branch **`review/clinical-and-cashier-workflows`** | Shared with prospective clients. Browser-only; no API |
 | dibia-hms | https://dibia-hms.vercel.app | GitHub `Dibia-code/dibia-HMS`, root `hms-app`, production branch `main` | Has `/api` proxy to the Render backend |
 | dibia-hms-cpjv | https://dibia-hms-cpjv.vercel.app | Same repo, root `console-app`, branch `main` | Console |
 
-**Pushing to GitHub does not update dibia-hms-demo.** The demo currently serves branch `review/clinical-and-cashier-workflows`. To update it:
+**Pushing to `review/clinical-and-cashier-workflows` redeploys the demo** (about 1–2 minutes). `demo-site/` builds `hms-app` and runs `hms-app/scripts/prepare-demo-deploy.mjs --out ../demo-site/dist` (adds the `/` → `/demo` redirect). `demo-site/vercel.json` deliberately has no `/api` proxy, unlike `hms-app/vercel.json`. The public demo must never reach the production backend: after each deploy, `https://dibia-hms-demo.vercel.app/api/health` must return 404. Deploys from `main` are disabled for this project.
 
-```sh
-cd hms-app
-npm run build
-node scripts/prepare-demo-deploy.mjs           # dist → dist-demo, adds / → /demo redirect + SPA rewrites
-cd dist-demo
-vercel link --yes --project dibia-hms-demo --scope dibia   # first time only
-vercel deploy --prod
-```
+Manual fallback (CLI upload, only if Git deploys break): `cd hms-app && npm run build && node scripts/prepare-demo-deploy.mjs && cd dist-demo && vercel deploy --prod`.
 
-`prepare-demo-deploy.mjs` deliberately leaves out the `/api` proxy that `hms-app/vercel.json` contains. The public demo must never reach the production backend. After deploying, `https://dibia-hms-demo.vercel.app/api/health` must return 404. The app is a PWA (`registerType: 'prompt'`): first-time visitors get the new build at once, and returning visitors see an "A new Dibia update is ready → Update" banner (`components/PwaUpdatePrompt.jsx`) until they click it.
+The app is a PWA (`registerType: 'prompt'`): first-time visitors get the new build at once, and returning visitors see an "A new Dibia update is ready → Update" banner (`components/PwaUpdatePrompt.jsx`) until they click it.
 
 Git rules from the owner:
 - Push feature work only to the review branch that feeds the demo (`review/clinical-and-cashier-workflows`). Never push to, merge into or open PRs against `main` without explicit approval.
@@ -61,21 +54,21 @@ Other branches: `review/diagnostics` is one commit ahead on Diagnostics (`d8d2b7
 | --- | --- | --- |
 | Routing and guards | `router.jsx`, `auth/guards.jsx` | `guarded(path, element, perms, moduleCode)`; `/demo` → `pages/Login` role picker |
 | Roles and permissions | `auth/roles.js`, `auth/permissions.js` | Access = union of roles' permissions; per-role matrix in `ROLE-MODULE-AUDIT.md` |
-| Navigation | `components/shell/nav.js` | Sections per workspace; `demoRole` gates demo-only items |
+| Navigation | `components/shell/nav.js` | One sidebar section per department (Reception, Doctors, Nursing, Laboratory, Cashier, Pharmacy, Admin); `demoRole` gates demo-only items |
 | Data layer | `data/repository.js`, `data/db.js`, `data/schema.js`, `data/sync.js` | IndexedDB stores, outbox sync to `/api` for live tenants |
 | Demo seed | `data/seed.js` (`hosp_demo`, patients incl. **Emeka Nnamdi** `pt_3`), `features/demo/` | Demo roles + walkthrough in `features/demo/demoData.js` |
 | Reception | `features/reception/` | Register/find patient, open visit, route to department and doctor |
 | Queue | `features/queue/` | Visit statuses: `waiting`, `with_doctor`, `at_pharmacy`, `at_cashier`, `closed` (`lib/hospital.js`) |
 | Nursing | `features/ward/WardPage.jsx` (route `nursing`), `features/nursing/OutpatientTriage.jsx` | Outpatient triage + ward shift worklist, medication rounds |
 | Doctor | `features/doctor/` (`DoctorPage`, `ClinicalVisit`, `ConsultationPrescription`, `ClinicalInbox`) | Consultations, ward rounds |
-| Laboratory | route `laboratory` → `ClinicalInbox laboratory`; route `diagnostics` → `features/diagnostics/` | Simple lab requests vs billed Diagnostics orders |
+| Laboratory | route `laboratory` → `ClinicalInbox laboratory`; route `diagnostics` → `features/diagnostics/`; `features/laboratory/ResultMedia.jsx` | Simple lab requests vs billed Diagnostics orders. Lab attaches result photos/videos (store `result_media`, Demo Hospital only, Blobs in the browser; limits in `lib/resultMedia.js`) |
 | Pharmacy | `features/dispensing/`, `pos/`, `inventory/` … | Prescriptions arrive from the doctor |
 | Cashier | `features/cashier/` | Bills from `visit.charges` via `lib/billing.js` (`settlement`) |
 | Feedback notebook | `feedback/` | See `docs/feedback-notebook.md` |
 
 ### Patient journey (demo)
 
-Reception opens visit → **Nursing** records vitals under *Outpatient triage* and hands over (`clinical.triage_handover`) → **Doctor** opens the patient from *Consultations*, writes the note, orders lab (simple request or billed Diagnostics order) and/or prescription, then signs with a next step → status moves to `at_pharmacy` / `at_cashier` (complete, follow-up and referral go to Cashier) → **Lab** releases results back to the encounter → **Cashier** collects against the bill.
+Reception opens visit → **Nursing** records vitals under *Outpatient triage* and hands over (`clinical.triage_handover`) → **Doctor** clicks the patient (or *Clerk patient*) in *Doctors → Consultations*, writes the note, orders lab (simple request or billed Diagnostics order) and/or prescription, then signs with a next step → status moves to `at_pharmacy` / `at_cashier` (complete, follow-up and referral go to Cashier) → **Lab** releases results back to the encounter → **Cashier** collects against the bill.
 
 Clinical writes go through `repo.recordDemoClinical({ visitId, revision, actorId, action, change })`: role check, branch check, doctor assignment, optimistic revision, audit log entry. Only `hosp_demo` uses this path so far.
 
@@ -102,5 +95,6 @@ Done and live on the demo: Reception, Queue, Cashier (incl. shift close, pending
 - Clinical writes (`recordDemoClinical`) are Demo Hospital only; live tenants need Supabase tables, RLS, sync allow-lists and backend policy for consultations, triage and orders (see `ROLE-MODULE-AUDIT.md`).
 - Build the cross-facility patient record on top of `crossFacilitySummary()` only.
 - Outpatient triage has no vitals range validation or early-warning scoring yet.
-- Pre-existing console warning: duplicate React key `workstation` in `components/shell/Sidebar.jsx`.
-- Connect `dibia-hms-demo` to Git (or a dedicated branch) so deploys stop depending on manual CLI uploads.
+- Many buttons use `variant="secondary"`, but there is no `.btn-secondary` style, so they render unstyled. Use `ghost` or add the style.
+- Live (non-demo) result media upload needs backend storage (Supabase Storage) and RLS.
+- The demo has no wards configured; add them in Nursing → Ward settings, or seed a sample ward.
