@@ -1055,3 +1055,17 @@ table.data tr.row-info { --row-status: var(--pharm); }
 .modal:focus { outline: none; }
 
 .modal.xl { max-width: 980px; }
+
+/* Demo role switcher in the app header */
+.demo-role-switcher { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.demo-role-switcher span { opacity: 0.85; }
+.demo-role-switcher select {
+  appearance: none; -webkit-appearance: none;
+  font: inherit; font-weight: 600; color: inherit;
+  background: rgba(255, 255, 255, 0.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px;
+  padding: 6px 28px 6px 10px; cursor: pointer; max-width: 190px;
+}
+.demo-role-switcher select option { color: #1a1a1a; }
+.demo-role-switcher select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 767px) { .demo-role-switcher span { display: none; } .demo-role-switcher select { max-width: 140px; } }

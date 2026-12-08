@@ -26,3 +26,17 @@ export const DEMO_TOUR = [
   { title: 'Review bills and payments', detail: 'Use the cashier workspace to review bills and sample payment records.', role: 'st_h_cash', route: 'cashier', action: 'Open cashier' },
   { title: 'Explore reports', detail: 'Return to the admin role and review operational reports.', role: 'st_h_admin', route: 'reports', action: 'Open reports' },
 ]
+
+// The last demo role picked, so the role picker and switcher start there next time.
+const LAST_ROLE_KEY = 'dibia.demo.lastRole'
+export function rememberDemoRole(roleId) {
+  try { localStorage.setItem(LAST_ROLE_KEY, roleId) } catch { /* private mode */ }
+}
+export function lastDemoRole() {
+  try {
+    const id = localStorage.getItem(LAST_ROLE_KEY)
+    return DEMO_ROLES.some((role) => role.id === id) ? id : DEMO_ROLES[0].id
+  } catch {
+    return DEMO_ROLES[0].id
+  }
+}

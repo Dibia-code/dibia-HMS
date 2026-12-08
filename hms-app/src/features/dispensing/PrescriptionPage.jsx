@@ -11,6 +11,7 @@ import { settlement } from '@/lib/billing'
 import { checkFlags, medicationAlerts } from '@/lib/interactions'
 import { activeMedicines } from '@/lib/activeMedicines'
 import { naira, formatDate, formatDateTime } from '@/lib/format'
+import { encounterDiagnosis } from '@/lib/consultationRecord'
 import { ApprovalModal } from './ApprovalModal'
 import { LabelSheet } from './LabelSheet'
 import { DispensingSummary } from './DispensingSummary'
@@ -247,6 +248,7 @@ export default function PrescriptionPage() {
             <div className="fw-600" style={{ fontSize: 18 }}>{rx.patientName}</div>
             <div className="text-muted">{rx.dibiaId} · Visit {rx.visitNo}</div>
             <div className="text-muted">Prescribed by {rx.prescriber || 'not recorded'} · {formatDateTime(rx.createdAt)}</div>
+            {rx.source !== 'external' && <div><strong>Working diagnosis:</strong> {encounterDiagnosis(visit?.clinical, rx.encounterId) || 'Not recorded'}</div>}
             {!!rx.acknowledgedAlerts?.length && <div className="text-muted">Prescriber reviewed {rx.acknowledgedAlerts.length} safety alert{rx.acknowledgedAlerts.length === 1 ? '' : 's'} before sending. Check them below.</div>}
           </div>
           <div className="row">

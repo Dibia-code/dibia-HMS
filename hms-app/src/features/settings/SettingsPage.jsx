@@ -11,12 +11,12 @@ import WorkplaceSettings from './WorkplaceSettings'
 import { connectScanner, connectUsb, disconnectHardware, getHardwareConfig, openCashDrawer, printBarcodeLabels, printReceiptToUsb, restoreHardwareConnections, setLabelProtocol } from '@/lib/hardware'
 
 const TABS = [
-  { key: 'billing', label: 'Billing' },
+  { key: 'billing', label: 'Billing and VAT' },
   { key: 'hospital', label: 'Hospital' },
   { key: 'workplace', label: 'Workplace' },
   { key: 'hardware', label: 'Hardware' },
   { key: 'barcode', label: 'Barcode' },
-  { key: 'receipt', label: 'Receipt & Tax' },
+  { key: 'receipt', label: 'Receipt' },
   { key: 'catpay', label: 'Categories & Payments' },
 ]
 
@@ -56,7 +56,12 @@ export default function SettingsPage() {
   const { user, can } = useAuth()
   const canManage = can(PERM.SETTINGS_MANAGE)
 
-  const [tab, setTab] = useState('hardware')
+  // Admins land on Billing and VAT; ?tab=<key> opens a specific tab.
+  const [tab, setTab] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    if (TABS.some((item) => item.key === requested) && (canManage || !['billing', 'hospital', 'workplace'].includes(requested))) return requested
+    return canManage ? 'billing' : 'hardware'
+  })
 
   // Each flag shows/hides that block on the printed receipt — the toggle model
   // carried over from the original design, extended with the new fields.
@@ -71,7 +76,6 @@ export default function SettingsPage() {
     autoPrint: false, // skip the print prompt after each sale
   })
   const [footer, setFooter] = useState('Thank you for your patronage. Goods sold in good condition are not returnable.')
-  const [vatRate, setVatRate] = useState('7.5')
   const [pay, setPay] = useState({ cash: true, transfer: true, credit: true })
   const [sampleMethod, setSampleMethod] = useState('cash')
   const [hardware, setHardware] = useState(() => ({ ...getHardwareConfig(), connected: {} }))
@@ -126,16 +130,16 @@ export default function SettingsPage() {
   const disconnectDevice = (key) => runHardwareAction(key, () => disconnectHardware(key), `${DEVICES.find((device) => device.key === key)?.name} disconnected`)
 
   // ---- receipt preview maths ----
-  const rate = Number(vatRate) || 0
+  // The sample items are medicines, which are zero-rated (lib/tax.js), so the preview shows ₦0 VAT.
   const subtotal = SAMPLE_ITEMS.reduce((s, it) => s + it.qty * it.price, 0)
-  const vatAmt = receipt.vat ? (subtotal * rate) / 100 : 0
+  const vatAmt = 0
   const total = subtotal + vatAmt
   const tendered = Math.max(1000, Math.ceil(total / 500) * 500)
   const change = tendered - total
   const activeMethod = pay[sampleMethod] ? sampleMethod : (METHODS.find((m) => pay[m.key])?.key || 'cash')
   const now = new Date()
 
-  const receiptText = () => [bizView.name || 'Your Hospital', bizView.address, bizView.phone, bizView.email, '', 'Receipt: SALE-7F3K9', `Date: ${formatDateTime(now)}`, `Served by: ${user?.name || 'Cashier'}`, '', ...SAMPLE_ITEMS.map((it) => `${it.name} x${it.qty}  ${naira(it.qty * it.price)}`), '', `Subtotal: ${naira(subtotal)}`, ...(receipt.vat ? [`VAT (${rate}%): ${naira(vatAmt)}`] : []), `TOTAL: ${naira(total)}`, `Payment: ${METHOD_LABEL[activeMethod]}`, ...(activeMethod === 'cash' && receipt.tendered ? [`Tendered: ${naira(tendered)}`, `Change: ${naira(change)}`] : []), '', footer].filter((line) => line !== null && line !== undefined).join('\n')
+  const receiptText = () => [bizView.name || 'Your Hospital', bizView.address, bizView.phone, bizView.email, '', 'Receipt: SALE-7F3K9', `Date: ${formatDateTime(now)}`, `Served by: ${user?.name || 'Cashier'}`, '', ...SAMPLE_ITEMS.map((it) => `${it.name} x${it.qty}  ${naira(it.qty * it.price)}`), '', `Subtotal: ${naira(subtotal)}`, ...(receipt.vat ? [`VAT (zero-rated items): ${naira(vatAmt)}`] : []), `TOTAL: ${naira(total)}`, `Payment: ${METHOD_LABEL[activeMethod]}`, ...(activeMethod === 'cash' && receipt.tendered ? [`Tendered: ${naira(tendered)}`, `Change: ${naira(change)}`] : []), '', footer].filter((line) => line !== null && line !== undefined).join('\n')
   const printTest = () => {
     if (hardware.connected?.printer || getHardwareConfig().printer) {
       runHardwareAction('printer', () => printReceiptToUsb(receiptText()), 'Test receipt sent to receipt printer')
@@ -259,9 +263,10 @@ export default function SettingsPage() {
                 <Switch checked={receipt.autoPrint} onChange={(v) => setReceipt((r) => ({ ...r, autoPrint: v }))} />
               </div>
 
-              <Field className="mt-2" label="VAT rate (%)" htmlFor="vat" hint="Nigeria standard rate is 7.5%.">
-                <Input id="vat" type="number" min="0" step="0.5" value={vatRate} onChange={(e) => setVatRate(e.target.value)} style={{ maxWidth: 140 }} />
-              </Field>
+              <div className="toggle-row mt-2">
+                <div><div className="tname">VAT rate and rules</div><div className="tsub">Set in Billing and VAT. Medicines and medical services are zero-rated; only standard-rated items carry VAT.</div></div>
+                {canManage && <Button size="sm" variant="secondary" onClick={() => setTab('billing')}>Open VAT settings</Button>}
+              </div>
               <Field label="Footer message" htmlFor="rc-footer">
                 <Input id="rc-footer" value={footer} onChange={(e) => setFooter(e.target.value)} placeholder="Thank you for your patronage" />
               </Field>
@@ -319,7 +324,7 @@ export default function SettingsPage() {
               ))}
               <hr />
               <div className="rl"><span>Subtotal</span><span>{naira(subtotal)}</span></div>
-              {receipt.vat && <div className="rl"><span>VAT ({rate}%)</span><span>{naira(vatAmt)}</span></div>}
+              {receipt.vat && <div className="rl"><span>VAT (zero-rated items)</span><span>{naira(vatAmt)}</span></div>}
               <div className="rl" style={{ fontWeight: 700 }}><span>Total</span><span>{naira(total)}</span></div>
               {receipt.method && (
                 <>

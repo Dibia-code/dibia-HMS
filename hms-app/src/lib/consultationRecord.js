@@ -46,8 +46,41 @@ export function missingRequired(fields = {}) {
     .map(({ label }) => label)
 }
 
+// Orders (prescription, lab, billed investigation) need at least the reason for the visit and a
+// working diagnosis or assessment. Returns { fieldKey: message } for each missing field.
+export function orderBlockers(fields = {}, round = false) {
+  const has = (key) => Boolean(String(fields[key] || '').trim())
+  const errors = {}
+  if (round) {
+    if (!has('reason')) errors.reason = 'Enter the reason for review before ordering.'
+    if (!has('workingDiagnosis') && !has('assessment')) errors.workingDiagnosis = 'Enter a working diagnosis or assessment before ordering.'
+  } else {
+    if (!has('presentingComplaint')) errors.presentingComplaint = 'Enter the presenting complaint (reason for the visit) before ordering.'
+    if (!has('diagnosis')) errors.diagnosis = 'Enter a working diagnosis or assessment before ordering.'
+  }
+  return errors
+}
+
+// A visit cannot be closed as completed (discharged) while the doctor's note is an unsigned draft.
+export function unsignedNoteBlocksClose(visit, reason) {
+  if (reason !== 'discharged') return ''
+  const clinical = visit?.clinical || {}
+  if (clinical.draft && !clinical.consultation) return 'The consultation note is still an unsigned draft. The doctor must sign it before the visit is completed.'
+  if (clinical.roundDraft) return 'A ward round note is still an unsigned draft. The doctor must sign it before discharge.'
+  return ''
+}
+
 export function consultationDiagnosis(fields = {}) {
   return fields.diagnosis || fields.finalDiagnosis || fields.workingDiagnosis || ''
+}
+
+// The working diagnosis behind a prescription: its own encounter (consultation, round or draft),
+// else the visit's signed consultation. Shown to the pharmacist; it stays within this facility.
+export function encounterDiagnosis(clinical, encounterId) {
+  if (!clinical) return ''
+  const notes = [clinical.consultation, clinical.draft, clinical.roundDraft, ...(clinical.rounds || [])].filter(Boolean)
+  const linked = encounterId && notes.find((note) => note.id === encounterId)
+  return consultationDiagnosis(linked?.fields) || consultationDiagnosis(clinical.consultation?.fields)
 }
 
 export function isCrossFacilityField(key) {

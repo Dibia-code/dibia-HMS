@@ -53,3 +53,20 @@ test('older notes still display their legacy fields', () => {
   const entries = consultationEntries({ reason: 'Cough', assessment: 'Viral', plan: 'Fluids' })
   assert.deepEqual(entries.map((entry) => entry.label), ['Reason for visit', 'Assessment', 'Plan and instructions'])
 })
+
+test('orders need a reason for the visit and a working diagnosis', async () => {
+  const { orderBlockers } = await import('../src/lib/consultationRecord.js')
+  assert.deepEqual(Object.keys(orderBlockers({})), ['presentingComplaint', 'diagnosis'])
+  assert.deepEqual(orderBlockers({ presentingComplaint: 'Fever', diagnosis: 'Malaria' }), {})
+  assert.deepEqual(Object.keys(orderBlockers({ reason: 'Review' }, true)), ['workingDiagnosis'])
+  assert.deepEqual(orderBlockers({ reason: 'Review', assessment: 'Improving' }, true), {})
+})
+
+test('a visit cannot be completed while the doctor note is an unsigned draft', async () => {
+  const { unsignedNoteBlocksClose, encounterDiagnosis } = await import('../src/lib/consultationRecord.js')
+  const draft = { clinical: { draft: { id: 'd1', fields: { diagnosis: 'Malaria' } } } }
+  assert.match(unsignedNoteBlocksClose(draft, 'discharged'), /unsigned/)
+  assert.equal(unsignedNoteBlocksClose(draft, 'left'), '')
+  assert.equal(unsignedNoteBlocksClose({ clinical: { consultation: { id: 'c1' } } }, 'discharged'), '')
+  assert.equal(encounterDiagnosis(draft.clinical, 'd1'), 'Malaria')
+})

@@ -6,8 +6,9 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useHospital } from '@/hooks/useHospital'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import {
-  useToast, usePageHeader, Card, Button, SectionLabel, SearchScanBar, PayToggle, Select, EmptyState,
+  useToast, usePageHeader, Card, Button, SectionLabel, SearchScanBar, PayToggle, Select, EmptyState, Input,
 } from '@/components'
+import { productTaxClass, vatBreakdown } from '@/lib/tax'
 import { naira } from '@/lib/format'
 import { summarise } from '@/lib/stock'
 import { refCode } from '@/lib/id'
@@ -30,7 +31,9 @@ export default function PosPage() {
   const [cart, setCart] = useState([]) // [{ productId, name, price, qty, rx, stock }]
   const [payment, setPayment] = useState('cash')
   const [customerId, setCustomerId] = useState('')
+  const [walkIn, setWalkIn] = useState({ name: '', phone: '' })
   const [busy, setBusy] = useState(false)
+  const [rxBlocked, setRxBlocked] = useState(null)
   const canManageInventory = can(PERM.INVENTORY_MANAGE)
 
   const { data: rawProducts } = useLiveQuery(() => repo.list('products'), [repo])
@@ -66,13 +69,16 @@ export default function PosPage() {
 
   const inCart = useMemo(() => new Map(cart.map((l) => [l.productId, l])), [cart])
   const subtotal = cart.reduce((s, l) => s + l.price * l.qty, 0)
+  // VAT only on standard-rated items (e.g. non-medical retail goods); medicines are zero-rated.
+  const tax = vatBreakdown(cart.map((l) => ({ amount: l.price * l.qty, taxClass: l.taxClass || 'zero_rated' })), config.vat)
+  const total = tax.vatMode === 'inclusive' ? subtotal : Math.round((subtotal + tax.vat) * 100) / 100
   const requiresCustomer = payment === 'credit'
   const pharmacyStaff = (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const collectionBlocked = !config.pharmacyCollectPayments && pharmacyStaff && !can(PERM.SETTINGS_MANAGE)
 
   function addToCart(p) {
     if (p.rx || p.controlled) {
-      toast.error('Use Dispensing for prescription-only and controlled medicines.')
+      setRxBlocked(p)
       return
     }
     if (p.quantity <= 0) return
@@ -85,7 +91,7 @@ export default function PosPage() {
         }
         return prev.map((l) => (l.productId === p.id ? { ...l, qty: l.qty + 1 } : l))
       }
-      return [...prev, { productId: p.id, name: p.name, price: p.price, qty: 1, stock: p.quantity }]
+      return [...prev, { productId: p.id, name: p.name, price: p.price, qty: 1, stock: p.quantity, taxClass: productTaxClass(p) }]
     })
   }
 
@@ -124,17 +130,22 @@ export default function PosPage() {
       const customer = (customers || []).find((c) => c.id === customerId)
       const saved = await repo.recordSale({
         reference: refCode('SALE'),
-        items: cart.map((l) => ({ productId: l.productId, name: l.name, qty: l.qty, price: l.price, lineTotal: l.price * l.qty })),
+        items: cart.map((l) => ({ productId: l.productId, name: l.name, qty: l.qty, price: l.price, lineTotal: l.price * l.qty, taxClass: l.taxClass || 'zero_rated' })),
         subtotal,
-        total: subtotal,
+        vat: tax.vat, vatRate: tax.vatRate, vatMode: tax.vatMode, byClass: tax.byClass,
+        total,
         payment,
+        // Walk-in customers need not be hospital patients; name and phone are optional.
+        walkIn: true,
         customerId: customerId || null,
-        customerName: customer?.name || null,
+        customerName: customer?.name || walkIn.name.trim() || null,
+        customerPhone: walkIn.phone.trim() || null,
         cashierId: user.userId,
         cashierName: user.name,
       })
       toast.success(`Sale ${saved.reference} · ${naira(saved.total)} recorded`)
       setCart([])
+      setWalkIn({ name: '', phone: '' })
       setPayment('cash')
       setCustomerId('')
       setQuery('')
@@ -222,8 +233,15 @@ export default function PosPage() {
         )}
 
         <div className="cart-total-row"><span>Subtotal</span><span>{naira(subtotal)}</span></div>
-        <div className="cart-total-row"><span>VAT (included)</span><span>—</span></div>
-        <div className="cart-total-row grand"><span>Total</span><span>{naira(subtotal)}</span></div>
+        <div className="cart-total-row"><span>{tax.vat > 0 ? `VAT (${tax.vatRate}% on ${naira(tax.byClass.standard)} standard-rated)` : 'VAT (medicines are zero-rated)'}</span><span>{naira(tax.vat)}</span></div>
+        <div className="cart-total-row grand"><span>Total</span><span>{naira(total)}</span></div>
+
+        <SectionLabel style={{ marginTop: 16 }}>Walk-in customer (optional)</SectionLabel>
+        <p className="text-muted" style={{ margin: '0 0 8px' }}>No hospital registration needed. The sale counts as pharmacy revenue.</p>
+        <div className="row" style={{ gap: 8 }}>
+          <Input aria-label="Customer name" placeholder="Name" value={walkIn.name} onChange={(e) => setWalkIn({ ...walkIn, name: e.target.value })} />
+          <Input aria-label="Customer phone" placeholder="Phone" inputMode="tel" value={walkIn.phone} onChange={(e) => setWalkIn({ ...walkIn, phone: e.target.value })} />
+        </div>
 
         <SectionLabel style={{ marginTop: 16 }}>Payment</SectionLabel>
         <PayToggle
@@ -231,6 +249,7 @@ export default function PosPage() {
           onChange={setPayment}
           options={[
             { value: 'cash', label: 'Cash' },
+            { value: 'pos', label: 'POS / card' },
             { value: 'transfer', label: 'Transfer' },
             { value: 'credit', label: 'Credit', disabled: !customers?.length, disabledHint: 'No customers on file' },
           ]}
@@ -247,9 +266,20 @@ export default function PosPage() {
           </Select>
         )}
         <Button variant="primary" block className="mt-3" disabled={!cart.length || busy} onClick={complete}>
-          {busy ? 'Recording…' : `Complete sale · ${naira(subtotal)}`}
+          {busy ? 'Recording…' : `Complete sale · ${naira(total)}`}
         </Button>
+        {can(PERM.DISPENSE) && <Button variant="ghost" block className="mt-2" onClick={() => navigate(`/${user.hospitalSlug}/dispensing?walkin=1`)}>Walk-in with a prescription</Button>}
       </Card>
+      {rxBlocked && (
+        <Card className="pos-rx-note" role="alert">
+          <SectionLabel>{rxBlocked.name} needs a prescription</SectionLabel>
+          <p className="text-muted">{rxBlocked.controlled ? 'Controlled medicines' : 'Prescription-only medicines'} are sold through Dispensing so the pharmacist can check the prescription, allergies and interactions. The customer does not need to be a hospital patient.</p>
+          <div className="row" style={{ gap: 8 }}>
+            {can(PERM.DISPENSE) && <Button variant="primary" onClick={() => navigate(`/${user.hospitalSlug}/dispensing?walkin=1`)}>Log walk-in prescription</Button>}
+            <Button variant="quiet" onClick={() => setRxBlocked(null)}>Close</Button>
+          </div>
+        </Card>
+      )}
       </div>
     </>
   )

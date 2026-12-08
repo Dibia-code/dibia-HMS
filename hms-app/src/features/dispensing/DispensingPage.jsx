@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
@@ -13,7 +13,7 @@ import { formatDateTime, relativeTime } from '@/lib/format'
 
 const emptyLine = () => ({ drugName: '', dose: '', frequency: '', duration: '', qty: '' })
 
-function NewPrescription({ onClose, onCreated }) {
+function NewPrescription({ onClose, onCreated, walkIn = false }) {
   const { user } = useAuth()
   const repo = useRepo()
   const toast = useToast()
@@ -24,7 +24,7 @@ function NewPrescription({ onClose, onCreated }) {
   const doctors = (staff || []).filter((s) => s.active !== false && (s.profession === 'doctor' || s.title?.toLowerCase().includes('doctor') || s.title?.toLowerCase().includes('dr')))
   const [query, setQuery] = useState('')
   const [patient, setPatient] = useState(null)
-  const [quick, setQuick] = useState({ on: false, name: '', phone: '' })
+  const [quick, setQuick] = useState({ on: walkIn, name: '', phone: '' })
   const [prescriber, setPrescriber] = useState('')
   const [customPrescriber, setCustomPrescriber] = useState('')
   const [lines, setLines] = useState([emptyLine()])
@@ -75,7 +75,7 @@ function NewPrescription({ onClose, onCreated }) {
   return (
     <Modal
       wide
-      title="Log an outside prescription"
+      title="Walk-in or outside prescription"
       onClose={onClose}
       labelledBy="newrx-title"
       actions={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save} disabled={busy}>Add to queue</Button></>}
@@ -91,9 +91,10 @@ function NewPrescription({ onClose, onCreated }) {
             </button>
           ))}
           {!quick.on ? (
-            <div><Button variant="quiet" onClick={() => setQuick({ ...quick, on: true })}>Patient is not registered yet</Button></div>
+            <div><Button variant="quiet" onClick={() => setQuick({ ...quick, on: true })}>Walk-in customer, not seen at this hospital</Button></div>
           ) : (
             <div className="form-grid">
+              <p className="text-muted col-span-2" style={{ margin: 0 }}>A walk-in gets a light pharmacy record (name and phone) so the pharmacist can check allergies and interactions and the sale counts as pharmacy revenue. No consultation is needed.</p>
               <Field label="First name" htmlFor="q-first" required><Input id="q-first" value={quick.firstName || ''} onChange={(e) => setQuick({ ...quick, firstName: e.target.value, name: [e.target.value, quick.surname, quick.otherNames].filter(Boolean).join(' ') })} /></Field>
               <Field label="Surname" htmlFor="q-surname" required><Input id="q-surname" value={quick.surname || ''} onChange={(e) => setQuick({ ...quick, surname: e.target.value, name: [quick.firstName, e.target.value, quick.otherNames].filter(Boolean).join(' ') })} /></Field>
               <Field label="Other names" htmlFor="q-other"><Input id="q-other" value={quick.otherNames || ''} onChange={(e) => setQuick({ ...quick, otherNames: e.target.value, name: [quick.firstName, quick.surname, e.target.value].filter(Boolean).join(' ') })} /></Field>
@@ -172,7 +173,8 @@ export default function DispensingPage() {
   const navigate = useNavigate()
   const now = useNow()
   const [tab, setTab] = useState('queue')
-  const [creating, setCreating] = useState(false)
+  const [searchParams] = useSearchParams()
+  const [creating, setCreating] = useState(() => searchParams.get('walkin') === '1')
   const [returning, setReturning] = useState(null)
 
   const { data: prescriptions } = useLiveQuery(() => repo.list('prescriptions'), [repo])
@@ -185,7 +187,7 @@ export default function DispensingPage() {
     {
       title: 'Dispensing',
       subtitle: 'Prescriptions waiting at the pharmacy',
-      actions: can(PERM.DISPENSE) ? <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>Log outside prescription</Button> : null,
+      actions: can(PERM.DISPENSE) ? <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>Walk-in or outside prescription</Button> : null,
     },
     [],
   )
@@ -257,7 +259,7 @@ export default function DispensingPage() {
         </Card>
       )}
 
-      {creating && <NewPrescription onClose={() => setCreating(false)} onCreated={(rx) => { setCreating(false); navigate(`/${user.hospitalSlug}/dispensing/${rx.id}`) }} />}
+      {creating && <NewPrescription walkIn={searchParams.get('walkin') === '1'} onClose={() => setCreating(false)} onCreated={(rx) => { setCreating(false); navigate(`/${user.hospitalSlug}/dispensing/${rx.id}`) }} />}
       {returning && <ReturnModal record={returning} onClose={() => setReturning(null)} />}
     </>
   )

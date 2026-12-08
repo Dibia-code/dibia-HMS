@@ -7,6 +7,7 @@ import { fefoOrder, expiredWithStock, isExpired } from '@/lib/stock'
 import { permissionsFor, can as hasPerm, PERM } from '@/auth/permissions'
 import { hospitalConfig, routingDepartments } from '@/lib/hospital'
 import { canReviewVisit, consultationCharges } from '@/lib/consultation'
+import { unsignedNoteBlocksClose } from '@/lib/consultationRecord'
 import { settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
 import { resultMediaProblem, RESULT_MEDIA_MAX_FILES } from '@/lib/resultMedia'
@@ -1022,6 +1023,8 @@ export class LocalRepository {
     const db = await getDB()
     const existing = await db.get('visits', id)
     if (!existing) throw new Error('Visit not found')
+    const unsigned = patch.status === 'closed' && existing.status !== 'closed' && unsignedNoteBlocksClose(existing, patch.closedReason)
+    if (unsigned) throw new Error(unsigned)
     const record = { ...existing, ...patch, id, updatedAt: new Date().toISOString() }
     const before = {}
     const after = {}

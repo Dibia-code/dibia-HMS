@@ -78,6 +78,18 @@ Clinical writes go through `repo.recordDemoClinical({ visitId, revision, actorId
 
 History of presenting complaint and treatment plan stay private to the facility. Only presenting complaint and drug/allergy, past medical/surgical, and family and social history may go into a cross-facility patient record. `src/lib/consultationRecord.js` holds the allow-list (`CROSS_FACILITY_FIELDS`). Any future sharing path (FHIR export, network summary, referral to another facility) **must** use `crossFacilitySummary(note)`. `tests/consultationRecord.test.js` enforces this. No cross-facility sharing path exists yet.
 
+### Review fixes (P0, Dec 2026)
+
+- **Medicine safety** (`lib/interactions.js`, `lib/activeMedicines.js`): rules are a data table; each new line is checked against the patient's pending/recent prescriptions, ward orders and home medicines, for allergy, interaction and duplicate (same drug or class). The doctor's prescription form needs an acknowledgement before sending (`acknowledgedAlerts` on the prescription); the pharmacy queue, prescription page and approval step use the same checks, one entry per alert.
+- **VAT** (`lib/tax.js`): every bill line and product has `taxClass` zero_rated | exempt | standard. Medical items are zero-rated (NTA 2025), the levy is exempt, retail categories default to standard; the accountant confirms. VAT is charged on standard-rated lines only; bills, receipts and POS show the breakdown. Admins edit the rate in Settings → Billing and VAT (opens by default for admins). IndexedDB v9 assigns classes to cached products; `backend/supabase/migrations/202612090001_vat_tax_classes.sql` is **not applied**.
+- **Orders need a note**: prescription, lab and billed-investigation orders need the presenting complaint (reason for visit) and a working diagnosis/assessment (`orderBlockers`); a visit cannot be closed as Discharged while the doctor's note is an unsigned draft (`unsignedNoteBlocksClose`, enforced in `repo.updateVisit`). The pharmacist sees the linked working diagnosis.
+- **Ward rounds**: any doctor at the branch can review a current admission (rounding/on-call doctor), entries signed by author; after discharge only the responsible doctor (`ward-chart.js` `wardAccess`, `lib/consultation.js` `isOpenForWardRound`). An admin who is also a doctor gets both roles on their staff record.
+- **Walk-in pharmacy customers** (not seen at the hospital): pharmacists can sell over the counter (`pos.sell`; `backend/supabase/migrations/202612090002_pharmacist_walk_in_sales.sql` **not applied**) with cash, POS/card, transfer or credit and an optional name/phone. Prescription-only and controlled medicines go through Dispensing → *Walk-in or outside prescription* (light pharmacy record, same safety checks). Both count as pharmacy revenue (Reports → Pharmacy walk-in sales).
+- **Demo**: the header has a *Viewing as* role switcher; the last role is remembered (`dibia.demo.lastRole`).
+- **#21 decision (owner, Dec 2026)**: the future cross-facility summary should also carry charts (vitals and observations) and current medicines for chronic care. History of presenting complaint and treatment plan stay private. Hospitals will see this in the terms of service. Not built yet.
+
+Note: https://dibia-hms.vercel.app is built from `main` and does **not** have this work. Review on https://dibia-hms-demo.vercel.app/demo.
+
 ## Conventions
 
 - Copy the existing feature pattern: page component + `usePageHeader`, shared UI from `@/components` (`Card`, `CardHead`, `Field`, `Pill`, `Button`, `DataTable`, `EmptyState`), live data via `useLiveQuery(() => repo.list(store), [repo])`.

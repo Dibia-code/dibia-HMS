@@ -53,9 +53,9 @@ export default function ReportsPage() {
 
   const totals = useMemo(() => {
     const inWindow = (sales || []).filter((s) => new Date(s.createdAt).getTime() >= since)
-    const by = { cash: 0, transfer: 0, credit: 0 }
+    const by = { cash: 0, pos: 0, transfer: 0, credit: 0 }
     for (const s of inWindow) by[s.payment] = (by[s.payment] || 0) + toKobo(s.total)
-    return { ...by, total: by.cash + by.transfer + by.credit, count: inWindow.length }
+    return { ...by, total: by.cash + by.pos + by.transfer + by.credit, count: inWindow.length }
   }, [sales, since])
 
   const care = useMemo(() => summarizePatientBilling(visits || [], payments || [], since, { prescriptions: prescriptions || [], dispensings: dispensings || [] }), [visits, payments, since, prescriptions, dispensings])
@@ -128,7 +128,7 @@ export default function ReportsPage() {
           <StatRow>
             <StatCard label="Net patient payments" value={naira(care.netPatientPayments / 100)} />
             <StatCard label="Billed to HMO" value={naira(care.hmo / 100)} />
-            <StatCard label="Retail sales" value={naira(totals.total / 100)} />
+            <StatCard label="Pharmacy walk-in sales" value={naira(totals.total / 100)} />
           </StatRow>
           <CollectionsChart payments={payments} since={since} />
           <div className="reports-breakdown">
@@ -193,6 +193,7 @@ export default function ReportsPage() {
         <>
           <StatRow>
             <StatCard label="Cash sales" value={naira(totals.cash / 100)} />
+            <StatCard label="POS / card sales" value={naira(totals.pos / 100)} />
             <StatCard label="Transfer sales" value={naira(totals.transfer / 100)} />
             <StatCard label="Credit sales" value={naira(totals.credit / 100)} />
             <StatCard label="Total retail sales" value={naira(totals.total / 100)} />

@@ -12,6 +12,7 @@ import { useToast, usePageHeader, Button, Card, Pill, Select, Input, Modal, Empt
 import { QUEUE_STATUSES, CLOSE_REASONS, routingDepartments } from '@/lib/hospital'
 import { activeDoctors, eligibleDoctors, consultationRate, consultationRoute } from '@/lib/consultation'
 import { naira, relativeTime } from '@/lib/format'
+import { unsignedNoteBlocksClose } from '@/lib/consultationRecord'
 
 export default function QueuePage() {
   const { user, can } = useAuth()
@@ -316,7 +317,7 @@ export default function QueuePage() {
           actions={
             <>
               <Button variant="ghost" onClick={() => setClosing(null)}>Cancel</Button>
-              <Button variant="primary" onClick={closeVisit}>Close visit</Button>
+              <Button variant="primary" disabled={Boolean(unsignedNoteBlocksClose(closing, reason))} onClick={closeVisit}>Close visit</Button>
             </>
           }
         >
@@ -328,6 +329,7 @@ export default function QueuePage() {
               ))}
             </Select>
           </Field>
+          {unsignedNoteBlocksClose(closing, reason) && <p className="text-critical mt-2" role="alert">{unsignedNoteBlocksClose(closing, reason)}</p>}
         </Modal>
       )}
     </>

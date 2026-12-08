@@ -11,7 +11,7 @@ import { useRepo } from '@/data/RepositoryContext'
 import ConsultationPrescription from './ConsultationPrescription'
 import { clinicalDate } from './clinicalFormat'
 import { vitalsSummary } from '@/lib/triage'
-import { CONSULTATION_FIELDS, consultationDiagnosis, consultationEntries, isCrossFacilityField, missingRequired } from '@/lib/consultationRecord'
+import { CONSULTATION_FIELDS, consultationDiagnosis, consultationEntries, isCrossFacilityField, missingRequired, orderBlockers } from '@/lib/consultationRecord'
 import './clinical.css'
 
 const roundFields = {
@@ -42,6 +42,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const [reviewed, setReviewed] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const [recordingVitals, setRecordingVitals] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({})
   const { data: diagnostics } = useLiveQuery(() => repo.list('diagnostic_orders', {
     filter: (item) => item.visitId === visit.id && item.patientId === patient.id,
   }), [repo, visit.id, patient.id])
@@ -71,8 +72,22 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       setBusy(false)
     }
   }
+  // Pharmacy, Laboratory and Diagnostics orders need the reason for the visit and a working diagnosis.
+  function readyToOrder() {
+    const errors = orderBlockers(editing ? form : signed?.fields || {}, round)
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) {
+      setMessage('')
+      setError(`Nothing was sent. ${Object.values(errors).join(' ')}`)
+      return false
+    }
+    return true
+  }
   function changeField(key, value) {
     setMessage('')
+    if (fieldErrors[key] || (key === 'assessment' && fieldErrors.workingDiagnosis)) {
+      setFieldErrors((previous) => { const next = { ...previous }; delete next[key]; if (key === 'assessment') delete next.workingDiagnosis; return next })
+    }
     setForm((previous) => ({ ...previous, [key]: value }))
   }
   function saveDraft() {
@@ -126,7 +141,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   }
   async function order() {
     const name = test.trim()
-    if (!name) return
+    if (!name || !readyToOrder()) return
     if (await save('clinical.investigation_ordered', (current, entry) => {
       if ((current.orders || []).some((item) => item.status === 'requested' && item.name.toLowerCase() === name.toLowerCase())) {
         throw new Error('An open order already exists for this investigation.')
@@ -203,11 +218,11 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           {editing ? <>
             <fieldset className="clinical-form" disabled={busy}>
               {round ? Object.entries(roundFields).map(([key, label]) => (
-                <Field key={key} label={label} htmlFor={key} required={['reason', 'assessment', 'plan'].includes(key)}>
+                <Field key={key} label={label} htmlFor={key} required={['reason', 'assessment', 'plan'].includes(key)} error={fieldErrors[key]}>
                   <Textarea id={key} rows={2} value={form[key] || ''} onChange={(event) => changeField(key, event.target.value)} />
                 </Field>
               )) : CONSULTATION_FIELDS.map(({ key, label, required }) => (
-                <Field key={key} label={label} htmlFor={key} required={required}
+                <Field key={key} label={label} htmlFor={key} required={required} error={fieldErrors[key]}
                   hint={isCrossFacilityField(key) ? "Can be shared in the patient's cross-facility record" : 'Private to this facility'}>
                   <Textarea id={key} rows={key === 'historyOfPresentingComplaint' || key === 'treatmentPlan' ? 3 : 2}
                     value={form[key] || ''} onChange={(event) => changeField(key, event.target.value)} />
@@ -264,12 +279,13 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
                 setMessage('Investigation sent to Diagnostics and added to the bill for Cashier.')
               }} />
               <Button variant="quiet" onClick={() => setOrdering(false)}>Close order form</Button>
-            </> : <Button variant="secondary" onClick={() => setOrdering(true)}>Order billed investigation</Button>}
+            </> : <Button variant="secondary" onClick={() => readyToOrder() && setOrdering(true)}>Order billed investigation</Button>}
             <Field label="Laboratory investigation" htmlFor="clinical-test"><Input id="clinical-test" value={test} onChange={(event) => setTest(event.target.value)} /></Field>
             <Button variant="secondary" disabled={busy || !test.trim()} onClick={order}>Send to Laboratory</Button>
             <div className="clinical-prescribe">
               <label><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I reviewed allergy status and current medicines</label>
               <Button variant="secondary" disabled={busy || !reviewed} onClick={async () => {
+                if (!readyToOrder()) return
                 if ((currentEncounter && !(round && newRound && !clinical.roundDraft)) || await saveDraft()) setPrescribing(true)
               }}>Write prescription</Button>
             </div>
