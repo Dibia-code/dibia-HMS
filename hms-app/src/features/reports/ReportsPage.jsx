@@ -3,17 +3,28 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { usePageHeader, Card, CardHead, DataTable, StatRow, StatCard, Pill } from '@/components'
 import { naira, formatDateTime } from '@/lib/format'
-import { useHospital } from '@/hooks/useHospital'
-import { isPendingPayment, settlement, METHOD_LABEL } from '@/lib/billing'
+import { useAuth } from '@/auth/AuthContext'
+import { PERM } from '@/auth/permissions'
+import { METHOD_LABEL } from '@/lib/billing'
+import { summarizePatientBilling, toKobo } from '@/lib/reportAmounts'
 import './reports.css'
 
 const DAY = 86_400_000
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
+const LAGOS_OFFSET = 3_600_000
+const lagosCalendar = () => new Date(Date.now() + LAGOS_OFFSET)
+const startOfToday = () => {
+  const date = lagosCalendar()
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - LAGOS_OFFSET
+}
+const startOfMonth = () => {
+  const date = lagosCalendar()
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) - LAGOS_OFFSET
+}
 
 const PERIODS = [
   { key: 'today', label: 'Today', since: () => startOfToday() },
-  { key: 'week', label: 'This week', since: () => Date.now() - 7 * DAY },
-  { key: 'month', label: 'This month', since: () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime() } },
+  { key: 'week', label: 'Last 7 days', since: () => startOfToday() - 6 * DAY },
+  { key: 'month', label: 'This month', since: startOfMonth },
   { key: 'all', label: 'All time', since: () => 0 },
 ]
 
@@ -21,6 +32,7 @@ const PERIODS = [
 // closing reports (§5). REPORTS_VIEW.
 export default function ReportsPage() {
   const repo = useRepo()
+  const { can } = useAuth()
   const [period, setPeriod] = useState('today')
   const [view, setView] = useState('overview')
 
@@ -29,7 +41,7 @@ export default function ReportsPage() {
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
-  const { config } = useHospital()
+
 
   const cashierName = (id, fallback) => staff?.find((s) => s.id === id)?.name || fallback || 'Cashier'
   const since = PERIODS.find((p) => p.key === period).since()
@@ -37,35 +49,11 @@ export default function ReportsPage() {
   const totals = useMemo(() => {
     const inWindow = (sales || []).filter((s) => new Date(s.createdAt).getTime() >= since)
     const by = { cash: 0, transfer: 0, credit: 0 }
-    for (const s of inWindow) by[s.payment] = (by[s.payment] || 0) + (s.total || 0)
+    for (const s of inWindow) by[s.payment] = (by[s.payment] || 0) + toKobo(s.total)
     return { ...by, total: by.cash + by.transfer + by.credit, count: inWindow.length }
   }, [sales, since])
 
-  const care = useMemo(() => {
-    const inWindow = (payments || []).filter((p) => !isPendingPayment(p) && new Date(p.createdAt).getTime() >= since)
-    const method = {}
-    for (const p of inWindow) {
-      for (const m of p.methods) method[m.method] = (method[m.method] || 0) + (p.type === 'refund' ? -m.amount : m.amount)
-    }
-    const byVisit = new Map()
-    for (const p of payments || []) {
-      if (!byVisit.has(p.visitId)) byVisit.set(p.visitId, [])
-      byVisit.get(p.visitId).push(p)
-    }
-    const dept = {}
-    const service = {}
-    const ids = new Set(inWindow.map((p) => p.visitId))
-    for (const v of visits || []) {
-      if (!ids.has(v.id)) continue
-      const st = settlement(v, byVisit.get(v.id) || [], config)
-      if (st.total <= 0) continue
-      const share = Math.min(1, (st.paid + st.hmo) / st.total)
-      const d = v.route?.department || 'Not assigned'
-      dept[d] = (dept[d] || 0) + st.total * share
-      for (const l of st.lines) service[l.type] = (service[l.type] || 0) + l.amount * share
-    }
-    return { method, dept, service }
-  }, [payments, visits, since, config])
+  const care = useMemo(() => summarizePatientBilling(visits || [], payments || [], since), [visits, payments, since])
 
   const closings = useMemo(
     () => [...(reports || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
@@ -99,13 +87,19 @@ export default function ReportsPage() {
     } },
     { key: 'note', header: 'Note', render: (r) => r.note || '—' },
   ]
-  const netPatientPayments = (care.method.cash || 0) + (care.method.pos || 0) + (care.method.transfer || 0)
+  const reportViews = [['overview', 'Overview'], ['closings', 'Shift closings'], ['sales', 'Retail sales']]
+  if (can(PERM.CEO_VIEW)) reportViews.push(['doctors', 'Doctors'])
+  const doctorCols = [
+    { key: 'name', header: 'Doctor on charge', render: (row) => staff?.find((person) => person.id === row.id)?.name || row.name },
+    { key: 'visits', header: 'Visits billed', align: 'num', render: (row) => row.visits.size },
+    { key: 'fees', header: 'Consultation fees billed', align: 'num', render: (row) => naira(row.fees / 100) },
+  ]
 
   return (
     <div className="reports-page">
       <div className="reports-controls">
         <div className="filter-chips" role="group" aria-label="Report view">
-          {[['overview', 'Overview'], ['closings', 'Shift closings'], ['sales', 'Retail sales']].map(([key, label]) => (
+          {reportViews.map(([key, label]) => (
             <button key={key} type="button" className={`filter-chip ${view === key ? 'active' : ''}`}
               aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>
           ))}
@@ -123,32 +117,40 @@ export default function ReportsPage() {
       {view === 'overview' && (
         <>
           <StatRow>
-            <StatCard label="Net patient payments" value={naira(netPatientPayments)} />
-            <StatCard label="Billed to HMO" value={naira(care.method.hmo || 0)} />
-            <StatCard label="Retail sales" value={naira(totals.total)} />
+            <StatCard label="Net patient payments" value={naira(care.netPatientPayments / 100)} />
+            <StatCard label="Billed to HMO" value={naira(care.hmo / 100)} />
+            <StatCard label="Retail sales" value={naira(totals.total / 100)} />
           </StatRow>
           <div className="reports-breakdown">
             <Card>
               <CardHead title="Patient payments by method" />
-              {Object.keys(care.method).length === 0 ? <div className="empty-row">No patient payments in this period.</div> : Object.entries(care.method).map(([k, v]) => (
-                <div key={k} className="row-line"><span className="grow">{k === 'hmo' ? 'Billed to HMO' : METHOD_LABEL[k] || k}</span><span className="tabular fw-600">{naira(v)}</span></div>
+              {care.methods.length === 0 ? <div className="empty-row">No patient payments in this period.</div> : care.methods.map(([k, v]) => (
+                <div key={k} className="row-line"><span className="grow">{k === 'hmo' ? 'Billed to HMO' : METHOD_LABEL[k] || k}</span><span className="tabular fw-600">{naira(v / 100)}</span></div>
               ))}
             </Card>
             <Card>
-              <CardHead title="By department" />
-              {Object.keys(care.dept).length === 0 ? <div className="empty-row">No department amounts for these visits.</div> : Object.entries(care.dept).map(([k, v]) => (
-                <div key={k} className="row-line"><span className="grow">{k}</span><span className="tabular fw-600">{naira(v)}</span></div>
+              <CardHead title="Charges by visit department" />
+              {care.departments.length === 0 ? <div className="empty-row">No department amounts for these visits.</div> : care.departments.map(([k, v]) => (
+                <div key={k} className="row-line"><span className="grow">{k}</span><span className="tabular fw-600">{naira(v / 100)}</span></div>
               ))}
             </Card>
             <Card>
-              <CardHead title="By service type" />
-              {Object.keys(care.service).length === 0 ? <div className="empty-row">No service amounts for these visits.</div> : Object.entries(care.service).map(([k, v]) => (
-                <div key={k} className="row-line"><span className="grow" style={{ textTransform: 'capitalize' }}>{k === 'pharmacy' ? 'Pharmacy charges' : k === 'bed' ? 'Bed and admission' : k}</span><span className="tabular fw-600">{naira(v)}</span></div>
+              <CardHead title="Charges by service" />
+              {care.services.length === 0 ? <div className="empty-row">No service amounts for these visits.</div> : care.services.map(([k, v]) => (
+                <div key={k} className="row-line"><span className="grow" style={{ textTransform: 'capitalize' }}>{k === 'pharmacy' ? 'Pharmacy charges' : k === 'bed' ? 'Bed and admission' : k}</span><span className="tabular fw-600">{naira(v / 100)}</span></div>
               ))}
             </Card>
           </div>
-          <p className="text-muted">Department and service estimates use the full settlement history of visits with payments in this period, including HMO cover.</p>
+          <p className="text-muted">Charge totals cover items recorded in the selected period before bill-level taxes and levies. Payment totals use the date money was recorded and subtract refunds.</p>
         </>
+      )}
+
+      {view === 'doctors' && can(PERM.CEO_VIEW) && (
+        <Card>
+          <CardHead title="Consultation fees by doctor" />
+          <p className="text-muted">Fees are attributed to the doctor recorded on the charge. Older charges without a recorded doctor appear as Unattributed. Payments settle the visit bill, so this view shows billed fees.</p>
+          <DataTable columns={doctorCols} rows={care.doctors} empty={<div className="empty-row">No consultation charges in this period.</div>} />
+        </Card>
       )}
 
       {view === 'closings' && (
@@ -161,10 +163,10 @@ export default function ReportsPage() {
       {view === 'sales' && (
         <>
           <StatRow>
-            <StatCard label="Cash sales" value={naira(totals.cash)} />
-            <StatCard label="Transfer sales" value={naira(totals.transfer)} />
-            <StatCard label="Credit sales" value={naira(totals.credit)} />
-            <StatCard label="Total retail sales" value={naira(totals.total)} />
+            <StatCard label="Cash sales" value={naira(totals.cash / 100)} />
+            <StatCard label="Transfer sales" value={naira(totals.transfer / 100)} />
+            <StatCard label="Credit sales" value={naira(totals.credit / 100)} />
+            <StatCard label="Total retail sales" value={naira(totals.total / 100)} />
           </StatRow>
           <Card>
             <CardHead title={`Retail sales (${saleRows.length})`} />

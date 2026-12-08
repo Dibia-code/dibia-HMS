@@ -46,12 +46,14 @@ export function consultationCharges(charges = [], route, fee, hasPayments = fals
   const original = charges.find((line) => line.source === 'visit-routing') ||
     charges.find((line) => line.type === 'consultation' && !line.source)
   const label = ['Consultation', route.doctor || route.unit || route.department].filter(Boolean).join(', ')
-  const line = { id: original?.id || uuid(), source: 'visit-routing', type: 'consultation', label, qty: 1, unitPrice: fee, at: original?.at || new Date().toISOString() }
+  const attribution = { doctorId: route.doctorId || null, doctorName: route.doctor || '', department: route.department || '' }
+  const line = { ...attribution, id: original?.id || uuid(), source: 'visit-routing', type: 'consultation', label, qty: 1, unitPrice: fee, at: original?.at || new Date().toISOString() }
   if (hasPayments) {
     const previous = (Number(original?.unitPrice) || 0) * (Number(original?.qty) || 1) +
       charges.filter((item) => item.source === 'visit-routing-adjustment').reduce((total, item) => total + item.unitPrice, 0)
     const delta = Math.round((fee - previous) * 100) / 100
     return delta === 0 ? charges : [...charges, ...(original ? [] : [{ ...line, unitPrice: 0 }]), {
+      ...(original ? { doctorId: original.doctorId || null, doctorName: original.doctorName || '', department: original.department || '' } : attribution),
       id: uuid(), source: 'visit-routing-adjustment', type: 'adjustment',
       label: `Consultation adjustment, ${route.doctor || route.department || 'unassigned'}`, qty: 1, unitPrice: delta, at: new Date().toISOString(),
     }]
