@@ -1,0 +1,40 @@
+// Prepares the static bundle served at https://dibia-hms-demo.vercel.app.
+//
+// The `dibia-hms-demo` Vercel project is NOT connected to GitHub: it serves a prebuilt
+// copy of hms-app/dist uploaded with the Vercel CLI. This script copies a fresh build into
+// dist-demo/, makes `/` open the role picker at `/demo`, and adds the SPA rewrites.
+//
+//   npm run build && node scripts/prepare-demo-deploy.mjs
+//   cd dist-demo && vercel link --yes --project dibia-hms-demo --scope dibia && vercel deploy --prod
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const app = fileURLToPath(new URL('..', import.meta.url))
+const dist = `${app}dist`
+const out = `${app}dist-demo`
+if (!existsSync(`${dist}/index.html`)) throw new Error('Run `npm run build` first: dist/index.html is missing.')
+
+// Keep the Vercel project link (dist-demo/.vercel) between runs.
+const link = existsSync(`${out}/.vercel/project.json`) ? readFileSync(`${out}/.vercel/project.json`, 'utf8') : null
+rmSync(out, { recursive: true, force: true })
+cpSync(dist, out, { recursive: true })
+if (link) {
+  mkdirSync(`${out}/.vercel`, { recursive: true })
+  writeFileSync(`${out}/.vercel/project.json`, link)
+}
+
+const redirect = '<script>if (location.pathname === "/") location.replace("/demo")</script>'
+const indexPath = `${out}/index.html`
+const html = readFileSync(indexPath, 'utf8')
+if (!html.includes(redirect)) {
+  writeFileSync(indexPath, html.replace('<script type="module"', `${redirect}\n    <script type="module"`))
+}
+// The public demo is browser-only: fictional Demo Hospital data stays in each visitor's
+// IndexedDB. Deliberately do NOT copy hms-app/vercel.json, whose /api rewrite points at the
+// production backend (Supabase). /api/* must stay a 404 on the demo.
+writeFileSync(`${out}/vercel.json`, `${JSON.stringify({
+  $schema: 'https://openapi.vercel.sh/vercel.json',
+  headers: [{ source: '/build-info.json', headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }] }],
+  rewrites: [{ source: '/:path((?!api/).*)', destination: '/index.html' }],
+}, null, 2)}\n`)
+console.log(`Demo bundle ready in ${out}`)
