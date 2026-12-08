@@ -70,6 +70,8 @@ Other branches: `review/diagnostics` is one commit ahead on Diagnostics (`d8d2b7
 
 Reception opens visit → **Nursing** records vitals under *Outpatient triage* and hands over (`clinical.triage_handover`) → **Doctor** clicks the patient (or *Clerk patient*) in *Doctors → Consultations*, writes the note, orders lab (simple request or billed Diagnostics order) and/or prescription, then signs with a next step → status moves to `at_pharmacy` / `at_cashier` (complete, follow-up and referral go to Cashier) → **Lab** releases results back to the encounter → **Cashier** collects against the bill.
 
+Admission and ward care (demo): the doctor signs with next step *Request admission* → Queue shows "Admission requested" → ward desk/reception clicks *Record admission* (doctor and ward prefilled from the request; occupied beds are hidden and blocked, `lib/wards.js`) → the patient appears in *Ward rounds* and on the nursing shift worklist. Demo wards are seeded once (`DEMO_WARDS` in `data/seed.js`); each ward's lead from Ward settings starts as the RN on duty, and a ward with no lead shows a **coverage gap** that the desk/doctor/admin escalates and the admin (duty manager) closes by offering duty to a nurse. Nurse-to-nurse handover: *Offer handover* → incoming nurse *Accept nursing duty*. The demo runs the same rules as the backend (`backend/src/ward-chart.js`) through `features/ward/wardData.js`, for every current admission.
+
 Clinical writes go through `repo.recordDemoClinical({ visitId, revision, actorId, action, change })`: role check, branch check, doctor assignment, optimistic revision, audit log entry. Only `hosp_demo` uses this path so far.
 
 ### Data-sharing rule (do not break)
@@ -95,6 +97,4 @@ Done and live on the demo: Reception, Queue, Cashier (incl. shift close, pending
 - Clinical writes (`recordDemoClinical`) are Demo Hospital only; live tenants need Supabase tables, RLS, sync allow-lists and backend policy for consultations, triage and orders (see `ROLE-MODULE-AUDIT.md`).
 - Build the cross-facility patient record on top of `crossFacilitySummary()` only.
 - Outpatient triage has no vitals range validation or early-warning scoring yet.
-- Many buttons use `variant="secondary"`, but there is no `.btn-secondary` style, so they render unstyled. Use `ghost` or add the style.
 - Live (non-demo) result media upload needs backend storage (Supabase Storage) and RLS.
-- The demo has no wards configured; add them in Nursing → Ward settings, or seed a sample ward.
