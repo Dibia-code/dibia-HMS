@@ -51,9 +51,25 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 <div class="actions"><button class="primary" id="share-support" type="button">Send to doctor</button></div>
 </section>
 <section class="panel" id="nursing" hidden>
-<h2>Nursing chart · Intake</h2>
+<h2>Nursing workspace</h2>
 <p id="nurse-status" class="muted"></p>
 <p><strong>Monitoring plan</strong> · Every 4 hours · Next due 13:50 WAT · Sample clinician order</p>
+<details class="chart-panel" id="nursing-meds" hidden>
+<summary>Medication administration chart</summary>
+<p>Medical Ward · Emeka Nnamdi · All times WAT</p>
+<p id="dose-clock"></p>
+<div class="actions"><button type="button" id="advance-dose-clock">Advance demo clock by 15 min</button><button type="button" id="enable-dose-alerts">Enable medication notifications</button></div>
+<p class="muted" id="dose-alert-status" role="status">In-app reminders are active while this screen is open. Device notifications are optional and contain no patient details.</p>
+<div id="nursing-dose-chart"></div>
+<form id="record-dose">
+<label>Dose<select id="dose-slot" required></select></label>
+<label>Outcome<select id="dose-outcome" required><option>Given</option><option>Held</option><option>Refused</option><option>Omitted</option></select></label>
+<label>Reason or note<input id="dose-reason" maxlength="180" placeholder="Required for held, refused or omitted doses"></label>
+<button type="submit">Record outcome</button>
+</form>
+<p id="dose-record-status" role="status"></p>
+</details>
+<h3>Nursing intake</h3>
 <form id="intake" class="panel">
 <div class="fields">
 <label>Blood pressure (mmHg)<input name="bloodPressure" placeholder="e.g., 124/78"></label>
@@ -95,18 +111,24 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 </details>
 <details class="chart-panel">
 <summary>Open observation chart</summary>
+<section aria-labelledby="trend-title">
+<h3 id="trend-title">Pulse and oxygen saturation since admission</h3>
+<p id="trend-summary" class="muted"></p>
+<canvas id="vital-trend" width="640" height="170" style="width:100%;height:auto" aria-hidden="true"></canvas>
+</section>
 <p><strong>Monitoring plan</strong> · Every 4 hours (sample clinician order) · Next due 13:50 WAT</p>
 <p class="muted">Adult baseline template: at least every 12 hours, with frequency adjusted by clinical assessment and facility protocol.</p>
 <div class="table-scroll"><table><caption>All signed observations in this admission</caption><thead><tr><th scope="col">Time / author</th><th scope="col">BP (mmHg)</th><th scope="col">Pulse /min</th><th scope="col">Resp. /min</th><th scope="col">SpO₂ / support</th><th scope="col">Temp °C</th><th scope="col">Consciousness</th></tr></thead><tbody id="observation-rows"></tbody></table></div>
 </details>
 <details class="chart-panel">
-<summary>Open medication chart · 1 active order</summary>
+<summary>Open medication chart</summary>
 <p class="muted">Prescribed orders and administration are recorded separately.</p>
 <div class="table-scroll"><table><caption>Inpatient orders</caption><thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Administration record</th></tr></thead><tbody><tr><td>Paracetamol 500 mg orally, as needed · Sample order · Dr. Okafor</td><td>Active</td><td>No administration recorded</td></tr></tbody></table></div>
 <details class="chart-panel"><summary>Open home medicines and reconciliation</summary>
 <p>Reconciliation pending · Dr. Okafor · Patient report and brought-in supply to verify.</p>
 <p class="muted">Document the reported list and supply. If the patient’s own medicines are approved for inpatient use, link them to a signed inpatient order and record each administration in the medication chart.</p>
 </details>
+<div id="doctor-dose-chart"></div>
 <p class="notice">Medication safety check unavailable in this demo · Allergy history unverified</p>
 </details>
 <details class="chart-panel">
@@ -178,6 +200,142 @@ requestForm.addEventListener('submit', (event) => {
   store();
   get('request-status').textContent = 'Draft saved on this device · No request sent';
 });
+// Fixed fictional order slots and clock for the walkthrough.
+const medicationSlots = [855];
+let demoMinute = state.medicationClock ?? 840;
+let notificationsEnabled = false;
+const timeLabel = (minutes) => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+const canRecordDose = () => !noRn && state.covered;
+function doseStatus(slot) {
+  if (demoMinute === slot) return 'Due now';
+  if (demoMinute > slot) return 'Past scheduled time · ' + (demoMinute - slot) + ' min';
+  return 'Due in ' + (slot - demoMinute) + ' min';
+}
+function renderDoses() {
+  get('nursing-meds').hidden = !canRecordDose();
+  get('advance-dose-clock').disabled = demoMinute >= 885;
+  get('dose-clock').textContent = 'Demo clock · ' + timeLabel(demoMinute) + ' WAT';
+  const select = get('dose-slot');
+  const previouslySelected = select.value;
+  select.replaceChildren();
+  const table = document.createElement('table');
+  const caption = table.createCaption();
+  caption.textContent = 'Scheduled medication · Fictional order · Oral rehydration solution 100 mL by mouth · Dr. Okafor';
+  const header = table.createTHead().insertRow();
+  for (const label of ['Scheduled (WAT)', 'Status', 'Recorded by / time / reason']) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const slot of medicationSlots) {
+    const outcome = state.doses?.[slot];
+    const row = body.insertRow();
+    row.insertCell().textContent = timeLabel(slot);
+    row.insertCell().textContent = outcome?.status || doseStatus(slot);
+    row.insertCell().textContent = outcome ? ['Ada Nwosu, RN', timeLabel(outcome.at) + ' WAT', outcome.reason].filter(Boolean).join(' · ') : 'Awaiting documentation';
+    if (!outcome && slot <= demoMinute) select.add(new Option(timeLabel(slot) + ' WAT', slot));
+  }
+  if ([...select.options].some(option => option.value === previouslySelected)) select.value = previouslySelected;
+  get('record-dose').hidden = !select.options.length;
+  for (const target of ['nursing-dose-chart', 'doctor-dose-chart']) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'table-scroll';
+    wrapper.append(table.cloneNode(true));
+    get(target).replaceChildren(wrapper);
+  }
+}
+get('record-dose').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const slot = Number(get('dose-slot').value);
+  if (!canRecordDose() || !medicationSlots.includes(slot) || slot > demoMinute || state.doses?.[slot]) return;
+  const status = get('dose-outcome').value;
+  const reason = get('dose-reason').value.trim();
+  if (status !== 'Given' && !reason) {
+    get('dose-record-status').textContent = 'Enter a reason for this outcome.';
+    get('dose-reason').focus();
+    return;
+  }
+  state.doses = { ...state.doses, [slot]: { status, reason, at: demoMinute } };
+  store();
+  event.currentTarget.reset();
+  get('dose-record-status').textContent = 'Outcome recorded on this device and visible in Doctor round.';
+  renderDoses();
+});
+get('enable-dose-alerts').addEventListener('click', async () => {
+  if (!canRecordDose()) return;
+  try {
+    notificationsEnabled = typeof Notification !== 'undefined' && await Notification.requestPermission() === 'granted';
+  } catch {
+    notificationsEnabled = false;
+  }
+  get('dose-alert-status').textContent = notificationsEnabled
+    ? 'Device permission granted. Demo alerts run while this page is open.'
+    : 'Device notifications unavailable. Due and past-due doses remain visible in the chart.';
+});
+get('advance-dose-clock').addEventListener('click', () => {
+  if (!canRecordDose() || demoMinute >= 885) return;
+  demoMinute += 15;
+  state.medicationClock = demoMinute;
+  store();
+  renderDoses();
+  if (!medicationSlots.includes(demoMinute) || state.doses?.[demoMinute]) return;
+  get('dose-record-status').textContent = 'Medication due for Emeka Nnamdi. Check the administration chart.';
+  if (notificationsEnabled) {
+    try {
+      new Notification('Ward medication reminder', { body: 'Open the ward worklist for details.' });
+    } catch {
+      get('dose-alert-status').textContent = 'Device notification unavailable. Use the in-app reminder.';
+    }
+  }
+});
+function renderTrend(observations) {
+  const canvas = get('vital-trend');
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const series = [
+    { name: 'Pulse', unit: 'beats/min', column: 2, color: '#17548a' },
+    { name: 'SpO₂', unit: '%', column: 4, color: '#08756d' },
+  ];
+  const count = observations.length;
+  get('trend-summary').textContent = count < 2
+    ? 'Admission reading only. A trend needs repeat observations.'
+    : 'Left to right in observation order. Exact timestamps, readings and oxygen support are in the table.';
+  canvas.hidden = count < 2;
+  if (canvas.hidden) return;
+  series.forEach(({ name, unit, column, color }, index) => {
+    const points = observations.map(row => parseFloat(row[column]));
+    const values = points.filter(Number.isFinite);
+    if (!values.length) return;
+    const min = Math.min(...values);
+    const spread = Math.max(Math.max(...values) - min, 1);
+    const top = index * 80;
+    context.fillStyle = color;
+    context.strokeStyle = color;
+    context.font = '16px system-ui';
+    context.fillText(name + ' (' + unit + ')', 8, top + 24);
+    let previous = null;
+    points.forEach((value, position) => {
+      if (!Number.isFinite(value)) {
+        previous = null;
+        return;
+      }
+      const x = 150 + position * 465 / (count - 1);
+      const y = top + 62 - (value - min) * 32 / spread;
+      if (previous) {
+        context.beginPath();
+        context.moveTo(...previous);
+        context.lineTo(x, y);
+        context.stroke();
+      }
+      context.beginPath();
+      context.arc(x, y, 4, 0, Math.PI * 2);
+      context.fill();
+      previous = [x, y];
+    });
+  });
+}
 function renderCharts() {
   const observations = [['09:50 WAT · Dr. Okafor (admission)', '124/78', '82', '18', '97% · Room air', '37.1', 'Alert']];
   for (const entry of [state.signed ? state.intake : null, ...(state.observations || [])].filter(Boolean)) {
@@ -188,6 +346,8 @@ function renderCharts() {
       entry.temperature, entry.consciousness,
     ]);
   }
+  renderTrend(observations);
+  renderDoses();
   const rows = get('observation-rows');
   rows.replaceChildren();
   for (const observation of observations) {
