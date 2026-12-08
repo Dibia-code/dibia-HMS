@@ -30,6 +30,8 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
   const [serviceId, setServiceId] = useState('')
   const [urgency, setUrgency] = useState(visit.route?.emergency ? 'urgent' : 'routine')
   const [question, setQuestion] = useState('')
+  const [diagnosis, setDiagnosis] = useState('')
+  const [specimen, setSpecimen] = useState('')
   const [id] = useState(uuid)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -44,7 +46,7 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
     setBusy(true)
     setError('')
     try {
-      const order = await repo.orderDiagnostic({ id, visitId: visit.id, serviceId: service.id, actor: user, urgency, question, source })
+      const order = await repo.orderDiagnostic({ id, visitId: visit.id, serviceId: service.id, actor: user, urgency, question, diagnosis, specimen: service.kind === 'specimen' ? specimen : '', source })
       onCreated(order)
     } catch (err) {
       setError(err.message)
@@ -65,6 +67,12 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
     <label>{source === 'clinical' ? 'Clinical question and relevant context' : 'Referral source and reason for request'}
       <textarea required value={question} onChange={(event) => setQuestion(event.target.value)} />
     </label>
+    <label>Provisional diagnosis (if known)
+      <input value={diagnosis} maxLength={240} onChange={(event) => setDiagnosis(event.target.value)} />
+    </label>
+    {service?.kind === 'specimen' && <label>Requested specimen or collection site (if known)
+      <input value={specimen} maxLength={160} onChange={(event) => setSpecimen(event.target.value)} />
+    </label>}
     {error && <p role="alert">{error}</p>}
     <Button type="submit" disabled={busy}>Send to Diagnostics</Button>
   </form>
@@ -152,6 +160,8 @@ function OrderDetail({ order, onClose }) {
     <p><strong>{order.patientName}</strong> · {order.dibiaId} · {order.visitNo}</p>
     <p>{order.urgency} · {order.location} · {order.status} · Order {order.id}</p>
     <p>{order.clinicianName || order.source} · {order.question}</p>
+    {order.diagnosis && <p><strong>Provisional diagnosis</strong> · {order.diagnosis}</p>}
+    {order.requestedSpecimen && <p><strong>Requested specimen</strong> · {order.requestedSpecimen}</p>}
     {order.referral && <p>Referral · {order.referral}</p>}
     {order.specimenId && <div className="specimen-label" ref={specimenLabel}><strong>{order.patientName} · {order.dibiaId}</strong><p>Specimen {order.specimenId}</p><p>{order.service.name} · {order.visitNo}</p><Button className="diagnostic-no-print" variant="quiet" onClick={() => printDiagnostic(specimenLabel.current)}>Print specimen label</Button></div>}
     {order.accessionId && <p>Accession {order.accessionId}</p>}

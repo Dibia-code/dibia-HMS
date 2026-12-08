@@ -95,7 +95,8 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, now, me
   }
   if (!isCurrentAdmission(visit)) fail('This admission is closed.', 409)
   const at = new Date(now).toISOString()
-  const stamp = { id, kind, actorId: actor.id, author: actor.name, enteredAt: at }
+  const authorRole = doctor ? 'Doctor' : nurse || incoming ? 'Registered nurse' : desk ? 'Ward support' : 'Duty manager'
+  const stamp = { id, kind, actorId: actor.id, author: actor.name, authorRole, enteredAt: at }
   const permitted = (allowed) => { if (!allowed) fail('Your current duty and role do not permit this action.', 403) }
   const actual = () => {
     const time = timestamp(request.actualAt)

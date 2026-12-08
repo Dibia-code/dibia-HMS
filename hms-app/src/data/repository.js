@@ -1084,7 +1084,7 @@ export class LocalRepository {
     emitChange(['diagnostic_services'])
   }
 
-  async orderDiagnostic({ id, visitId, serviceId, actor, urgency, question, source }) {
+  async orderDiagnostic({ id, visitId, serviceId, actor, urgency, question, diagnosis = '', specimen = '', source }) {
     this._checkDiagnosticScope(actor)
     const clinician = actor.roles.includes('doctor')
     const intake = actor.roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role))
@@ -1124,7 +1124,9 @@ export class LocalRepository {
       encounterId: visit.encounterId || null, service, source, location: service.location || 'Shared Diagnostics desk',
       clinicianId: source === 'clinical' ? actor.userId : null,
       clinicianName: source === 'clinical' ? actor.name : null,
-      urgency, question: question.trim(), status: 'ordered', revision: 1,
+      urgency, question: question.trim(), diagnosis: diagnosis.trim().slice(0, 240),
+      requestedSpecimen: service.kind === 'specimen' ? specimen.trim().slice(0, 160) : '',
+      status: 'ordered', revision: 1,
       createdAt: at, updatedAt: at, releases: [], history: [{ action: 'ordered', by: actor.userId, name: actor.name, at }],
     }
     const charge = {

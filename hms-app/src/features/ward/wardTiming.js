@@ -44,7 +44,7 @@ export async function deliverWardReminders({ storage, key, ids, show, now }) {
 
 export const fromWAT = (value) => value ? value + '+01:00' : undefined
 
-export const authorAt = (entry) => `${entry.author} · entered ${formatWAT(entry.enteredAt)}`
+export const authorAt = (entry) => `${entry.author}${entry.authorRole ? ' · ' + entry.authorRole : ''} · entered ${formatWAT(entry.enteredAt)}`
 
 export function medicationRows(orders, events, now) {
   const records = new Map(events.filter((event) => event.occurrence).map((event) => [event.occurrence, event]))
