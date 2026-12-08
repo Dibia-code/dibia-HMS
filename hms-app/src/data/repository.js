@@ -587,7 +587,7 @@ export class LocalRepository {
   }
 
   // ---------------------------------------------------------- prescriptions
-  async createPrescription({ visit, patient, encounterId, source, prescriber, lines, actor }) {
+  async createPrescription({ visit, patient, encounterId, source, prescriber, lines, actor, acknowledgedAlerts = [] }) {
     const now = new Date().toISOString()
     const record = {
       id: uuid(),
@@ -603,6 +603,8 @@ export class LocalRepository {
       prescriber: prescriber || '',
       status: 'pending',
       lines: lines.map((l) => ({ id: uuid(), status: 'pending', dispensedQty: 0, ...l })),
+      // Safety alerts the prescriber saw and acknowledged before sending (the pharmacist still checks them).
+      ...(acknowledgedAlerts.length ? { acknowledgedAlerts: acknowledgedAlerts.map(({ id, kind, severity, message }) => ({ id, kind, severity, message, by: actor?.name || prescriber || '', at: now })) } : {}),
       createdBy: actor?.id ?? null,
       createdAt: now,
       updatedAt: now,
@@ -613,7 +615,8 @@ export class LocalRepository {
     }
     changes.push({
       entity: 'audit_log', op: 'create',
-      record: this._audit(source === 'external' ? 'prescription.logged_external' : 'prescription.received', `${patient.fullName} · ${lines.length} line(s)`, { actorId: actor?.id }),
+      record: this._audit(source === 'external' ? 'prescription.logged_external' : 'prescription.received',
+        `${patient.fullName} · ${lines.length} line(s)${acknowledgedAlerts.length ? ` · ${acknowledgedAlerts.length} safety alert(s) acknowledged by prescriber` : ''}`, { actorId: actor?.id }),
     })
     if (!encounterId) {
       await this._commit(changes)

@@ -55,7 +55,7 @@ export function ApprovalModal({ title, items, needReason, onApproved, onCancel }
     >
       <ul className="approval-list">
         {items.map((it, i) => (
-          <li key={i} className={it.kind === 'interaction' || it.kind === 'allergy' ? 'magenta' : it.kind === 'expired' ? 'red' : 'amber'}>
+          <li key={it.id || i} className={['interaction', 'allergy', 'duplicate'].includes(it.kind) ? 'magenta' : it.kind === 'expired' ? 'red' : 'amber'}>
             {it.text}
           </li>
         ))}

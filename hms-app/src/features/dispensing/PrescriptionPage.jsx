@@ -8,7 +8,8 @@ import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, Pill, Modal, Select, Input, EmptyState } from '@/components'
 import { summarise } from '@/lib/stock'
 import { settlement } from '@/lib/billing'
-import { checkFlags } from '@/lib/interactions'
+import { checkFlags, medicationAlerts } from '@/lib/interactions'
+import { activeMedicines } from '@/lib/activeMedicines'
 import { naira, formatDate, formatDateTime } from '@/lib/format'
 import { ApprovalModal } from './ApprovalModal'
 import { LabelSheet } from './LabelSheet'
@@ -27,6 +28,8 @@ export default function PrescriptionPage() {
   const { data: products } = useLiveQuery(() => repo.list('products'), [repo])
   const { data: batches } = useLiveQuery(() => repo.list('batches'), [repo])
   const { data: dispensings } = useLiveQuery(() => repo.list('dispensings'), [repo])
+  const { data: prescriptions } = useLiveQuery(() => repo.list('prescriptions'), [repo])
+  const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
 
   const { data: visit } = useLiveQuery(() => rx && repo.get('visits', rx.visitId), [repo, rx?.visitId])
   const { data: payments } = useLiveQuery(() => rx && repo.listByIndex('payments', 'by_visit', rx.visitId), [repo, rx?.visitId])
@@ -78,11 +81,19 @@ export default function PrescriptionPage() {
       const product = (productId && byId.get(productId)) || (products || []).find((item) => item.name.toLowerCase() === l.drugName.toLowerCase())
       return { name: l.drugName, generic: product?.genericName || product?.name || l.drugName }
     })
-    const flags = checkFlags({ allergies: patient?.allergies, drugs, alsoTaking: earlier })
+    // The patient's other active medicines: pending/recent prescriptions, ward orders, home medicines,
+    // plus anything already dispensed on this visit.
+    const current = [
+      ...activeMedicines({ patientId: rx.patientId, prescriptions: prescriptions || [], visits: visits || [], products: products || [], excludePrescriptionId: rx.id }),
+      ...earlier.map((name) => ({ name, source: 'dispensed earlier this visit' })),
+    ]
+    const alerts = medicationAlerts({ allergies: patient?.allergies, drugs, current })
     const map = {}
-    for (const f of flags) (map[rx.lines.find((l) => l.drugName === f.drug)?.id] ||= []).push(f)
+    for (const alert of alerts) {
+      for (const drug of alert.drugs) (map[rx.lines.find((l) => l.drugName === drug)?.id] ||= []).push({ ...alert, drug })
+    }
     return map
-  }, [rx, patient, products, alt, earlier, byId, pendingCharges])
+  }, [rx, patient, products, alt, earlier, byId, pendingCharges, prescriptions, visits])
 
   function info(line) {
     const billed = pendingCharges.filter((c) => c.lineId === line.id)
@@ -134,7 +145,8 @@ export default function PrescriptionPage() {
     for (const p of plans) {
       if (p.product.controlled) needs.push({ kind: 'controlled', text: `${p.product.name} is a controlled drug` })
       for (const f of p.flags) {
-        needs.push({ kind: f.kind, text: f.message })
+        // One alert can touch two lines on this prescription; ask about it once.
+        if (!needs.some((item) => item.id === f.id)) needs.push({ id: f.id, kind: f.kind, text: f.message })
         needReason = true
       }
       if (!p.billed.length && p.expiredOnly) {
@@ -235,6 +247,7 @@ export default function PrescriptionPage() {
             <div className="fw-600" style={{ fontSize: 18 }}>{rx.patientName}</div>
             <div className="text-muted">{rx.dibiaId} · Visit {rx.visitNo}</div>
             <div className="text-muted">Prescribed by {rx.prescriber || 'not recorded'} · {formatDateTime(rx.createdAt)}</div>
+            {!!rx.acknowledgedAlerts?.length && <div className="text-muted">Prescriber reviewed {rx.acknowledgedAlerts.length} safety alert{rx.acknowledgedAlerts.length === 1 ? '' : 's'} before sending. Check them below.</div>}
           </div>
           <div className="row">
             <Pill tone={rx.source === 'external' ? 'pending' : 'info'} dot={false}>{rx.source === 'external' ? 'Outside prescription' : 'Dibia prescription'}</Pill>
@@ -265,7 +278,7 @@ export default function PrescriptionPage() {
                 {!i.done && product && i.sellable > 0 && i.sellable < i.remaining && <Pill tone="pending">Only {i.sellable} in stock</Pill>}
                 {product?.controlled && <Pill tone="pending">Controlled drug</Pill>}
                 {i.substituted || alt[line.id] ? <Pill tone="info" dot={false}>Substitution</Pill> : null}
-                {i.flags.map((f, k) => <Pill key={k} tone="interaction">{f.kind === 'allergy' ? 'Allergy' : 'Interaction'}</Pill>)}
+                {i.flags.map((f, k) => <Pill key={k} tone="interaction">{f.kind === 'allergy' ? 'Allergy' : f.kind === 'duplicate' ? 'Duplicate' : 'Interaction'}</Pill>)}
               </div>
             </div>
 

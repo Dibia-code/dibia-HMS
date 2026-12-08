@@ -107,3 +107,41 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.prescription-alerts {
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--critical);
+  background: var(--surface);
+}
+
+.prescription-alerts ul {
+  margin: 8px 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.prescription-alert-kind {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--critical);
+}
+
+.prescription-alert-moderate .prescription-alert-kind {
+  color: var(--pill-pending-fg);
+}
+
+.prescription-alert-ack {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 500;
+}
+
+.prescription-alert-ack input {
+  margin-top: 3px;
+}

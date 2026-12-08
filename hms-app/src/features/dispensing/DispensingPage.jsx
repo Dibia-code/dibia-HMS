@@ -6,7 +6,8 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useNow } from '@/hooks/useNow'
 import { useToast, usePageHeader, Button, Card, DataTable, Pill, Modal, Field, Input, Select, Textarea, EmptyState, Icon } from '@/components'
-import { checkFlags } from '@/lib/interactions'
+import { medicationAlerts } from '@/lib/interactions'
+import { activeMedicines, genericFor } from '@/lib/activeMedicines'
 import { searchPatients } from '@/lib/patients'
 import { formatDateTime, relativeTime } from '@/lib/format'
 
@@ -178,6 +179,7 @@ export default function DispensingPage() {
   const { data: dispensings } = useLiveQuery(() => repo.list('dispensings'), [repo])
   const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
   const { data: products } = useLiveQuery(() => repo.list('products'), [repo])
+  const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
 
   usePageHeader(
     {
@@ -190,19 +192,20 @@ export default function DispensingPage() {
 
   const queue = useMemo(() => {
     const pmap = new Map((patients || []).map((p) => [p.id, p]))
-    const gmap = new Map((products || []).filter((p) => p?.name).map((p) => [String(p.name).toLowerCase(), p.genericName || p.name]))
     return (prescriptions || [])
       .filter((r) => r.status === 'pending' || r.status === 'partial')
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
       .map((r) => {
         const lines = Array.isArray(r.lines) ? r.lines.filter((line) => line && typeof line === 'object') : []
-        const flags = checkFlags({
+        // Check this prescription against the patient's other active medicines too, not only its own lines.
+        const flags = medicationAlerts({
           allergies: pmap.get(r.patientId)?.allergies,
-          drugs: lines.filter((line) => line.drugName).map((line) => ({ name: line.drugName, generic: gmap.get(String(line.drugName).toLowerCase()) || line.drugName })),
+          drugs: lines.filter((line) => line.drugName).map((line) => ({ name: line.drugName, generic: genericFor(line.drugName, products, line.productId) })),
+          current: activeMedicines({ patientId: r.patientId, prescriptions, visits, products, excludePrescriptionId: r.id }),
         })
         return { ...r, lines, flags }
       })
-  }, [prescriptions, patients, products])
+  }, [prescriptions, patients, products, visits])
 
   const history = useMemo(() => (dispensings || []).slice().sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 40), [dispensings])
 
