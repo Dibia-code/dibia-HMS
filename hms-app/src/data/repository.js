@@ -4,7 +4,8 @@ import { uuid } from '@/lib/id'
 import { newDibiaId, newVisitNo, newReceiptNo, newClaimNo } from '@/lib/ids'
 import { fefoOrder, expiredWithStock, isExpired } from '@/lib/stock'
 import { permissionsFor, can as hasPerm, PERM } from '@/auth/permissions'
-import { consultationCharges } from '@/lib/consultation'
+import { hospitalConfig, routingDepartments } from '@/lib/hospital'
+import { canReviewVisit, consultationCharges } from '@/lib/consultation'
 import { settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
 
@@ -538,7 +539,7 @@ export class LocalRepository {
   }
 
   // ---------------------------------------------------------- prescriptions
-  async createPrescription({ visit, patient, source, prescriber, lines, actor }) {
+  async createPrescription({ visit, patient, encounterId, source, prescriber, lines, actor }) {
     const now = new Date().toISOString()
     const record = {
       id: uuid(),
@@ -546,6 +547,7 @@ export class LocalRepository {
       branchId: visit.branchId ?? this.branchId,
       visitId: visit.id,
       visitNo: visit.visitNo,
+      ...(encounterId ? { encounterId } : {}),
       patientId: patient.id,
       patientName: patient.fullName,
       dibiaId: patient.dibiaId,
@@ -558,14 +560,43 @@ export class LocalRepository {
       updatedAt: now,
     }
     const changes = [{ entity: 'prescriptions', op: 'create', record }]
-    if (['waiting', 'with_doctor'].includes(visit.status)) {
+    if (!encounterId && !visit.clinical && ['waiting', 'with_doctor'].includes(visit.status)) {
       changes.push({ entity: 'visits', op: 'update', record: { ...visit, status: 'at_pharmacy', updatedAt: now } })
     }
     changes.push({
       entity: 'audit_log', op: 'create',
       record: this._audit(source === 'external' ? 'prescription.logged_external' : 'prescription.received', `${patient.fullName} · ${lines.length} line(s)`, { actorId: actor?.id }),
     })
-    await this._commit(changes)
+    if (!encounterId) {
+      await this._commit(changes)
+      return record
+    }
+
+    const db = await getDB()
+    const tx = db.transaction(['visits', 'prescriptions', 'audit_log'], 'readwrite')
+    const current = await tx.objectStore('visits').get(visit.id)
+    const clinical = current?.clinical
+    const encounter = [clinical?.draft, clinical?.consultation, clinical?.roundDraft, ...(clinical?.rounds || [])]
+      .find((item) => item?.id === encounterId)
+    if (this.hospitalId !== 'hosp_demo' || current?.hospitalId !== this.hospitalId || current?.status === 'closed' ||
+        (this.branchId && current.branchId !== this.branchId) || current.patientId !== patient.id ||
+        !encounter || encounter.authorId !== actor?.id ||
+        (current.route?.doctorId && current.route.doctorId !== actor.id) ||
+        (!current.route?.doctorId && current.route?.doctor && current.route.doctor !== actor.name)) {
+      throw new Error('This encounter is no longer available for prescribing.')
+    }
+    const prescriptions = tx.objectStore('prescriptions')
+    const previous = await prescriptions.index('by_visit').getAll(current.id)
+    const lineDetails = (items) => items.map(({ drugName, dose, frequency, duration, qty }) =>
+      [drugName.toLowerCase(), dose, frequency, duration, qty].join('|')).sort().join('\n')
+    if (previous.some((rx) => rx.encounterId === encounterId && rx.status === 'pending' &&
+        lineDetails(rx.lines || []) === lineDetails(record.lines))) {
+      throw new Error('An identical prescription is already pending for this encounter.')
+    }
+    await prescriptions.add(record)
+    await tx.objectStore('audit_log').add(changes.at(-1).record)
+    await tx.done
+    emitChange(['prescriptions', 'audit_log'])
     return record
   }
 
@@ -954,6 +985,49 @@ export class LocalRepository {
         record: this._audit(action, ref || `${existing.patientName} · ${existing.visitNo}`, { actorId, before, after }),
       },
     ])
+    return record
+  }
+
+  // Clinical demo records belong to the existing visit and never enter the live sync queue.
+  async recordDemoClinical({ visitId, revision, actorId, action, change }) {
+    if (this.hospitalId !== 'hosp_demo') throw new Error('This clinical workflow is available in Demo Hospital.')
+    const db = await getDB()
+    const tx = db.transaction(['visits', 'staff', 'staff_roles', 'hospitals', 'audit_log'], 'readwrite')
+    const visits = tx.objectStore('visits')
+    const visit = await visits.get(visitId)
+    const actor = await tx.objectStore('staff').get(actorId)
+    const links = await tx.objectStore('staff_roles').index('by_staff').getAll(actorId)
+    const role = action === 'clinical.result' ? 'laboratory_technician' :
+      action === 'clinical.handover_acknowledged' ? 'nurse' : 'doctor'
+    const branchId = this.branchId || actor?.branchId
+    if (!visit || visit.hospitalId !== this.hospitalId || actor?.hospitalId !== this.hospitalId ||
+        actor.active === false || (branchId && visit.branchId !== branchId) ||
+        !links.some((link) => link.role === role)) {
+      throw new Error('You do not have access to update this visit.')
+    }
+    const hospital = await tx.objectStore('hospitals').get(this.hospitalId)
+    const assigned = canReviewVisit(visit, actor, routingDepartments(hospitalConfig(hospital)))
+    if ((role === 'doctor' && !assigned) || (visit.status === 'closed' && action !== 'clinical.addendum' && action !== 'clinical.result')) {
+      throw new Error('This visit is no longer available for that action.')
+    }
+    const clinical = visit.clinical || {}
+    if ((clinical.revision || 0) !== revision) {
+      throw new Error('The clinical record changed. Reopen the visit to review the latest version.')
+    }
+    const at = new Date().toISOString()
+    const entry = { id: uuid(), at, authorId: actorId, author: actor.name }
+    const { status = visit.status, ...next } = change(clinical, entry)
+    if (role === 'doctor' && !visit.route?.doctorId && !visit.route?.doctor && visit.clinical?.draft?.authorId &&
+        visit.clinical.draft.authorId !== actorId) {
+      throw new Error('Another doctor has started this consultation. Review the assignment in Queue.')
+    }
+    const record = { ...visit, status, clinical: { ...clinical, ...next, revision: revision + 1 }, updatedAt: at }
+    await visits.put(record)
+    await tx.objectStore('audit_log').put({
+      ...this._audit(action, visit.visitNo, { actorId }), branchId: visit.branchId, at,
+    })
+    await tx.done
+    emitChange(['visits', 'audit_log'])
     return record
   }
 

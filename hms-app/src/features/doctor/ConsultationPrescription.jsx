@@ -8,7 +8,7 @@ import './ConsultationPrescription.css'
 
 const newLine = () => ({ key: uuid(), drugName: '', dose: '', frequency: '', duration: '', qty: '' })
 
-export default function ConsultationPrescription({ visit, patient, onClose, onSent }) {
+export default function ConsultationPrescription({ visit, patient, encounterId, onClose, onSent }) {
   const { user } = useAuth()
   const repo = useRepo()
   const { data: products } = useLiveQuery(() => repo.list('products'), [repo])
@@ -27,7 +27,7 @@ export default function ConsultationPrescription({ visit, patient, onClose, onSe
     setBusy(true)
     try {
       await repo.createPrescription({
-        visit, patient, source: 'dibia', prescriber: user.name, actor: { id: user.userId, name: user.name },
+        visit, patient, encounterId, source: 'dibia', prescriber: user.name, actor: { id: user.userId, name: user.name },
         lines: lines.map(({ drugName, dose, frequency, duration, qty }) => ({
           drugName: drugName.trim(), dose: dose.trim(), frequency: frequency.trim(), duration: duration.trim(), qty: Number(qty),
           productId: (products || []).find((product) => product.name.toLowerCase() === drugName.trim().toLowerCase())?.id ?? null,

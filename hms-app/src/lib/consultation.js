@@ -61,3 +61,16 @@ export function consultationCharges(charges = [], route, fee, hasPayments = fals
   const remaining = charges.filter((item) => item !== original)
   return fee > 0 ? [line, ...remaining] : remaining
 }
+
+export function canReviewVisit(visit, clinician, departments) {
+  if (visit.route?.doctorId) return visit.route.doctorId === clinician.id
+  if (visit.route?.doctor) return visit.route.doctor === clinician.name
+  if (visit.route?.emergency) return false
+  if (!visit.route?.departmentId) return true
+  const department = departments.find((item) => item.id === visit.route.departmentId)
+  if (!department) return false
+  const unit = department.units?.find((item) => item.id === visit.route.unitId)
+  if (visit.route.unitId && !unit) return false
+  return Boolean(department.doctorIds?.includes(clinician.id) || unit?.doctorIds?.includes(clinician.id)) &&
+    eligibleDoctors([clinician], department, visit.route.unitId).length > 0
+}

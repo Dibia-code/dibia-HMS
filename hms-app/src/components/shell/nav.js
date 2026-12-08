@@ -28,7 +28,10 @@ export const NAV = [
     label: 'Clinical',
     items: [
       { to: 'ward-settings', label: 'Ward settings', icon: 'settings', perm: [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW] },
-      { to: 'doctor', label: 'Doctor workspace', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
+      { to: 'doctor', label: 'Consultations', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
+      { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, demoRole: 'doctor' },
+      { to: 'nursing', label: 'Nursing handovers', icon: 'queue', perm: PERM.CLINICAL_WORKSPACE, demoRole: 'nurse' },
+      { to: 'laboratory', label: 'Laboratory', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician' },
     ],
   },
   {
@@ -97,16 +100,17 @@ export function moduleForRoute(segment, can) {
 }
 
 const ITEM_MODULE = {
-  doctor: 'emr', reception: 'reception', queue: 'queue', cashier: 'cashier', bills: 'cashier',
+  doctor: 'emr', 'ward-rounds': 'inpatient', nursing: 'inpatient', laboratory: 'laboratory', reception: 'reception', queue: 'queue', cashier: 'cashier', bills: 'cashier',
   dispensing: 'pharmacy', pos: 'pharmacy', inventory: 'inventory', purchasing: 'inventory',
   stocktaking: 'inventory', warehouse: 'inventory', refund: 'pharmacy', customers: 'inventory',
   hmo: 'billing', expenses: 'billing', reports: 'reports',
 }
 
-export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = []) {
+export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = [], demo = false) {
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
+    if (it.demoRole && (!demo || !roles.includes(it.demoRole))) return false
     if (it.to === 'doctor' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('doctor')) return false
     if (it.to === 'ward-settings' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('nurse')) return false
     if (!can(it.perm)) return false

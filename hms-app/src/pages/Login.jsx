@@ -159,7 +159,7 @@ export default function Login() {
               <p className="demo-password-note">No password is needed for this browser-only guest preview.</p>
               <p className="demo-role-description">{DEMO_ROLES.find((role) => role.id === demoRoleId)?.note}</p>
               <div className="demo-login-actions">
-                <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
+                <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId, DEMO_ROLES.find((role) => role.id === demoRoleId)?.route)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
                 <DemoGuide autoOpen={new URLSearchParams(location.search).get('guide') === '1'} />
               </div>
             </section>}

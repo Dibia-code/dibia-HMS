@@ -4,11 +4,14 @@ import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { ROLE } from '@/auth/roles'
-import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState, useToast } from '@/components'
+import { usePageHeader, Card, CardHead, StatRow, StatCard, DataTable, Pill, Button, EmptyState, Select, useToast } from '@/components'
 import { relativeTime } from '@/lib/format'
+import ClinicalVisit from './ClinicalVisit'
 import ConsultationPrescription from './ConsultationPrescription'
 import PatientRecord from '@/features/reception/PatientRecord'
 import { useHospital } from '@/hooks/useHospital'
+import { canReviewVisit } from '@/lib/consultation'
+import { routingDepartments } from '@/lib/hospital'
 
 function isAssigned(visit, user) {
   if (visit.route?.doctorId) return visit.route.doctorId === user?.userId
@@ -20,13 +23,18 @@ function assignedToDoctor(visit, user, admin) {
   return visit.status !== 'closed' && (admin || pendingEmergency || isAssigned(visit, user))
 }
 
-export default function DoctorPage() {
+export default function DoctorPage({ ward = false }) {
   const { user } = useAuth()
   const repo = useRepo()
   const toast = useToast()
   const [prescribing, setPrescribing] = useState(null)
   const { config } = useHospital()
-  const [showWard, setShowWard] = useState(false)
+  const [legacyWard, setLegacyWard] = useState(false)
+  const demo = user?.hospitalId === 'hosp_demo'
+  const showWard = demo ? ward : legacyWard
+  const [selected, setSelected] = useState(null)
+  const [worklistFilter, setWorklistFilter] = useState('active')
+  const [wardFilter, setWardFilter] = useState('')
   const [patient, setPatient] = useState(null)
   const isAdmin = (user?.roles || []).some((role) => [ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.SUPER_ADMIN].includes(role))
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -44,36 +52,57 @@ export default function DoctorPage() {
     () => (prescriptions || []).filter((item) => isAdmin || item.prescriber === user?.name || item.createdBy === user?.userId).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
     [prescriptions, user, isAdmin],
   )
-  const worklist = queue.filter((visit) => (visit.type === 'inpatient') === showWard)
+  const departments = routingDepartments(config)
+  const canOpen = (visit) => user?.roles?.includes(ROLE.DOCTOR) &&
+    canReviewVisit(visit, { id: user.userId, name: user.name }, departments)
+  const demoVisits = (visits || []).filter((visit) => (visit.type === 'inpatient') === showWard && canOpen(visit))
+  const wards = [...new Set(demoVisits.map((visit) => visit.admission?.ward).filter(Boolean))].sort()
+  const worklist = demo
+    ? demoVisits.filter((visit) => showWard ? visit.status !== 'closed' && (!wardFilter || wardFilter === visit.admission?.ward) :
+      worklistFilter === 'completed' ? Boolean(visit.clinical?.consultation) :
+        !visit.clinical?.consultation && ['waiting', 'with_doctor'].includes(visit.status))
+    : queue.filter((visit) => (visit.type === 'inpatient') === showWard)
+  const activeVisit = demoVisits.find((visit) => visit.id === selected)
+  const activePatient = activeVisit && patientById.get(activeVisit.patientId)
   const doctorIds = new Set((staffRoles || []).filter((link) => link.role === ROLE.DOCTOR).map((link) => link.staffId))
   const doctors = (staff || []).filter((member) => member.active !== false && doctorIds.has(member.id))
 
   usePageHeader(
-    { title: 'Doctor workspace', subtitle: `${user?.hospitalName || 'Hospital'} · clinical work at a glance` },
-    [user?.hospitalName],
+    { title: demo ? (showWard ? 'Ward rounds' : 'Consultations') : 'Doctor workspace', subtitle: `${user?.hospitalName || 'Hospital'} · clinical work at a glance` },
+    [user?.hospitalName, demo, showWard],
   )
 
   if (!isAdmin && !user?.roles?.includes(ROLE.DOCTOR)) {
     return <EmptyState icon="activity" title="Doctor workspace access required" />
   }
 
+  if (activeVisit && activePatient) return <ClinicalVisit key={activeVisit.id} visit={activeVisit} patient={activePatient}
+    history={(visits || []).filter((visit) => visit.patientId === activePatient.id && visit.id !== activeVisit.id)}
+    prescriptions={(prescriptions || []).filter((rx) => rx.patientId === activePatient.id)}
+    onBack={() => setSelected(null)} />
+
   return (
     <>
       <StatRow cols={3}>
-        <StatCard label="Patients to review" value={queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
+        <StatCard label="Patients to review" value={demo ? worklist.length : queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
         <StatCard label="Prescriptions sent" value={mine.length} delta="visible to pharmacy" tone="info" />
         <StatCard label="Doctors on the team" value={doctors.length} delta="registered clinical staff" />
       </StatRow>
 
       <div className="grid grid-2 mt-3">
         <Card>
-          <CardHead title={showWard ? "Current admissions" : "Consultation queue"}>
+          <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>
             <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
-          <div className="mb-2">
-            <Button variant={showWard ? 'quiet' : 'primary'} aria-pressed={!showWard} onClick={() => setShowWard(false)}>Consultations</Button>
-            <Button variant={showWard ? 'primary' : 'quiet'} aria-pressed={showWard} onClick={() => setShowWard(true)}>Ward</Button>
-          </div>
+          {demo ? (showWard ? <div className="mb-2"><Select aria-label="Filter by ward" value={wardFilter} onChange={(event) => setWardFilter(event.target.value)}>
+            <option value="">All wards</option>{wards.map((wardName) => <option key={wardName}>{wardName}</option>)}
+          </Select></div> : <div className="mb-2">
+            <Button variant={worklistFilter === 'active' ? 'primary' : 'quiet'} aria-pressed={worklistFilter === 'active'} onClick={() => setWorklistFilter('active')}>Active</Button>
+            <Button variant={worklistFilter === 'completed' ? 'primary' : 'quiet'} aria-pressed={worklistFilter === 'completed'} onClick={() => setWorklistFilter('completed')}>Completed</Button>
+          </div>) : <div className="mb-2">
+            <Button variant={showWard ? 'quiet' : 'primary'} aria-pressed={!showWard} onClick={() => setLegacyWard(false)}>Consultations</Button>
+            <Button variant={showWard ? 'primary' : 'quiet'} aria-pressed={showWard} onClick={() => setLegacyWard(true)}>Ward</Button>
+          </div>}
           {worklist.length ? (
             <DataTable
               rows={worklist}
@@ -83,9 +112,16 @@ export default function DoctorPage() {
                 showWard
                   ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }
                   : { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : [visit.route?.department, visit.route?.unit].filter(Boolean).join(' / ') || 'Not assigned' },
-                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{visit.status.replace(/_/g, ' ')}</Pill> },
+                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{demo ? visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
+                    showWard && visit.clinical?.rounds?.length ? 'Round signed' : 'Ready for review' : visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
-                ...(!showWard && user.roles?.includes(ROLE.DOCTOR) ? [{
+                ...(demo ? [{
+                  key: 'open', header: 'Visit',
+                  render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="secondary" onClick={(event) => {
+                    event.stopPropagation()
+                    setSelected(visit.id)
+                  }}>{showWard ? 'Open ward chart' : 'Open consultation'}</Button>,
+                }] : !showWard && user.roles?.includes(ROLE.DOCTOR) ? [{
                   key: 'prescribe', header: 'Prescription',
                   render: (visit) => isAssigned(visit, user) && patientById.has(visit.patientId) && (
                     <Button size="sm" variant="secondary" onClick={(event) => {
@@ -112,7 +148,7 @@ export default function DoctorPage() {
         </Card>
       </div>
 
-      <div className="grid grid-2 mt-3">
+      {(!demo || config.doctorTeamLink) && <div className="grid grid-2 mt-3">
         <Card>
           <CardHead title="Doctor communication" />
           <p className="text-muted">Connect with the doctor team using the hospital’s shared group link.</p>
@@ -125,7 +161,7 @@ export default function DoctorPage() {
           <p className="text-muted">Leave requests will be recorded against the staff account and routed to hospital administration for approval.</p>
           <Button variant="quiet" disabled>Leave request module not configured</Button>
         </Card>
-      </div>
+      </div>}
 
       {prescribing && patientById.has(prescribing.patientId) && (
         <ConsultationPrescription visit={prescribing} patient={patientById.get(prescribing.patientId)}

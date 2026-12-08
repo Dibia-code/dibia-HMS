@@ -18,7 +18,7 @@ export const HOSPITAL_ID = 'hosp_demo'
 export const HOSPITAL_SLUG = 'demohospital'
 const HOSP_BRANCH = 'br_demo_hosp'
 const HOSP_BRANCH_OUTREACH = 'br_demo_hosp_outreach'
-const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey'])
+const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_lab'])
 
 // Remove only the known synthetic Demo Hospital tenant when switching a local
 // browser from the demo repository to the real backend-backed workspace.
@@ -175,6 +175,8 @@ export async function ensureHospitalDemoStaff() {
   const db = await getDB()
   if (!(await db.get('hospitals', HOSPITAL_ID))) return false
   const accounts = [
+    { staff: { id: 'st_h_nurse', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Nurse Amina Bello', email: 'nursing@demohospital.ng', active: true }, role: ROLE.NURSE },
+    { staff: { id: 'st_h_lab', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tari Adebayo', email: 'lab@demohospital.ng', active: true }, role: ROLE.LABORATORY_TECHNICIAN },
     { staff: { id: 'st_h_admin', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true }, role: ROLE.FACILITY_ADMIN },
     { staff: { id: 'st_h_recep', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true }, role: ROLE.RECEPTIONIST },
     { staff: { id: 'st_h_cash', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true }, role: ROLE.CASHIER },
@@ -348,4 +350,31 @@ export async function ensureHospitalOperationsSeed() {
   }
   await tx.done
   return true
+}
+
+export async function ensureClinicalDemoSeed() {
+  const db = await getDB()
+  const tx = db.transaction(['visits', 'patients'], 'readwrite')
+  const patients = tx.objectStore('patients')
+  const visits = tx.objectStore('visits')
+  const now = new Date().toISOString()
+  if (!await patients.get('pt_clinical_ward')) {
+    await patients.add({ id: 'pt_clinical_ward', hospitalId: HOSPITAL_ID, dibiaId: 'DBA-DEMO-WARD',
+      fullName: 'Zainab Sule', dob: '1978-05-21', allergies: 'No known allergies', createdAt: now, updatedAt: now })
+  }
+  if (!await visits.get('vi_clinical_ward')) {
+    await visits.add({
+      id: 'vi_clinical_ward', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, patientId: 'pt_clinical_ward',
+      visitNo: 'V-DEMO-WARD', patientName: 'Zainab Sule', dibiaId: 'DBA-DEMO-WARD', status: 'with_doctor',
+      type: 'inpatient', charges: [], route: { doctorId: 'st_h_doctor', doctor: 'Dr. Okafor' },
+      admission: { ward: 'Medical Ward', bed: 'Bed 04', admittedAt: now },
+      vitals: { at: now, bloodPressure: '118/76', pulse: '82', temperature: '36.8', oxygen: '98' },
+      openedAt: now, createdAt: now, updatedAt: now,
+    })
+  }
+  const visit = await visits.get('vi_3')
+  if (visit?.hospitalId === HOSPITAL_ID && !visit.vitals) {
+    await visits.put({ ...visit, vitals: { at: now, bloodPressure: '124/78', pulse: '76', temperature: '36.7', oxygen: '99' } })
+  }
+  await tx.done
 }

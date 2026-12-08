@@ -224,6 +224,11 @@ export default function QueuePage() {
                       </Button>
                     )}
                     {v.type === 'inpatient' && <Pill tone="info" dot={false}>Admitted{v.admission?.ward ? `: ${v.admission.ward}${v.admission.bed ? ` · ${v.admission.bed}` : ''}` : ' · Placement pending'}</Pill>}
+                    {user.hospitalId === 'hosp_demo' && !pharmacyStaff && canManage &&
+                      ['admission', 'complete', 'referral', 'followup'].includes(v.clinical?.consultation?.fields?.destination) &&
+                      !(v.type === 'inpatient' && v.clinical.consultation.fields.destination === 'admission') &&
+                      <Pill tone="info">{{ admission: 'Admission requested', complete: 'Ready to close',
+                        referral: 'Referral requested', followup: 'Follow-up requested' }[v.clinical.consultation.fields.destination]}</Pill>}
                     {v.hmo && <Pill tone="info" dot={false}>{v.hmo.scheme || 'HMO'}</Pill>}
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
                   </div>

@@ -1,0 +1,19 @@
+.clinical-visit { display: grid; gap: 16px; }
+.clinical-visit > button { justify-self: start; }
+.clinical-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+  border-radius: 12px; padding: clamp(18px, 3vw, 30px); color: #fff; background: #143641;
+}
+.clinical-banner h2 { margin: 7px 0 4px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.035em; }
+.clinical-kicker { color: #c4e6e3; font-size: .85rem; font-weight: 600; }
+.clinical-layout { display: grid; grid-template-columns: minmax(215px, 1fr) minmax(0, 2.25fr); align-items: start; gap: 16px; }
+.clinical-content { display: grid; gap: 16px; min-width: 0; }
+.clinical-visit dt { font-weight: 650; margin-top: 12px; }
+.clinical-visit dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.clinical-vital-line { display: block; }
+.clinical-form { min-width: 0; border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.clinical-actions, .clinical-prescribe { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.clinical-note { border-block-end: 1px solid var(--border); padding: 10px 0; margin-bottom: 12px; }
+.clinical-note summary { cursor: pointer; font-weight: 650; }
+.clinical-feedback { margin-top: 12px; font-weight: 600; }
+@media (max-width: 760px) { .clinical-layout, .clinical-form { grid-template-columns: minmax(0, 1fr); } }
