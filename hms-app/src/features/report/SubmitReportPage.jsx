@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
-import { useRepo } from '@/data/RepositoryContext'
+import { useRepo, useSync } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useToast, usePageHeader, Card, Button, SectionLabel, Field, Input, Textarea } from '@/components'
 import { isPendingPayment } from '@/lib/billing'
-import { naira } from '@/lib/format'
+import { formatDateTime, naira } from '@/lib/format'
+import './shift-close.css'
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
 
@@ -17,6 +18,8 @@ export default function SubmitReportPage() {
   const { user } = useAuth()
   const repo = useRepo()
   const toast = useToast()
+  const sync = useSync()
+  const submitting = useRef(false)
 
   const [counted, setCounted] = useState('')
   const [note, setNote] = useState('')
@@ -28,10 +31,15 @@ export default function SubmitReportPage() {
   const { data: reports } = useLiveQuery(() => repo.list('shift_reports'), [repo])
 
   // A shift runs from this cashier's last closing report (or the start of today).
-  const since = useMemo(() => {
-    const mine = (reports || []).filter((r) => r.cashierId === user.userId).map((r) => new Date(r.createdAt).getTime())
-    return mine.length ? Math.max(...mine) : startOfToday()
-  }, [reports, user.userId])
+  const lastReport = useMemo(() => (reports || [])
+    .filter((report) => report.cashierId === user.userId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0], [reports, user.userId])
+  const since = lastReport ? new Date(lastReport.createdAt).getTime() : startOfToday()
+  const { data: reportSync } = useLiveQuery(
+    async () => lastReport ? { id: lastReport.id, pending: await repo.hasPendingShiftReport(lastReport.id) } : null,
+    [repo, lastReport?.id, sync],
+  )
+  const ready = Boolean(sales && payments && reports)
 
   const till = useMemo(() => {
     const mine = (sales || []).filter((s) => s.cashierId === user.userId && new Date(s.createdAt).getTime() > since)
@@ -49,14 +57,17 @@ export default function SubmitReportPage() {
     return { ...by, care, total: by.cash + by.transfer + by.credit, count: mine.length }
   }, [sales, payments, user.userId, since])
 
-  const expected = till.cash + till.care.cash - till.care.refunds // only cash should physically be in the drawer
-  const countedNum = counted.trim() === '' ? null : Number(counted)
-  const hasCounted = countedNum != null && !Number.isNaN(countedNum)
-  const variance = hasCounted ? countedNum - expected : null
+  const expectedMinor = Math.round((till.cash + till.care.cash - till.care.refunds) * 100)
+  const expected = expectedMinor / 100
+  const hasCounted = /^\d+(?:\.\d{1,2})?$/.test(counted) && Number.isSafeInteger(Math.round(Number(counted) * 100))
+  const countedNum = hasCounted ? Number(counted) : null
+  const variance = hasCounted ? (Math.round(countedNum * 100) - expectedMinor) / 100 : null
+  const hasVariance = variance != null && variance !== 0
 
   async function submit() {
+    if (!ready || submitting.current) return
     if (!hasCounted) {
-      setError('Enter the cash you counted in the till.')
+      setError('Enter a non-negative cash amount with up to two decimal places.')
       return
     }
     if (variance !== 0 && !note.trim()) {
@@ -64,6 +75,7 @@ export default function SubmitReportPage() {
       return
     }
     setError('')
+    submitting.current = true
     setBusy(true)
     try {
       await repo.submitShiftReport({
@@ -72,88 +84,84 @@ export default function SubmitReportPage() {
         expectedCash: expected,
         countedCash: countedNum,
         variance,
-        note: note.trim(),
+        note: hasVariance ? note.trim() : '',
         breakdown: { cash: till.cash, transfer: till.transfer, credit: till.credit, patientCash: till.care.cash, patientPos: till.care.pos, patientTransfer: till.care.transfer, patientHmo: till.care.hmo, cashRefunds: till.care.refunds },
         shiftStart: new Date(since).toISOString(),
         salesTotal: till.total,
         salesCount: till.count,
       })
-      toast.success('Report submitted to your manager')
+      toast.success('Shift closed and report saved')
       setCounted('')
       setNote('')
     } catch (err) {
       toast.error(err.message || 'Could not submit report')
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
 
-  usePageHeader({ title: 'Submit Report', subtitle: 'End of shift closing' }, [])
+  usePageHeader({ title: 'Close shift', subtitle: 'Count the cash in your drawer before closing.' }, [])
 
-  const varianceTone = variance === 0 ? 'var(--confirmed)' : 'var(--critical)'
-  const varianceText =
-    variance == null ? null : variance === 0 ? 'Balances exactly' : `${variance > 0 ? 'Over' : 'Short'} by ${naira(Math.abs(variance))}`
+  const demo = user.hospitalId === 'hosp_demo'
+  const reportPending = reportSync?.id === lastReport?.id ? reportSync?.pending : null
+  const reportStatus = demo ? 'Saved in this demo browser'
+    : reportPending === false ? 'Synced · Available to your manager'
+      : reportPending === true ? 'Saved on this device · Sync pending' : 'Checking sync status…'
 
   return (
-    <>
-      <Card className="field-wide mb-2">
-        <SectionLabel>Retail sales this shift</SectionLabel>
-        <div className="refund-summary"><span>Cash sales</span><span>{naira(till.cash)}</span></div>
-        <div className="refund-summary"><span>Transfer sales</span><span>{naira(till.transfer)}</span></div>
-        <div className="refund-summary"><span>Credit sales</span><span>{naira(till.credit)}</span></div>
-        <div className="refund-summary total"><span>Total sales</span><span>{naira(till.total)}</span></div>
-      </Card>
-
-      <Card className="field-wide mb-2">
-        <SectionLabel>Patient payments this shift</SectionLabel>
-        <div className="refund-summary"><span>Cash collected</span><span>{naira(till.care.cash)}</span></div>
-        <div className="refund-summary"><span>POS / card</span><span>{naira(till.care.pos)}</span></div>
-        <div className="refund-summary"><span>Bank transfer</span><span>{naira(till.care.transfer)}</span></div>
-        <div className="refund-summary"><span>Billed to HMO (not in the drawer)</span><span>{naira(till.care.hmo)}</span></div>
-        <div className="refund-summary"><span>Cash refunds paid out</span><span>-{naira(till.care.refunds)}</span></div>
-      </Card>
-
-      <Card className="field-wide">
+    <div className="shift-close field-wide">
+      <Card>
         <SectionLabel>Cash reconciliation</SectionLabel>
-
-        <Field label="Expected cash in till" hint="Cash sales and patient cash payments, less cash refunds. Transfers, cards, credit and HMO don't sit in the drawer.">
-          <Input value={naira(expected)} disabled style={{ background: 'var(--disabled-bg)', color: 'var(--muted-2)' }} />
-        </Field>
-
-        <Field label="Actual cash counted (₦)" htmlFor="counted" error={error && !hasCounted ? error : undefined}>
-          <Input
-            id="counted"
-            type="number"
-            min="0"
-            inputMode="numeric"
-            value={counted}
-            onChange={(e) => setCounted(e.target.value)}
-            placeholder="e.g. 57700"
-          />
-        </Field>
-
-        {varianceText && (
-          <div className="row" style={{ gap: 7, margin: '-6px 0 14px', fontSize: 12.5, fontWeight: 700, color: varianceTone }}>
-            <span className="row-status" style={{ color: varianceTone }}><span className="dot" style={{ background: varianceTone }} />{varianceText}</span>
+        <div className="shift-cash">
+          <div>
+            <div className="text-muted">Expected cash in till</div>
+            <strong>{ready ? naira(expected) : 'Loading…'}</strong>
+          </div>
+          <Field label="Actual cash counted (₦)" htmlFor="counted" error={error && !hasCounted ? error : undefined}>
+            <Input id="counted" inputMode="decimal" value={counted} disabled={!ready || busy}
+              onChange={(event) => { setCounted(event.target.value); setError('') }} />
+          </Field>
+        </div>
+        <div className="shift-result" role="status">
+          {variance == null ? 'Enter your cash count to check the balance.'
+            : variance === 0 ? <span className="status-ok">Balanced</span>
+              : <span className="status-crit">{naira(Math.abs(variance))} {variance < 0 ? 'short' : 'over'}</span>}
+        </div>
+        {hasVariance && (
+          <Field label="Reason for cash difference" htmlFor="note" error={error || undefined}>
+            <Textarea id="note" required disabled={busy} value={note}
+              onChange={(event) => { setNote(event.target.value); setError('') }} />
+          </Field>
+        )}
+        <Button variant="primary" onClick={submit} disabled={busy || !ready || !hasCounted}>
+          {busy ? 'Closing shift…' : 'Close shift and submit'}
+        </Button>
+        {lastReport && (
+          <div className="shift-last-report" role="status">
+            <strong>Last shift report · {formatDateTime(lastReport.createdAt)}</strong>
+            <div>{reportStatus}</div>
           </div>
         )}
-
-        <Field label="Notes (required if there's a variance)" htmlFor="note" error={error && hasCounted ? error : undefined}>
-          <Textarea
-            id="note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. ₦500 short — one customer's change was miscounted at 2pm"
-          />
-        </Field>
-
-        <Button variant="primary" onClick={submit} disabled={busy}>
-          {busy ? 'Submitting…' : 'Submit report to manager'}
-        </Button>
-        <div style={{ fontSize: 11.5, color: 'var(--muted-3)', marginTop: 10 }}>
-           This closes your shift and sends the report to the hospital&apos;s Reports page for manager review.
-        </div>
       </Card>
-    </>
+
+      <Card>
+        <details className="shift-breakdown">
+          <summary>Payment breakdown</summary>
+          <p className="text-muted">Expected cash includes patient cash and retail cash, less cash refunds.</p>
+          <SectionLabel>Cash drawer</SectionLabel>
+          <div className="refund-summary"><span>Patient cash</span><span>{naira(till.care.cash)}</span></div>
+          <div className="refund-summary"><span>Retail cash</span><span>{naira(till.cash)}</span></div>
+          <div className="refund-summary"><span>Cash refunds</span><span>{naira(-till.care.refunds)}</span></div>
+          <SectionLabel>Other payment methods</SectionLabel>
+          <div className="refund-summary"><span>Patient POS / card</span><span>{naira(till.care.pos)}</span></div>
+          <div className="refund-summary"><span>Patient bank transfers</span><span>{naira(till.care.transfer)}</span></div>
+          <div className="refund-summary"><span>HMO receivables</span><span>{naira(till.care.hmo)}</span></div>
+          <div className="refund-summary"><span>Retail bank transfers</span><span>{naira(till.transfer)}</span></div>
+          <div className="refund-summary"><span>Retail credit</span><span>{naira(till.credit)}</span></div>
+          <div className="refund-summary total"><span>Total retail sales</span><span>{naira(till.total)}</span></div>
+        </details>
+      </Card>
+    </div>
   )
 }

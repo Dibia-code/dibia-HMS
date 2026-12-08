@@ -186,6 +186,14 @@ export class LocalRepository {
     return record
   }
 
+  async hasPendingShiftReport(id) {
+    const db = await getDB()
+    const queue = await db.getAll('outbox')
+    return queue.some((entry) =>
+      entry.entity === 'shift_reports' && entry.recordId === id && entry.tenantId === this.hospitalId
+    )
+  }
+
   // Create or update a staff member together with their role assignments.
   // Roles are many-to-many via the staff_roles join table (§4): a person's
   // access is the UNION of permissions across every role they hold. This
