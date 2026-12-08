@@ -32,6 +32,7 @@ export const NAV = [
       { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, wardRoles: ['doctor'] },
       { to: 'nursing', label: 'Nursing worklist', icon: 'queue', perm: [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], wardRoles: ['nurse', 'facility_admin', 'ceo_owner', 'super_admin'] },
       { to: 'laboratory', label: 'Laboratory', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician' },
+      { to: 'diagnostics', label: 'Diagnostics', icon: 'activity', perm: PERM.DASHBOARD_VIEW },
     ],
   },
   {
@@ -106,13 +107,14 @@ const ITEM_MODULE = {
   hmo: 'billing', expenses: 'billing', reports: 'reports',
 }
 
-export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = [], demo = false) {
+export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = [], hospitalId) {
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
     if (it.wardRoles && !roles.some((role) => it.wardRoles.includes(role)) &&
         !(it.to === 'nursing' && can(PERM.WARD_SUPPORT))) return false
-    if (it.demoRole && (!demo || !roles.includes(it.demoRole))) return false
+    if (it.demoRole && (hospitalId !== 'hosp_demo' || !roles.includes(it.demoRole))) return false
+    if (it.to === 'diagnostics' && (hospitalId !== 'hosp_demo' || !roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role)))) return false
     if (it.to === 'doctor' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('doctor')) return false
     if (it.to === 'ward-settings' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('nurse')) return false
     if (!can(it.perm)) return false

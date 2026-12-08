@@ -5,7 +5,7 @@
 // the router. Bump DB_VERSION and add an upgrade branch in db.js when changing.
 
 export const DB_NAME = 'dibia'
-export const DB_VERSION = 6
+export const DB_VERSION = 7
 
 // name → { keyPath, autoIncrement?, indexes: [{ name, keyPath, unique? }] }
 export const STORES = {
@@ -173,6 +173,18 @@ export const STORES = {
       { name: 'by_branch', keyPath: 'branchId' },
       { name: 'by_visit', keyPath: 'visitId' },
     ],
+  },
+
+  diagnostic_orders: {
+    keyPath: 'id',
+    indexes: [
+      { name: 'by_hospital', keyPath: 'hospitalId' },
+      { name: 'by_branch', keyPath: 'branchId' },
+    ],
+  },
+  diagnostic_services: {
+    keyPath: 'id',
+    indexes: [{ name: 'by_hospital', keyPath: 'hospitalId' }],
   },
 
   // --- infrastructure stores (not tenant domain data) ---

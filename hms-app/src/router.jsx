@@ -36,6 +36,7 @@ const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
 const WardSettings = lazy(() => import('@/features/settings/WardSettings'))
 const WardPage = lazy(() => import('@/features/ward/WardPage'))
 const ClinicalInbox = lazy(() => import('@/features/doctor/ClinicalInbox'))
+const DiagnosticsPage = lazy(() => import('@/features/diagnostics/DiagnosticsPage'))
 const DoctorPage = lazy(() => import('@/features/doctor/DoctorPage'))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage'))
 const DeviceJoin = lazy(() => import('@/pages/DeviceJoin'))
@@ -93,6 +94,7 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
               guarded('ward-rounds', <DoctorPage key="ward-rounds" ward />, PERM.CLINICAL_WORKSPACE, 'inpatient'),
               guarded('nursing', <WardPage />, [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], 'inpatient'),
               guarded('laboratory', <ClinicalInbox key="laboratory" laboratory />, PERM.QUEUE_VIEW, 'laboratory'),
+              { path: 'diagnostics', element: <DiagnosticsPage /> },
               guarded('devices', <DevicesPage />, PERM.SETTINGS_MANAGE),
               guarded('dispensing', <DispensingPage />, PERM.DISPENSE, 'pharmacy'),
               guarded('dispensing/:id', <PrescriptionPage />, PERM.DISPENSE, 'pharmacy'),

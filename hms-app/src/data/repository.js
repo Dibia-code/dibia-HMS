@@ -1,3 +1,4 @@
+import { advanceDiagnostic, diagnosticServices } from '@/lib/diagnostics'
 import { getDB } from './db'
 import { STORES } from './schema'
 import { uuid } from '@/lib/id'
@@ -1064,6 +1065,113 @@ export class LocalRepository {
       action: 'charge.added',
       ref: `${visit.patientName} · ${line.label}`,
     })
+  }
+
+  _checkDiagnosticScope(actor) {
+    if (this.hospitalId !== 'hosp_demo' || actor.hospitalId !== this.hospitalId) {
+      throw new Error('Diagnostics is available in the fictional hospital preview.')
+    }
+  }
+
+  async saveDiagnosticService(service, actor) {
+    this._checkDiagnosticScope(actor)
+    if (!actor.roles.includes('facility_admin')) throw new Error('Catalogue administration required.')
+    if (!service.name || !service.area || !Number.isSafeInteger(service.priceKobo) || service.priceKobo < 0) {
+      throw new Error('Enter a service name, area and valid price.')
+    }
+    const db = await getDB()
+    await db.put('diagnostic_services', { ...service, hospitalId: this.hospitalId })
+    emitChange(['diagnostic_services'])
+  }
+
+  async orderDiagnostic({ id, visitId, serviceId, actor, urgency, question, source }) {
+    this._checkDiagnosticScope(actor)
+    const clinician = actor.roles.includes('doctor')
+    const intake = actor.roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role))
+    if (source === 'clinical' ? !clinician : !intake) throw new Error('Ordering permission required.')
+    if (!id || !['clinical', 'walk-in', 'external'].includes(source) || !['routine', 'urgent'].includes(urgency) || !question.trim()) {
+      throw new Error('Enter a valid priority and clinical question or referral context.')
+    }
+
+    const db = await getDB()
+    const tx = db.transaction(['diagnostic_orders', 'diagnostic_services', 'visits', 'audit_log'], 'readwrite')
+    const orders = tx.objectStore('diagnostic_orders')
+    const visits = tx.objectStore('visits')
+    const visit = await visits.get(visitId)
+    if (!visit || visit.hospitalId !== this.hospitalId || visit.status === 'closed' ||
+        ((this.branchId || actor.branchId) && visit.branchId !== (actor.branchId || this.branchId))) {
+      throw new Error('Select an open visit in your branch.')
+    }
+    const assigned = visit.route?.doctorId ? visit.route.doctorId === actor.userId
+      : visit.route?.doctor ? visit.route.doctor === actor.name : visit.status === 'with_doctor'
+    if (source === 'clinical' && !assigned) throw new Error('Order from your assigned visit.')
+    const existing = await orders.get(id)
+    if (existing) {
+      if (existing.visitId !== visitId || existing.service.id !== serviceId || existing.history[0].by !== actor.userId) {
+        throw new Error('This order identifier is already in use.')
+      }
+      return existing
+    }
+    const configured = await tx.objectStore('diagnostic_services').get(`${this.hospitalId}:${serviceId}`)
+    const service = configured ? { ...configured, id: serviceId } : diagnosticServices.find((item) => item.id === serviceId)
+    if (!service || service.active === false) throw new Error('This service is unavailable. Choose an active service.')
+
+    const at = new Date().toISOString()
+    const order = {
+      id, hospitalId: visit.hospitalId, branchId: visit.branchId, visitId, patientId: visit.patientId,
+      patientName: visit.patientName, dibiaId: visit.dibiaId, visitNo: visit.visitNo,
+      admissionId: visit.admission?.id || null, admittedAt: visit.admission?.admittedAt || null,
+      encounterId: visit.encounterId || null, service, source, location: service.location || 'Shared Diagnostics desk',
+      clinicianId: source === 'clinical' ? actor.userId : null,
+      clinicianName: source === 'clinical' ? actor.name : null,
+      urgency, question: question.trim(), status: 'ordered', revision: 1,
+      createdAt: at, updatedAt: at, releases: [], history: [{ action: 'ordered', by: actor.userId, name: actor.name, at }],
+    }
+    const charge = {
+      id, diagnosticOrderId: id, serviceId: service.id, type: 'diagnostics', label: service.name,
+      department: service.area, source: 'diagnostics', qty: 1, unitPrice: service.priceKobo / 100,
+      doctorId: order.clinicianId, doctorName: order.clinicianName, at,
+    }
+    const billed = { ...visit, charges: [...(visit.charges || []), charge], updatedAt: at }
+    const audit = this._audit('diagnostics.ordered', id, { actorId: actor.userId })
+    await orders.add(order)
+    await visits.put(billed)
+    await tx.objectStore('audit_log').put(audit)
+    await tx.done
+    emitChange(['diagnostic_orders', 'visits', 'audit_log'])
+    return order
+  }
+
+  async updateDiagnostic(orderId, revision, action, input, actor) {
+    this._checkDiagnosticScope(actor)
+    const roles = actor.roles
+    const verifier = roles.includes('facility_admin')
+    if (!verifier && (!roles.includes('laboratory_technician') || ['sign', 'release', 'amend', 'return', 'cancel'].includes(action))) {
+      throw new Error('This action requires Diagnostics authorisation.')
+    }
+    const db = await getDB()
+    const tx = db.transaction(['diagnostic_orders', 'audit_log', 'visits'], 'readwrite')
+    const store = tx.objectStore('diagnostic_orders')
+    const order = await store.get(orderId)
+    if (!order || order.hospitalId !== this.hospitalId ||
+        ((actor.branchId || this.branchId) && order.branchId !== (actor.branchId || this.branchId))) {
+      throw new Error('Order is unavailable in your branch.')
+    }
+    if (order.revision !== revision) throw new Error('Order changed. Reopen it and review the latest version.')
+    const next = advanceDiagnostic(order, action, input, actor, new Date().toISOString(), uuid())
+    if (action === 'cancel') {
+      const visits = tx.objectStore('visits')
+      const visit = await visits.get(order.visitId)
+      const charge = visit?.charges?.find((item) => item.id === order.id)
+      if (!charge) throw new Error('The original charge is missing. Reconcile the bill before cancelling.')
+      const reversal = { ...charge, id: `${order.id}:cancel`, unitPrice: -charge.unitPrice, at: next.updatedAt }
+      await visits.put({ ...visit, charges: [...visit.charges, reversal], updatedAt: next.updatedAt })
+    }
+    await store.put(next)
+    await tx.objectStore('audit_log').put(this._audit('diagnostics.' + action, orderId, { actorId: actor.userId }))
+    await tx.done
+    emitChange(['diagnostic_orders', 'audit_log', 'visits'])
+    return next
   }
 
   async recordPayment({ visit, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note, config, expectedBalance, advance = false, pending = false }) {
