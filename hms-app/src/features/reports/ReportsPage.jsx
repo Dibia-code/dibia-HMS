@@ -42,6 +42,9 @@ export default function ReportsPage() {
   const { data: reports } = useLiveQuery(() => repo.list('shift_reports'), [repo])
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
+  const showDoctors = can(PERM.CEO_VIEW)
+  const { data: prescriptions } = useLiveQuery(() => showDoctors ? repo.list('prescriptions') : [], [repo, showDoctors])
+  const { data: dispensings } = useLiveQuery(() => showDoctors ? repo.list('dispensings') : [], [repo, showDoctors])
   const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
 
 
@@ -55,7 +58,7 @@ export default function ReportsPage() {
     return { ...by, total: by.cash + by.transfer + by.credit, count: inWindow.length }
   }, [sales, since])
 
-  const care = useMemo(() => summarizePatientBilling(visits || [], payments || [], since), [visits, payments, since])
+  const care = useMemo(() => summarizePatientBilling(visits || [], payments || [], since, { prescriptions: prescriptions || [], dispensings: dispensings || [] }), [visits, payments, since, prescriptions, dispensings])
 
   const closings = useMemo(
     () => [...(reports || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
@@ -93,9 +96,11 @@ export default function ReportsPage() {
   if (can(PERM.CEO_VIEW)) reportViews.push(['doctors', 'Doctors'])
   const doctorName = (row) => staff?.find((person) => person.id === row.id)?.name || row.name
   const doctorCols = [
-    { key: 'name', header: 'Doctor on charge', render: doctorName },
+    { key: 'name', header: 'Doctor / prescriber', render: doctorName },
     { key: 'visits', header: 'Visits billed', align: 'num', render: (row) => row.visits.size },
-    { key: 'fees', header: 'Consultation fees billed', align: 'num', render: (row) => naira(row.fees / 100) },
+    { key: 'fees', header: 'Consultations billed', align: 'num', render: (row) => naira(row.fees / 100) },
+    { key: 'prescriptions', header: 'Medicines billed from prescriptions', align: 'num', render: (row) => naira(row.prescriptions / 100) },
+    { key: 'attributed', header: 'Total attributed', align: 'num', render: (row) => naira((row.fees + row.prescriptions) / 100) },
   ]
 
   return (
@@ -153,9 +158,9 @@ export default function ReportsPage() {
         <>
         <DoctorFeesChart doctors={care.doctors} nameFor={doctorName} />
         <Card>
-          <CardHead title="Consultation fees by doctor" />
-          <p className="text-muted">Fees are attributed to the doctor recorded on the charge. Older charges without a recorded doctor appear as Unattributed. Payments settle the visit bill, so this view shows billed fees.</p>
-          <DataTable columns={doctorCols} rows={care.doctors} empty={<div className="empty-row">No consultation charges in this period.</div>} />
+          <CardHead title="Billed activity by doctor" />
+          <p className="text-muted">Consultations follow the doctor on the charge. Medicine charges follow their linked prescription, less medicine returns. These are billed amounts, and medicine charges already count in Pharmacy totals.</p>
+          <DataTable columns={doctorCols} rows={care.doctors} empty={<div className="empty-row">No consultation or medicine charges in this period.</div>} />
         </Card>
         </>
       )}

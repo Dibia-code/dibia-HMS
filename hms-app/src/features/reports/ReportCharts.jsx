@@ -62,16 +62,16 @@ export function ShiftVarianceChart({ closings, cashierName, onSelect }) {
 
 export function DoctorFeesChart({ doctors, nameFor }) {
   const rows = doctors.filter((row) => row.id !== 'unattributed')
-  const max = Math.max(1, ...rows.map((row) => Math.abs(row.fees)))
+  const max = Math.max(1, ...rows.map((row) => Math.abs(row.fees + row.prescriptions)))
   if (!rows.length) return null
   return (
     <Card>
-      <CardHead title="Consultation fees billed" />
+      <CardHead title="Billed activity by doctor" />
       {rows.map((row) => (
         <div key={row.id} className="reports-chart-row">
           <span>{nameFor(row)}</span>
-          <div className="reports-chart-track" aria-hidden="true"><i data-channel={row.fees < 0 ? 'short' : 'cash'} style={{ width: `${Math.abs(row.fees) * 100 / max}%` }} /></div>
-          <strong>{naira(row.fees / 100)}</strong>
+          <div className="reports-chart-track" aria-hidden="true"><i data-channel={row.fees + row.prescriptions < 0 ? 'short' : 'cash'} style={{ width: `${Math.abs(row.fees + row.prescriptions) * 100 / max}%` }} /></div>
+          <strong>{naira((row.fees + row.prescriptions) / 100)}</strong>
         </div>
       ))}
     </Card>
