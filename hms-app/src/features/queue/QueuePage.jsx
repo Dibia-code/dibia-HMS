@@ -122,12 +122,16 @@ export default function QueuePage() {
   function openAdmission(visit) {
     setWard(visit.admission?.ward || '')
     setBed(visit.admission?.bed || '')
-    setDecisionBy(visit.admission?.decisionBy || visit.route?.doctor || '')
+    setDecisionBy(visit.admission?.decisionBy || '')
     setAdmitting(visit)
   }
 
   async function admit() {
     if (!admitting || savingAdmission) return
+    if (admitting.type !== 'inpatient' && !decisionBy.trim()) {
+      toast.error('Enter the clinician who made the admission decision.')
+      return
+    }
     setSavingAdmission(true)
     try {
       const now = new Date().toISOString()
@@ -182,6 +186,12 @@ export default function QueuePage() {
         <Button variant={admissionsView ? 'quiet' : 'primary'} aria-pressed={!admissionsView} onClick={() => setParams({})}>All visits</Button>
         <Button variant={admissionsView ? 'primary' : 'quiet'} aria-pressed={admissionsView} onClick={() => setParams({ view: 'admissions' })}>Admissions</Button>
       </div>}
+      {admissionsView && canManage && !pharmacyStaff && user?.hospitalId === 'hosp_demo' && (
+        <div className="q-actions mb-3">
+          <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?view=desk">Open fictional admission placement walkthrough</a>
+          <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?view=support">Open fictional ward support walkthrough</a>
+        </div>
+      )}
       {visits && visible.length === 0 && <EmptyState icon="queue" title={admissionsView ? 'No current admissions' : 'No open visits'} />}
       {visible.length > 0 && QUEUE_STATUSES.map((s) => {
         const rows = visible.filter((v) => v.status === s.key)
@@ -285,7 +295,7 @@ export default function QueuePage() {
         <Modal title={`${admitting.type === 'inpatient' ? 'Update placement for' : 'Record admission for'} ${admitting.patientName}`} onClose={() => !savingAdmission && setAdmitting(null)} labelledBy="admit-title" actions={<><Button variant="ghost" disabled={savingAdmission} onClick={() => setAdmitting(null)}>Cancel</Button><Button variant="primary" disabled={savingAdmission} onClick={admit}>{admitting.type === 'inpatient' ? 'Update placement' : 'Record admission'}</Button></>}>
           <p className="mb-2">Use this after the clinical decision to admit. You can record a verbal handover and add the placement when a space is available.</p>
           {admitting.type !== 'inpatient' && <p className="mb-2">Configured admission and stay charges start when the admission is recorded.</p>}
-          <Field label="Admitting clinician (if known)" htmlFor="admission-clinician"><Input id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
+          <Field label="Clinician who authorised admission" required={admitting.type !== 'inpatient'} htmlFor="admission-clinician"><Input id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
           <Field label="Ward or room (if assigned)" htmlFor="ward"><Input id="ward" list="admission-wards" value={ward} onChange={(e) => setWard(e.target.value)} /><datalist id="admission-wards">{config.wards.map((item) => <option key={item.id} value={item.name} />)}</datalist></Field>
           <Field label="Bed or space (if assigned)" htmlFor="admission-bed"><Input id="admission-bed" list="admission-spaces" value={bed} onChange={(e) => setBed(e.target.value)} /><datalist id="admission-spaces">{wardSpaces.map((space) => <option key={space} value={space} />)}</datalist></Field>
         </Modal>

@@ -94,6 +94,9 @@ export default function DoctorPage({ ward = false }) {
           <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>
             <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
+          {demo && showWard && user.roles?.includes(ROLE.DOCTOR) && (
+            <a className="btn btn-quiet btn-sm mb-2" href="/ward-handoff-demo.html?view=doctor">Open fictional ward round walkthrough</a>
+          )}
           {demo ? (showWard ? <div className="mb-2"><Select aria-label="Filter by ward" value={wardFilter} onChange={(event) => setWardFilter(event.target.value)}>
             <option value="">All wards</option>{wards.map((wardName) => <option key={wardName}>{wardName}</option>)}
           </Select></div> : <div className="mb-2">

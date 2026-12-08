@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Card, CardHead, Field, Input, Select, Textarea, Pill } from '@/components'
 import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
@@ -66,6 +66,19 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       ...(!round && visit.status === 'waiting' ? { status: 'with_doctor' } : {}),
     }), 'Draft saved on this device')
   }
+  const unsavedRound = round && editing && Object.keys(form).length > 0 &&
+    JSON.stringify(form) !== JSON.stringify(clinical.roundDraft?.fields || {})
+
+  useEffect(() => {
+    if (!unsavedRound || busy || error) return
+    const timer = setTimeout(saveDraft, 500)
+    return () => clearTimeout(timer)
+  })
+
+  async function leaveVisit() {
+    if (!unsavedRound || await saveDraft()) onBack()
+  }
+
   async function sign() {
     const destination = round ? 'review' : form.destination || 'review'
     if (destination === 'pharmacy' && !prescriptions.some((item) => item.encounterId === currentEncounter && currentEncounter)) {
@@ -101,7 +114,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   }
 
   return <div className="clinical-visit">
-    <Button variant="quiet" onClick={onBack}>Back to worklist</Button>
+    <Button variant="quiet" disabled={busy} onClick={leaveVisit}>Back to worklist</Button>
     <header className="clinical-banner">
       <div><div className="clinical-kicker">{round ? 'Ward rounds' : 'Outpatient consultation'} · Demo Hospital</div>
         <h2>{patient.fullName}</h2>
@@ -114,6 +127,10 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           <dl>
             <dt>Allergies</dt><dd>{allergy || 'Not recorded. Confirm with the patient.'}</dd>
             <dt>Date of birth</dt><dd>{patient.dob || 'Not recorded'}</dd>
+            {round && <>
+                <dt>Admission placement</dt><dd>{[visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending'}</dd>
+                <dt>Admitting clinician</dt><dd>{visit.admission?.decisionBy || 'Not recorded'}</dd>
+              </>}
             <dt>Recent vitals</dt><dd>{visit.vitals ? <>
               <span className="clinical-vital-line">BP {visit.vitals.bloodPressure} mmHg · HR {visit.vitals.pulse} bpm</span>
               <span className="clinical-vital-line">{visit.vitals.temperature} °C · SpO₂ {visit.vitals.oxygen}%</span>
@@ -165,7 +182,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
               </>}
             </fieldset>
             <div className="clinical-actions">
-              <Button variant="secondary" disabled={busy} onClick={saveDraft}>Save draft</Button>
+              {!round && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Save draft</Button>}
+              {round && error && unsavedRound && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Retry draft save</Button>}
               <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : 'Sign consultation'}</Button>
             </div>
           </> : signed && <>

@@ -14,7 +14,7 @@ export default function ClinicalInbox({ laboratory = false }) {
   const [results, setResults] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const title = laboratory ? 'Laboratory worklist' : 'Nursing handovers'
+  const title = laboratory ? 'Laboratory worklist' : 'Nursing workspace'
   usePageHeader({ title, subtitle: 'Demo Hospital · saved on this device' }, [title])
   if (user?.hospitalId !== 'hosp_demo' ||
       !user?.roles?.includes(laboratory ? ROLE.LABORATORY_TECHNICIAN : ROLE.NURSE)) {
@@ -46,6 +46,13 @@ export default function ClinicalInbox({ laboratory = false }) {
     }
   }
   return <div className="clinical-visit">
+    {!laboratory && (
+      <Card>
+        <CardHead title="Ward intake and medication rounds" />
+        <p className="text-muted">Walk through a fictional shift handover, chart observations and review scheduled medication.</p>
+        <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?staffing=shift-gap&view=nursing">Open nursing walkthrough</a>
+      </Card>
+    )}
     {error && <p role="alert">{error}</p>}
     {!items.length && <EmptyState icon="activity" title={laboratory ? 'No investigation orders yet' : 'No signed ward handovers yet'} />}
     {items.map(({ visit, entry }) => {

@@ -172,17 +172,36 @@ button,nav a,.chart-panel summary{min-height:44px}.chart-panel summary{padding-b
 <button id="resume" type="button"></button>
 </aside>
 </div>
-<a href="/demohospital/doctor">Back to Doctor workspace</a>
+<a href="/demohospital/ward-rounds" id="workspace-back">Back to Ward rounds</a>
 </main>
 <script type="module">
-const noRn = new URLSearchParams(location.search).get('staffing') !== 'shift-gap';
+const params = new URLSearchParams(location.search);
+const noRn = params.get('staffing') !== 'shift-gap';
+const entry = params.get('view');
+const workspaces = {
+  doctor: { path: '/demohospital/ward-rounds', label: 'Ward rounds' },
+  nursing: { path: '/demohospital/nursing', label: 'Nursing workspace' },
+  desk: { path: '/demohospital/queue?view=admissions', label: 'Admissions' },
+  support: { path: '/demohospital/queue?view=admissions', label: 'Admissions' },
+};
 const key = noRn ? 'dibia.fictional-ward-handoff.emeka.no-rn.v1' : 'dibia.fictional-ward-handoff.emeka.v1';
 document.querySelector(`[href="?staffing=${noRn ? 'no-rn' : 'shift-gap'}"]`).setAttribute('aria-current', 'page');
 const get = (id) => document.getElementById(id);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* Begin with a fresh demo. */ }
 const state = { covered: false, intake: {}, round: '', ...saved };
-let stage = 'desk';
+const workspace = workspaces[entry];
+if (workspace && Object.hasOwn(workspaces, entry)) {
+  get('workspace-back').href = workspace.path;
+  get('workspace-back').textContent = 'Back to ' + workspace.label;
+  for (const link of document.querySelectorAll('[aria-label="Staffing scenario"] a')) {
+    const url = new URL(link.href);
+    url.searchParams.set('view', entry);
+    link.href = url.href;
+  }
+}
+let stage = entry === 'doctor' || entry === 'support' ? entry
+  : entry === 'nursing' && !noRn && state.covered ? 'nursing' : 'desk';
 const form = get('intake');
 const round = get('round-note');
 const support = get('support-note');
