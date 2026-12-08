@@ -335,12 +335,12 @@ export default function PrescriptionPage() {
 
       <div className="row wrap mt-3">
         {!centralCashier && <Button variant="primary" size="lg" disabled={busy || !patient || ready.length === 0} onClick={() => run(ready.map((r) => r.line.id))}>Dispense all</Button>}
-        <Button variant="ghost" icon="printer" disabled={!patient || !dispensings} onClick={() => setShowSummary(true)}>Dispensing summary</Button>
+        <Button variant="ghost" icon="printer" disabled={!patient || !dispensings || !products || !batches || !visit} onClick={() => setShowSummary(true)}>Dispensing summary</Button>
         {mine.length > 0 && <Button variant="ghost" icon="printer" onClick={() => setLabels(mine)}>Labels for this prescription</Button>}
         {config.pharmacyCollectPayments && can(PERM.BILLING_COLLECT) && can(PERM.BILLING_VIEW) && <Button variant="ghost" icon="payment" onClick={() => navigate(`/${user.hospitalSlug}/cashier?visit=${rx.visitId}`)}>Collect payment</Button>}
       </div>
 
-      {showSummary && <DispensingSummary rx={rx} records={mine} flagsByLine={flagsByLine} hospital={hospital} onClose={() => setShowSummary(false)} />}
+      {showSummary && <DispensingSummary rx={rx} records={mine} plans={rx.lines.map(info)} balance={balance} hospital={hospital} onClose={() => setShowSummary(false)} />}
       {cancelLine && (
         <Modal title="Cancel pharmacy charge?" onClose={() => setCancelLine(null)} labelledBy="cancel-pharmacy-title"
           actions={<><Button variant="ghost" onClick={() => setCancelLine(null)}>Keep charge</Button><Button variant="primary" disabled={busy} onClick={() => updateCharge(cancelLine, true)}>Cancel charge</Button></>}>
