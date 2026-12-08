@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { usePageHeader, Card, CardHead, DataTable, StatRow, StatCard, Pill } from '@/components'
-import { naira, formatDate, formatDateTime } from '@/lib/format'
+import { naira, formatDateTime } from '@/lib/format'
 import { useHospital } from '@/hooks/useHospital'
 import { isPendingPayment, settlement, METHOD_LABEL } from '@/lib/billing'
+import './reports.css'
 
 const DAY = 86_400_000
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -21,6 +22,7 @@ const PERIODS = [
 export default function ReportsPage() {
   const repo = useRepo()
   const [period, setPeriod] = useState('today')
+  const [view, setView] = useState('overview')
 
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
   const { data: reports } = useLiveQuery(() => repo.list('shift_reports'), [repo])
@@ -70,11 +72,11 @@ export default function ReportsPage() {
     [reports],
   )
 
-  usePageHeader({ title: 'Reports', subtitle: 'Sales & shift closings' }, [])
+  usePageHeader({ title: 'Reports', subtitle: 'Patient payments, retail sales and shift closings' }, [])
 
   const saleCols = [
     { key: 'reference', header: 'Reference', render: (r) => <span className="cell-strong">{r.reference}</span> },
-    { key: 'cashierId', header: 'Cashier', render: (r) => cashierName(r.cashierId) },
+    { key: 'cashierId', header: 'Cashier', render: (r) => cashierName(r.cashierId, r.cashierName) },
     { key: 'payment', header: 'Payment', render: (r) => <span style={{ textTransform: 'capitalize' }}>{r.payment}</span> },
     { key: 'createdAt', header: 'Time', render: (r) => formatDateTime(r.createdAt) },
     { key: 'total', header: 'Amount', align: 'num', render: (r) => naira(r.total || 0) },
@@ -84,76 +86,92 @@ export default function ReportsPage() {
     [sales, since],
   )
 
+  const closingCols = [
+    { key: 'createdAt', header: 'Closed', render: (r) => formatDateTime(r.createdAt) },
+    { key: 'cashierId', header: 'Cashier', render: (r) => <span className="cell-strong">{cashierName(r.cashierId, r.cashierName)}</span> },
+    { key: 'expectedCash', header: 'Expected cash', align: 'num', render: (r) => naira(r.expectedCash ?? 0) },
+    { key: 'countedCash', header: 'Counted cash', align: 'num', render: (r) => naira(r.countedCash ?? 0) },
+    { key: 'variance', header: 'Difference', render: (r) => {
+      const variance = r.variance ?? 0
+      return <Pill tone={variance === 0 ? 'confirmed' : 'critical'}>
+        {variance === 0 ? 'Balanced' : `${naira(Math.abs(variance))} ${variance < 0 ? 'short' : 'over'}`}
+      </Pill>
+    } },
+    { key: 'note', header: 'Note', render: (r) => r.note || '—' },
+  ]
+  const netPatientPayments = (care.method.cash || 0) + (care.method.pos || 0) + (care.method.transfer || 0)
+
   return (
-    <>
-      <div className="filter-chips mb-3">
-        {PERIODS.map((p) => (
-          <button key={p.key} type="button" className={`filter-chip ${period === p.key ? 'active' : ''}`} onClick={() => setPeriod(p.key)}>
-            {p.label}
-          </button>
-        ))}
+    <div className="reports-page">
+      <div className="reports-controls">
+        <div className="filter-chips" role="group" aria-label="Report view">
+          {[['overview', 'Overview'], ['closings', 'Shift closings'], ['sales', 'Retail sales']].map(([key, label]) => (
+            <button key={key} type="button" className={`filter-chip ${view === key ? 'active' : ''}`}
+              aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>
+          ))}
+        </div>
+        {view !== 'closings' && (
+          <div className="filter-chips" role="group" aria-label="Reporting period">
+            {PERIODS.map((p) => (
+              <button key={p.key} type="button" className={`filter-chip ${period === p.key ? 'active' : ''}`}
+                aria-pressed={period === p.key} onClick={() => setPeriod(p.key)}>{p.label}</button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <StatRow>
-        <StatCard label="Cash" value={naira(totals.cash)} />
-        <StatCard label="Transfer" value={naira(totals.transfer)} />
-        <StatCard label="Credit" value={naira(totals.credit)} />
-        <StatCard label="Total sales" value={naira(totals.total)} delta={`${totals.count} transaction${totals.count === 1 ? '' : 's'}`} />
-      </StatRow>
+      {view === 'overview' && (
+        <>
+          <StatRow>
+            <StatCard label="Net patient payments" value={naira(netPatientPayments)} />
+            <StatCard label="Billed to HMO" value={naira(care.method.hmo || 0)} />
+            <StatCard label="Retail sales" value={naira(totals.total)} />
+          </StatRow>
+          <div className="reports-breakdown">
+            <Card>
+              <CardHead title="Patient payments by method" />
+              {Object.keys(care.method).length === 0 ? <div className="empty-row">No patient payments in this period.</div> : Object.entries(care.method).map(([k, v]) => (
+                <div key={k} className="row-line"><span className="grow">{k === 'hmo' ? 'Billed to HMO' : METHOD_LABEL[k] || k}</span><span className="tabular fw-600">{naira(v)}</span></div>
+              ))}
+            </Card>
+            <Card>
+              <CardHead title="By department" />
+              {Object.keys(care.dept).length === 0 ? <div className="empty-row">No department amounts for these visits.</div> : Object.entries(care.dept).map(([k, v]) => (
+                <div key={k} className="row-line"><span className="grow">{k}</span><span className="tabular fw-600">{naira(v)}</span></div>
+              ))}
+            </Card>
+            <Card>
+              <CardHead title="By service type" />
+              {Object.keys(care.service).length === 0 ? <div className="empty-row">No service amounts for these visits.</div> : Object.entries(care.service).map(([k, v]) => (
+                <div key={k} className="row-line"><span className="grow" style={{ textTransform: 'capitalize' }}>{k === 'pharmacy' ? 'Pharmacy charges' : k === 'bed' ? 'Bed and admission' : k}</span><span className="tabular fw-600">{naira(v)}</span></div>
+              ))}
+            </Card>
+          </div>
+          <p className="text-muted">Department and service estimates use the full settlement history of visits with payments in this period, including HMO cover.</p>
+        </>
+      )}
 
-      <div className="section-label">Patient billing</div>
-      <div className="grid grid-3">
+      {view === 'closings' && (
         <Card>
-          <CardHead title="By payment method" />
-          {Object.keys(care.method).length === 0 ? <div className="empty-row">No patient payments in this period.</div> : Object.entries(care.method).map(([k, v]) => (
-            <div key={k} className="row-line"><span className="grow">{METHOD_LABEL[k] || k}</span><span className="tabular fw-600">{naira(v)}</span></div>
-          ))}
+          <CardHead title="Shift closings" />
+          <DataTable columns={closingCols} rows={closings} empty={<div className="empty-row">No shift reports submitted yet.</div>} />
         </Card>
-        <Card>
-          <CardHead title="By department" />
-          {Object.keys(care.dept).length === 0 ? <div className="empty-row">Nothing yet.</div> : Object.entries(care.dept).map(([k, v]) => (
-            <div key={k} className="row-line"><span className="grow">{k}</span><span className="tabular fw-600">{naira(v)}</span></div>
-          ))}
-        </Card>
-        <Card>
-          <CardHead title="By service type" />
-          {Object.keys(care.service).length === 0 ? <div className="empty-row">Nothing yet.</div> : Object.entries(care.service).map(([k, v]) => (
-            <div key={k} className="row-line"><span className="grow" style={{ textTransform: 'capitalize' }}>{k === 'pharmacy' ? 'Pharmacy charges' : k === 'bed' ? 'Bed and admission' : k}</span><span className="tabular fw-600">{naira(v)}</span></div>
-          ))}
-        </Card>
-      </div>
+      )}
 
-      <div className="grid grid-2 mt-3">
-        <Card>
-          <CardHead title="Closing sessions" />
-          {closings.length === 0 ? (
-            <div className="empty-row">No shift reports submitted yet.</div>
-          ) : (
-            closings.map((r) => {
-              const balanced = (r.variance || 0) === 0
-              return (
-                <div key={r.id} className="row-line">
-                  <div className="grow">
-                    <div className="r-title">{cashierName(r.cashierId, r.cashierName)}</div>
-                    <div className="r-sub">
-                      {formatDate(r.createdAt)} · expected {naira(r.expectedCash || 0)} · counted {naira(r.countedCash || 0)}
-                      {r.note ? ` · ${r.note}` : ''}
-                    </div>
-                  </div>
-                  <Pill tone={balanced ? 'confirmed' : 'critical'}>
-                    {balanced ? 'Balanced' : `${(r.variance || 0) > 0 ? 'Over' : 'Short'} ${naira(Math.abs(r.variance || 0))}`}
-                  </Pill>
-                </div>
-              )
-            })
-          )}
-        </Card>
-
-        <Card>
-          <CardHead title={`Sales (${saleRows.length})`} />
-          <DataTable columns={saleCols} rows={saleRows} empty={<div className="empty-row">No sales in this period.</div>} />
-        </Card>
-      </div>
-    </>
+      {view === 'sales' && (
+        <>
+          <StatRow>
+            <StatCard label="Cash sales" value={naira(totals.cash)} />
+            <StatCard label="Transfer sales" value={naira(totals.transfer)} />
+            <StatCard label="Credit sales" value={naira(totals.credit)} />
+            <StatCard label="Total retail sales" value={naira(totals.total)} />
+          </StatRow>
+          <Card>
+            <CardHead title={`Retail sales (${saleRows.length})`} />
+            <DataTable columns={saleCols} rows={saleRows} empty={<div className="empty-row">No retail sales in this period.</div>} />
+          </Card>
+        </>
+      )}
+    </div>
   )
 }

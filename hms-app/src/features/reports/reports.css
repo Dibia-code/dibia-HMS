@@ -1,0 +1,22 @@
+.reports-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.reports-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+}
+
+.reports-controls .filter-chips {
+  flex-wrap: wrap;
+}
+
+.reports-breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
