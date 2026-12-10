@@ -1146,3 +1146,7 @@ table.data tr.row-info { --row-status: var(--pharm); }
   .content { padding-left: 14px; padding-right: 14px; }
   .card { padding-left: 16px; padding-right: 16px; }
 }
+/* Keep the module name whole; the hospital name gives way first (it is also in the sidebar). */
+.mb-module { flex: none; }
+.mb-hospital { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 1100px) { .mb-module { flex: 0 1 auto; } }
