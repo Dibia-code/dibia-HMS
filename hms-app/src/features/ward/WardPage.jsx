@@ -9,6 +9,7 @@ import { ActualTime, HandoverForm, Note, TakeDutyForm, WardField, WardForm } fro
 import { COVER_LABELS, NURSING_NOTE_CATEGORIES } from '../../../../backend/src/ward-chart.js'
 import WardMedications from './WardMedications'
 import OutpatientTriage from '@/features/nursing/OutpatientTriage'
+import { AdmissionAssessment, CarePlan, ObservationForm, Partograph, VitalsChart } from './NursingProcess'
 import './ward.css'
 
 function useChartWrite(service) {
@@ -100,8 +101,9 @@ function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled })
   const home = chart.events.filter((entry) => entry.kind === 'reconciliation').reverse()
   const initial = chart.initialObservation
   return <div className="ward-secondary">
-    <section className="ward-panel">
+    <section className="ward-panel ward-panel-wide">
       <h3>Observations</h3>
+      <VitalsChart events={chart.events} initial={initial} />
       {initial && <div className="ward-record">
         <strong>Admission observations</strong>
         <p>{[
@@ -117,11 +119,7 @@ function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled })
       </div>)}
       {chart.current && <details className="ward-details">
         <summary>Record observation</summary>
-        <WardForm title="Observed values" blocked={disabled} submit="Sign observation"
-          onSave={(values) => save({ ...values, kind: 'observation', actualAt: fromWAT(values.actualAt) })}>
-          <ActualTime clock={clock} />
-          <Note name="values" label="Measured values and units, oxygen support, consciousness and any missing observations" />
-        </WardForm>
+        <ObservationForm clock={clock} disabled={disabled} save={save} />
       </details>}
     </section>
     <section className="ward-panel">
@@ -194,6 +192,9 @@ function AdmissionChart({ chart, service, writer }) {
       medicationEnabled={service.data.medicationEnabled} patientSupplyEnabled={service.data.patientSupplyEnabled} />}
     <Coverage chart={chart} disabled={writer.disabled} save={save} clock={service.clock} eligible={service.data.eligible} />
     {clinical && <NursingNotes chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
+    {clinical && <AdmissionAssessment chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
+    {clinical && <CarePlan chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
+    {clinical && chart.sex !== 'male' && <Partograph chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
     {clinical && <ClinicalRecords chart={chart} clock={service.clock} disabled={writer.disabled} save={save}
       patientSupplyEnabled={service.data.patientSupplyEnabled} />}
     {chart.access.nurse && user.hospitalId === 'hosp_demo' && <details className="ward-panel">

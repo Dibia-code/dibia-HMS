@@ -38,3 +38,31 @@
 .ward-summary { background: var(--surface-2, #f6f8f7); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .ward-summary ul { margin: 6px 0; padding-left: 18px; }
 .ward-note-cats { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+
+/* Vitals chart (TPR / BP / SpO2 small multiples) and partograph */
+.ward-panel-wide { grid-column: 1 / -1; }
+.vitals-chart { display: grid; gap: 6px; margin-bottom: 12px; container-type: inline-size; }
+.vitals-chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.vitals-panel { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; }
+.vitals-panel-label { display: grid; font-size: 12px; color: var(--muted-1); }
+.vitals-panel-label strong { font-size: 15px; color: var(--slate); }
+.vitals-panel svg, .partograph { width: 100%; height: auto; display: block; }
+.vitals-band { fill: var(--accent-tint); }
+.vitals-axis { font-size: 10px; fill: var(--muted-1); }
+.vitals-grid { stroke: var(--hairline); stroke-width: 1; }
+.vitals-cross { stroke: var(--muted-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.vitals-line { fill: none; stroke: var(--teal); stroke-width: 2; }
+.vitals-dot { fill: var(--teal); stroke: var(--surface); stroke-width: 2; }
+.vitals-bp { stroke: var(--teal); stroke-width: 2; }
+.vitals-out .vitals-bp, .vitals-dot.vitals-out { stroke: var(--critical); }
+.vitals-dot.vitals-out { fill: var(--critical); stroke: var(--surface); }
+.vitals-flag { color: var(--critical); font-weight: 600; }
+.ward-vitals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.partograph-alert { stroke: var(--amber); stroke-width: 2; }
+.partograph-action { stroke: var(--critical); stroke-width: 2; }
+.partograph-x { stroke: var(--slate); stroke-width: 2; }
+.partograph-warn, .partograph-alarm { padding: 8px 10px; border-radius: 6px; font-weight: 600; }
+.partograph-warn { background: var(--banner-warn-bg); color: var(--amber); }
+.partograph-alarm { background: var(--banner-fail-bg); color: var(--critical); }
+.cell-critical { color: var(--critical); font-weight: 700; }
+@container (max-width: 480px) { .vitals-panel { grid-template-columns: 1fr; } }

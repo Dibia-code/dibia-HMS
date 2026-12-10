@@ -55,10 +55,11 @@ async function demoRequest(user, path, body) {
   const policy = hospital?.wardCover === 'rn_only' ? 'rn_only' : 'flexible'
   const cover = buildCoverKinds(demoStaff, policy)
   // Responsible doctor: the routed doctor, else the doctor who signed the admitting consultation.
-  const withAllergies = async (visit) => ({
-    ...visit, clinicianId: visit.route?.doctorId || visit.clinicianId || visit.clinical?.consultation?.authorId,
-    allergies: (await tx.objectStore('patients').get(visit.patientId))?.allergies,
-  })
+  const withAllergies = async (visit) => {
+    const patient = await tx.objectStore('patients').get(visit.patientId)
+    return { ...visit, clinicianId: visit.route?.doctorId || visit.clinicianId || visit.clinical?.consultation?.authorId,
+      allergies: patient?.allergies, sex: patient?.sex }
+  }
   if (body) {
     const visitId = decodeURIComponent(path.match(/^\/([^/]+)\/events$/)?.[1] || '')
     const visit = visitId && await tx.objectStore('visits').get(visitId)

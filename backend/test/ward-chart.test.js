@@ -130,3 +130,16 @@ test('nursing notes are signed by the nurse on duty, need a category, and stay c
   assert.ok(write(nurse, { kind: 'addendum', targetId: note.id, note: 'Time corrected' }, 11))
   assert.ok(!wardChart(visit, scope.events, access(clerk, 12)).events.some((event) => event.kind === 'nursing-note'))
 })
+
+test('structured vitals, assessment, care plan and partograph entries are validated', () => {
+  const { write } = setup()
+  const obs = write(nurse, { kind: 'observation', vitals: { temperature: '37.8', pulse: 104, systolic: 200, diastolic: 120, oxygen: 96 }, actualAt: at(8) }, 10)
+  assert.equal(obs.vitals.systolic, 200)
+  assert.match(obs.values, /BP 200\/120/)
+  assert.throws(() => write(nurse, { kind: 'observation', vitals: { pulse: 900 }, actualAt: at(9) }, 10), /pulse/)
+  assert.ok(write(nurse, { kind: 'assessment', sections: { arrival: 'Conscious', skin: 'Pale' }, actualAt: at(9) }, 10).sections.skin)
+  assert.throws(() => write(nurse, { kind: 'assessment', sections: {}, actualAt: at(9) }, 10), /admission assessment/)
+  assert.ok(write(nurse, { kind: 'care-plan', diagnosis: 'Impaired tissue perfusion', objectives: 'BP below 160/100 in 48 h', orders: 'Check BP 4-hourly', actualAt: at(9) }, 10))
+  assert.equal(write(doctor, { kind: 'partograph', reading: { cervix: 5, fhr: 140 }, actualAt: at(9) }, 10).reading.cervix, 5)
+  assert.throws(() => write(nurse, { kind: 'partograph', reading: { cervix: 12 }, actualAt: at(9) }, 10), /cervix/)
+})

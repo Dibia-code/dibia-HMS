@@ -2,6 +2,69 @@ const minute = 60_000
 const day = 1440 * minute
 export const outcomes = ['given', 'held', 'refused', 'omitted']
 // Ward nursing notes: everything that happened to the patient during the shift.
+// Structured vital signs (optional on an observation). Plausible human limits only;
+// clinical judgement stays with the nurse.
+const VITAL_LIMITS = {
+  temperature: [30, 45], pulse: [20, 250], respiratoryRate: [4, 80], systolic: [40, 300], diastolic: [20, 200],
+  oxygen: [40, 100], weight: [0.3, 400], urine: [0, 10000], pain: [0, 10], glucose: [0.5, 50],
+}
+function vitalSigns(input) {
+  if (!input || typeof input !== 'object') return null
+  const out = {}
+  for (const [key, [min, max]] of Object.entries(VITAL_LIMITS)) {
+    const raw = input[key]
+    if (raw === undefined || raw === null || raw === '') continue
+    const n = Number(raw)
+    requireValue(Number.isFinite(n) && n >= min && n <= max, `Check the ${key} value (${min}–${max}).`)
+    out[key] = n
+  }
+  if (input.stool !== undefined && input.stool !== '') out.stool = content(String(input.stool), 'stool', 100)
+  return Object.keys(out).length ? out : null
+}
+function describeVitals(v) {
+  if (!v) return ''
+  return [
+    v.temperature != null && `Temp ${v.temperature} °C`, v.pulse != null && `Pulse ${v.pulse}/min`,
+    v.respiratoryRate != null && `Resp ${v.respiratoryRate}/min`, v.systolic != null && `BP ${v.systolic}/${v.diastolic ?? '?'} mmHg`,
+    v.oxygen != null && `SpO₂ ${v.oxygen}%`, v.pain != null && `Pain ${v.pain}/10`, v.glucose != null && `Glucose ${v.glucose} mmol/L`,
+    v.weight != null && `Weight ${v.weight} kg`, v.urine != null && `Urine ${v.urine} ml`, v.stool && `Stool ${v.stool}`,
+  ].filter(Boolean).join(' · ')
+}
+// Nursing admission assessment (Parklane Nursing Process Form, functional health patterns).
+export const ASSESSMENT_KEYS = ['arrival', 'skin', 'inspection', 'elimination', 'activity', 'sleep', 'communication',
+  'selfImage', 'selfCare', 'relationships', 'sexuality', 'coping', 'values', 'other', 'diagnoses']
+function textFields(input, keys, label) {
+  const out = {}
+  for (const key of keys) {
+    const value = input?.[key]
+    if (typeof value === 'string' && value.trim()) out[key] = content(value, key, 2000)
+  }
+  requireValue(Object.keys(out).length, `Enter ${label}.`)
+  return out
+}
+// Partograph (modified WHO): one reading per entry; every value optional but at least one.
+const PARTOGRAPH_LIMITS = { fhr: [50, 220], cervix: [0, 10], descent: [0, 5], contractions: [0, 6], contractionSeconds: [0, 120],
+  pulse: [30, 200], systolic: [50, 260], diastolic: [30, 180], temperature: [33, 43], oxytocin: [0, 100], urineVolume: [0, 3000] }
+function partographReading(input) {
+  const out = {}
+  for (const [key, [min, max]] of Object.entries(PARTOGRAPH_LIMITS)) {
+    const raw = input?.[key]
+    if (raw === undefined || raw === null || raw === '') continue
+    const n = Number(raw)
+    requireValue(Number.isFinite(n) && n >= min && n <= max, `Check the ${key} value (${min}–${max}).`)
+    out[key] = n
+  }
+  for (const key of ['liquor', 'moulding', 'urineProtein', 'urineAcetone', 'drugs']) {
+    if (typeof input?.[key] === 'string' && input[key].trim()) out[key] = content(input[key], key, 500)
+  }
+  requireValue(Object.keys(out).length, 'Enter at least one partograph value.')
+  return out
+}
+function labourStart(start) {
+  return { gravida: Number(start.gravida) || null, para: Number(start.para) || 0,
+    membranesRupturedAt: start.membranesRupturedAt ? timestamp(start.membranesRupturedAt) : null }
+}
+
 export const NURSING_NOTE_CATEGORIES = ['Patient condition', 'Care given', 'Wound or dressing', 'Intake and output', 'Procedure or line', 'Family and communication', 'Incident or fall', 'Doctor informed', 'Other']
 
 function fail(message, status = 400) {
@@ -108,6 +171,7 @@ export function wardChart(visit, events, access) {
     admission: { admittedAt: visit.admission.admittedAt, ward: visit.admission.ward, bed: visit.admission.bed,
       decisionBy: clinical ? visit.admission.decisionBy : undefined },
     allergies: clinical ? visit.allergies : undefined,
+    sex: clinical ? visit.sex : undefined,
     initialObservation: clinical ? visit.vitals : undefined,
     events: shownEvents,
     access: { doctor, nurse, incoming, desk, manager, covered, canTakeDuty: Boolean(canTakeDuty), coverKind: coverKind || null, actorCover: actorCover || null },
@@ -168,9 +232,24 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, coverKi
     case 'support-note':
       permitted(desk)
       return { ...stamp, note: content(request.note, 'a placement or operational update') }
-    case 'observation':
+    case 'observation': {
       permitted(nurse || doctor)
-      return { ...stamp, actualAt: actual(), values: content(request.values, 'observations with units and missing values', 2000) }
+      const vitals = vitalSigns(request.vitals)
+      const values = typeof request.values === 'string' && request.values.trim() ? request.values : describeVitals(vitals)
+      return { ...stamp, actualAt: actual(), values: content(values, 'observations with units and missing values', 2000), ...(vitals ? { vitals } : {}) }
+    }
+    case 'assessment':
+      permitted(nurse || doctor)
+      return { ...stamp, actualAt: actual(), sections: textFields(request.sections, ASSESSMENT_KEYS, 'at least one part of the admission assessment') }
+    case 'care-plan':
+      permitted(nurse || doctor)
+      return { ...stamp, actualAt: actual(), diagnosis: content(request.diagnosis, 'the nursing diagnosis', 1000),
+        objectives: content(request.objectives, 'the objectives (expected outcome)', 1000), orders: content(request.orders, 'the nursing orders', 2000) }
+    case 'partograph': {
+      permitted(nurse || doctor)
+      const reading = partographReading(request.reading)
+      return { ...stamp, actualAt: actual(), reading, ...(request.start ? { start: labourStart(request.start) } : {}) }
+    }
     case 'nursing-note':
       permitted(nurse || doctor)
       requireValue(NURSING_NOTE_CATEGORIES.includes(request.category), 'Choose what the note is about.')
@@ -182,7 +261,7 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, coverKi
         note: content(request.note, 'reported regimen, source and verification or follow-up', 2000) }
     case 'addendum': {
       permitted(nurse || doctor)
-      const original = events.find((entry) => entry.id === request.targetId && ['observation', 'administration', 'reconciliation', 'nursing-note'].includes(entry.kind))
+      const original = events.find((entry) => entry.id === request.targetId && ['observation', 'administration', 'reconciliation', 'nursing-note', 'assessment', 'care-plan', 'partograph'].includes(entry.kind))
       requireValue(original, 'Select a signed clinical entry.')
       return { ...stamp, targetId: original.id, note: content(request.note, 'the clarification or correction', 2000) }
     }
