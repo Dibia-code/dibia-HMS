@@ -4,16 +4,26 @@ import { Modal, Button, Field, Input } from '@/components'
 import { apiBase } from '@/lib/apiBase'
 import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 
-export function ApprovalModal({ title, items, needReason, onApproved, onCancel }) {
+// Clinical alerts that need their own written reason before a pharmacist can override them.
+const NEEDS_REASON = ['interaction', 'allergy', 'duplicate']
+const itemKey = (it, i) => it.id || `${it.kind}-${i}`
+
+// Each alert is acknowledged on its own (checkbox), and every clinical alert has its own reason.
+// Expired stock is never offered here: it is a hard stop.
+export function ApprovalModal({ title, items, onApproved, onCancel }) {
   const repo = useRepo()
   const sync = useSyncEngine()
   const [pin, setPin] = useState('')
-  const [reason, setReason] = useState('')
+  const [checked, setChecked] = useState({})
+  const [reasons, setReasons] = useState({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function confirm() {
-    if (needReason && reason.trim().length < 3) return setError('A reason is required')
+    const unchecked = items.filter((it, i) => !checked[itemKey(it, i)])
+    if (unchecked.length) return setError(`Tick each alert to confirm you reviewed it (${unchecked.length} left).`)
+    const noReason = items.filter((it, i) => NEEDS_REASON.includes(it.kind) && String(reasons[itemKey(it, i)] || '').trim().length < 3)
+    if (noReason.length) return setError(`Give a reason for each clinical alert (${noReason.length} missing).`)
     setBusy(true)
     setError('')
     try {
@@ -33,7 +43,8 @@ export function ApprovalModal({ title, items, needReason, onApproved, onCancel }
         setError('That PIN does not belong to a pharmacist on this hospital')
         return
       }
-      onApproved({ approver, reason: reason.trim() })
+      const decided = items.map((it, i) => ({ ...it, key: itemKey(it, i), reason: String(reasons[itemKey(it, i)] || '').trim() }))
+      onApproved({ approver, items: decided, reasons: Object.fromEntries(decided.map((it) => [it.key, it.reason])) })
     } catch (cause) {
       setError(cause.message || 'Could not verify the pharmacist PIN')
     } finally {
@@ -54,18 +65,23 @@ export function ApprovalModal({ title, items, needReason, onApproved, onCancel }
       }
     >
       <ul className="approval-list">
-        {items.map((it, i) => (
-          <li key={it.id || i} className={['interaction', 'allergy', 'duplicate'].includes(it.kind) ? 'magenta' : it.kind === 'expired' ? 'red' : 'amber'}>
-            {it.text}
-          </li>
-        ))}
+        {items.map((it, i) => {
+          const key = itemKey(it, i)
+          return (
+            <li key={key} className={NEEDS_REASON.includes(it.kind) ? 'magenta' : 'amber'}>
+              <label className="approval-check">
+                <input type="checkbox" checked={!!checked[key]} onChange={(e) => { setChecked({ ...checked, [key]: e.target.checked }); setError('') }} />
+                <span>{it.text}</span>
+              </label>
+              {NEEDS_REASON.includes(it.kind) && (
+                <Input className="approval-reason" aria-label={`Reason for overriding: ${it.text}`} placeholder="Reason for going ahead with this alert"
+                  value={reasons[key] || ''} onChange={(e) => { setReasons({ ...reasons, [key]: e.target.value }); setError('') }} />
+              )}
+            </li>
+          )
+        })}
       </ul>
       <div className="stack-gap mt-2">
-        {needReason && (
-          <Field label="Reason for going ahead" htmlFor="ap-reason" required>
-            <Input id="ap-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-        )}
         <Field label="Pharmacist PIN" htmlFor="ap-pin" error={error} required>
           <Input
             id="ap-pin"

@@ -365,10 +365,10 @@ export class LocalRepository {
   }
 
   // ------------------------------------------------------------ stock ops
-  async _drawFefo(tx, product, qty, { forceBatchId, allowExpired } = {}) {
+  async _drawFefo(tx, product, qty, { forceBatchId } = {}) {
     const all = await tx.objectStore('batches').index('by_product').getAll(product.id)
-    let pool = forceBatchId ? all.filter((b) => b.id === forceBatchId) : fefoOrder(all)
-    if (allowExpired && !forceBatchId) pool = [...pool, ...expiredWithStock(all)]
+    // Expired stock is a hard stop: it is never drawn, by any route (review P0 #4).
+    const pool = forceBatchId ? all.filter((b) => b.id === forceBatchId && !isExpired(b)) : fefoOrder(all)
     let remaining = qty
     const draws = []
     for (const batch of pool) {
@@ -704,7 +704,7 @@ export class LocalRepository {
     emitChange(['visits', 'audit_log'])
   }
 
-  async dispenseLine({ prescriptionId, lineId, qty, productId, forceBatchId, allowExpired, approvals = {}, flags = [], substituted, config, actor }) {
+  async dispenseLine({ prescriptionId, lineId, qty, productId, forceBatchId, approvals = {}, flags = [], substituted, config, actor }) {
     const db = await getDB()
     const tx = db.transaction(
       ['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'payments', 'audit_log', 'outbox'],
@@ -739,7 +739,7 @@ export class LocalRepository {
       }
       stock = { draws, shortfall: 0, all }
     } else {
-      stock = await this._drawFefo(tx, product, qty, { forceBatchId, allowExpired })
+      stock = await this._drawFefo(tx, product, qty, { forceBatchId })
     }
     const { draws, shortfall, all } = stock
     const given = qty - shortfall
@@ -805,7 +805,7 @@ export class LocalRepository {
           }
         : l,
     )
-    const complete = lines.every((l) => l.status === 'done' || l.status === 'cancelled')
+    const complete = lines.every((l) => ['done', 'cancelled', 'out_of_stock'].includes(l.status))
     const anyProgress = lines.some((l) => l.status === 'done' || l.status === 'partial')
     const rxAfter = { ...rx, lines, status: complete ? 'complete' : anyProgress ? 'partial' : 'pending', updatedAt: now }
     await tx.objectStore('prescriptions').put(rxAfter)
@@ -821,7 +821,13 @@ export class LocalRepository {
       after: { batches: records.map((r) => `${r.batchNo} x${r.qty}`), substituted: !!substituted, flags: flags.length, approvals },
     })
     if (forceBatchId) await this._auditIn(tx, 'fefo.override', `${product.name} · ${records[0]?.batchNo}`, { actorId: approvals.fefoBy || actor.id })
-    if (allowExpired) await this._auditIn(tx, 'expired.override', `${product.name} · ${records[0]?.batchNo}`, { actorId: approvals.expiredBy || actor.id })
+    // One audit entry per approved alert: the alert, the reason, the approving pharmacist and the time.
+    for (const override of approvals.overrides || []) {
+      await this._auditIn(tx, `override.${override.kind}`, `${product.name} · ${rx.patientName} · ${override.message}`, {
+        actorId: override.approverId || actor.id,
+        after: { alert: override.message, kind: override.kind, reason: override.reason || '', approvedBy: override.by, dispensedBy: actor.name },
+      })
+    }
     await tx.done
     emitChange(['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'audit_log'])
     return { records, given, short: qty - given }
@@ -831,7 +837,7 @@ export class LocalRepository {
   // the drug is handed over, logged as "stock not recorded", and billed.
   async dispenseUntracked({ prescriptionId, lineId, qty, productId, drugName, unitPrice, approvals = {}, flags = [], config, actor }) {
     const db = await getDB()
-    const tx = db.transaction(['prescriptions', 'visits', 'products', 'stock_movements', 'dispensings', 'audit_log', 'outbox'], 'readwrite')
+    const tx = db.transaction(['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'audit_log', 'outbox'], 'readwrite')
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
     if (!rx) { tx.abort(); throw new Error('Prescription not found') }
     const line = rx.lines.find((l) => l.id === lineId)
@@ -843,6 +849,13 @@ export class LocalRepository {
       throw new Error('Check the outstanding quantity and cashier bill first')
     }
     const product = productId ? await tx.objectStore('products').get(productId) : null
+    if (product) {
+      const batches = await tx.objectStore('batches').index('by_product').getAll(product.id)
+      if (!fefoOrder(batches).length && expiredWithStock(batches).length) {
+        tx.abort()
+        throw new Error(`${product.name}: only expired stock is recorded. Expired stock cannot be dispensed. Suggest an alternative or mark it out of stock.`)
+      }
+    }
     const now = new Date().toISOString()
     const name = product?.name || drugName
     const d = {
@@ -868,7 +881,7 @@ export class LocalRepository {
     const dispensed = (line.dispensedQty || 0) + qty
     const status = dispensed >= line.qty ? 'done' : 'partial'
     const lines = rx.lines.map((l) => (l.id === lineId ? { ...l, dispensedQty: dispensed, status, outstandingNote: status === 'partial' ? `${line.qty - dispensed} outstanding` : '' } : l))
-    const complete = lines.every((l) => l.status === 'done' || l.status === 'cancelled')
+    const complete = lines.every((l) => ['done', 'cancelled', 'out_of_stock'].includes(l.status))
     const rxAfter = { ...rx, lines, status: complete ? 'complete' : 'partial', updatedAt: now }
     await tx.objectStore('prescriptions').put(rxAfter)
     await this._enqueue(tx, { entity: 'prescriptions', op: 'update', recordId: rx.id, payload: rxAfter })
@@ -877,9 +890,51 @@ export class LocalRepository {
     await tx.objectStore('visits').put(nextVisit)
     await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: visit.id, payload: nextVisit })
     await this._auditIn(tx, 'drug.dispensed_untracked', `${name} x${qty} · ${rx.patientName}`, { actorId: actor.id, after: { note: 'Stock not recorded', flags: flags.length, approvals } })
+    for (const override of approvals.overrides || []) {
+      await this._auditIn(tx, `override.${override.kind}`, `${name} · ${rx.patientName} · ${override.message}`, {
+        actorId: override.approverId || actor.id,
+        after: { alert: override.message, kind: override.kind, reason: override.reason || '', approvedBy: override.by, dispensedBy: actor.name },
+      })
+    }
     await tx.done
     emitChange(['prescriptions', 'visits', 'products', 'stock_movements', 'dispensings', 'audit_log'])
     return { records: [d], given: qty, short: 0 }
+  }
+
+  // The pharmacy cannot supply a line (no usable stock, e.g. only expired batches): close it with a
+  // reason so the prescription can finish and the prescriber and patient know to source it elsewhere.
+  async markLineOutOfStock({ prescriptionId, lineId, reason, actor }) {
+    if (String(reason || '').trim().length < 3) throw new Error('Give a reason, for example "Only expired stock; patient to buy elsewhere".')
+    const db = await getDB()
+    const tx = db.transaction(['prescriptions', 'visits', 'audit_log', 'outbox'], 'readwrite')
+    const rx = await tx.objectStore('prescriptions').get(prescriptionId)
+    const line = rx?.lines?.find((item) => item.id === lineId)
+    if (!rx || rx.hospitalId !== this.hospitalId || !line || ['done', 'cancelled', 'out_of_stock'].includes(line.status)) {
+      tx.abort()
+      throw new Error('This line can no longer be marked out of stock.')
+    }
+    const visit = await tx.objectStore('visits').get(rx.visitId)
+    if ((visit?.charges || []).some((c) => c.prescriptionId === prescriptionId && c.lineId === lineId && !c.dispensingId)) {
+      tx.abort()
+      throw new Error('Cancel the cashier charge for this line first.')
+    }
+    const now = new Date().toISOString()
+    const remaining = line.qty - (line.dispensedQty || 0)
+    const lines = rx.lines.map((l) => (l.id === lineId ? { ...l, status: 'out_of_stock', outstandingNote: `${remaining} not supplied: ${reason.trim()}`, outOfStock: { reason: reason.trim(), by: actor.name, at: now } } : l))
+    const complete = lines.every((l) => ['done', 'cancelled', 'out_of_stock'].includes(l.status))
+    const anyGiven = lines.some((l) => (l.dispensedQty || 0) > 0)
+    const rxAfter = { ...rx, lines, status: complete ? (anyGiven ? 'complete' : 'not_supplied') : rx.status, updatedAt: now }
+    await tx.objectStore('prescriptions').put(rxAfter)
+    await this._enqueue(tx, { entity: 'prescriptions', op: 'update', recordId: rx.id, payload: rxAfter })
+    if (complete && visit?.status === 'at_pharmacy') {
+      const nextVisit = { ...visit, status: 'at_cashier', updatedAt: now }
+      await tx.objectStore('visits').put(nextVisit)
+      await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: visit.id, payload: nextVisit })
+    }
+    await this._auditIn(tx, 'pharmacy.marked_out_of_stock', `${line.drugName} · ${rx.patientName} · ${reason.trim()}`, { actorId: actor.id })
+    await tx.done
+    emitChange(['prescriptions', 'visits', 'audit_log'])
+    return rxAfter
   }
 
   async returnDispensing({ dispensingId, qty, reason, disposition, actor }) {

@@ -187,6 +187,9 @@ export async function ensureHospitalDemoStaff() {
     { staff: { id: 'st_h_duty', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tunde Adeyemi', email: 'dutydesk@demohospital.ng', active: true, permGrants: ['ward.support'] }, role: ROLE.RECEPTIONIST },
     { staff: { id: 'st_h_cash', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true }, role: ROLE.CASHIER },
     { staff: { id: 'st_h_pharm', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true }, role: ROLE.PHARMACIST },
+    // The demo pharmacist is also the superintendent pharmacist, so the PIN (1234) can approve
+    // overrides. A plain pharmacist role cannot approve its own overrides.
+    { staff: { id: 'st_h_pharm', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true }, role: ROLE.SUPERINTENDENT_PHARMACIST },
     { staff: { id: 'st_h_doctor', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true }, role: ROLE.DOCTOR },
     { staff: { id: 'st_h_doctor_bassey', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Dr. Bassey', email: 'doctor.bassey@demohospital.ng', phone: '+234 803 555 0106', profession: 'doctor', active: true }, role: ROLE.DOCTOR },
   ]

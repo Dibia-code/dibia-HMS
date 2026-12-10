@@ -338,3 +338,6 @@
   background: var(--surface-elevated); color: var(--slate); border: 2px solid var(--hairline);
   border-radius: var(--r-btn); padding: 8px 12px; font-size: 13px; box-shadow: var(--shadow-pop);
 }
+.approval-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.approval-check input { margin-top: 3px; flex: none; }
+.approval-reason { margin-top: 8px; width: 100%; }

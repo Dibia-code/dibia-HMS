@@ -5,7 +5,7 @@ import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
-import { useToast, usePageHeader, Button, Card, Pill, Modal, Select, Input, EmptyState } from '@/components'
+import { useToast, usePageHeader, Button, Card, Pill, Modal, Select, Input, Field, EmptyState } from '@/components'
 import { summarise } from '@/lib/stock'
 import { settlement } from '@/lib/billing'
 import { checkFlags, medicationAlerts } from '@/lib/interactions'
@@ -45,6 +45,7 @@ export default function PrescriptionPage() {
   const [suggest, setSuggest] = useState(null)
   const [untracked, setUntracked] = useState(null)
   const [approval, setApproval] = useState(null)
+  const [outOfStock, setOutOfStock] = useState(null)
   const [labels, setLabels] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -101,19 +102,44 @@ export default function PrescriptionPage() {
     const product = billed.length ? byId.get(billed[0].productId) : resolve(line)
     const s = product ? sums.get(product.id) : null
     const remaining = line.qty - (line.dispensedQty || 0)
-    const done = ['done', 'cancelled'].includes(line.status)
+    const done = ['done', 'cancelled', 'out_of_stock'].includes(line.status)
     const sellable = s?.sellable ?? 0
     const expiredOnly = !!s && sellable === 0 && s.expiredQty > 0
     const chosenBatch = pick[line.id] ? s?.batches.find((b) => b.id === pick[line.id]) : null
     const fefo = s?.fefo[0] || null
     const overridesFefo = !!chosenBatch && fefo && chosenBatch.id !== fefo.id
-    const available = chosenBatch ? chosenBatch.balance : expiredOnly ? s.expiredQty : sellable
+    // Expired stock is a hard stop: it never counts as available.
+    const available = chosenBatch ? chosenBatch.balance : sellable
     const maxQty = Math.min(remaining, available)
     return { line, product, s, remaining, done, billed, sellable, expiredOnly, chosenBatch, fefo, overridesFefo, maxQty, flags: flagsByLine[line.id] || [], substituted: !!product && !!line.productId && product.id !== line.productId }
   }
 
-  function ask(items, needReason) {
-    return new Promise((resolveFn) => setApproval({ items, needReason, resolve: resolveFn }))
+  function ask(items) {
+    return new Promise((resolveFn) => setApproval({ items, resolve: resolveFn }))
+  }
+
+  // One override record per approved alert, for the dispensing record and the audit trail.
+  function overridesFor(decided, approver, { flags = [], controlled = false, fefo = false, productName }) {
+    const byKey = new Map(decided.map((item) => [item.key, item]))
+    const entry = (kind, message, key) => ({ kind, message, reason: byKey.get(key)?.reason || '', by: approver.name, approverId: approver.id, at: new Date().toISOString() })
+    return [
+      ...(controlled ? [entry('controlled', `${productName} is a controlled drug`, `controlled|${productName}`)] : []),
+      ...(fefo ? [entry('fefo', `${productName}: not the earliest-expiry batch`, `fefo|${productName}`)] : []),
+      ...flags.map((f) => entry(f.kind, f.message, f.id)),
+    ]
+  }
+
+  async function markOutOfStock() {
+    setBusy(true)
+    try {
+      await repo.markLineOutOfStock({ prescriptionId: rx.id, lineId: outOfStock.line.id, reason: outOfStock.reason, actor: { id: user.userId, name: user.name } })
+      toast.success(`${outOfStock.line.drugName} marked out of stock`)
+      setOutOfStock(null)
+    } catch (err) {
+      toast.error(err.message || 'Could not mark the line out of stock')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function updateCharge(plan, cancel = false) {
@@ -142,45 +168,44 @@ export default function PrescriptionPage() {
     const plans = lineIds.map((lid) => info(rx.lines.find((l) => l.id === lid))).filter((p) => !p.done && p.product && (p.billed.length ? balance === 0 : !centralCashier && p.maxQty > 0))
     if (!plans.length) return toast.info('Nothing to dispense on those lines')
     const needs = []
-    let needReason = false
     for (const p of plans) {
-      if (p.product.controlled) needs.push({ kind: 'controlled', text: `${p.product.name} is a controlled drug` })
+      if (p.product.controlled) needs.push({ id: `controlled|${p.product.name}`, kind: 'controlled', text: `${p.product.name} is a controlled drug` })
       for (const f of p.flags) {
         // One alert can touch two lines on this prescription; ask about it once.
         if (!needs.some((item) => item.id === f.id)) needs.push({ id: f.id, kind: f.kind, text: f.message })
-        needReason = true
       }
-      if (!p.billed.length && p.expiredOnly) {
-        needs.push({ kind: 'expired', text: `${p.product.name}: only expired stock is left. Dispensing it needs a pharmacist override.` })
-        needReason = true
-      }
-      if (!p.billed.length && p.overridesFefo) needs.push({ kind: 'fefo', text: `${p.product.name}: batch ${p.chosenBatch.batchNo} is not the earliest-expiry batch (${p.fefo.batchNo}).` })
+      if (!p.billed.length && p.overridesFefo) needs.push({ id: `fefo|${p.product.name}`, kind: 'fefo', text: `${p.product.name}: batch ${p.chosenBatch.batchNo} is not the earliest-expiry batch (${p.fefo.batchNo}).` })
     }
     let approver = null
-    let reason = ''
+    let decided = []
     if (needs.length) {
-      const result = await ask(needs, needReason)
+      const result = await ask(needs)
       if (!result) return
       approver = result.approver
-      reason = result.reason
+      decided = result.items
     }
     setBusy(true)
     const records = []
+    // An alert can touch two lines; it is audited once, on the first line dispensed.
+    const audited = new Set()
     try {
       for (const p of plans) {
         const n = p.billed.length ? p.billed.reduce((sum, c) => sum + c.qty, 0) : Math.min(Number(qty[p.line.id]) || p.maxQty, p.maxQty)
         const approvals = {}
         if (p.product.controlled) approvals.controlledBy = approver.name
-        if (p.flags.length) approvals.flagOverride = { by: approver.name, reason }
-        if (!p.billed.length && p.expiredOnly) approvals.expiredBy = approver.name
         if (!p.billed.length && p.overridesFefo) approvals.fefoBy = approver.name
+        if (approver) {
+          const newFlags = p.flags.filter((f) => !audited.has(f.id))
+          newFlags.forEach((f) => audited.add(f.id))
+          approvals.overrides = overridesFor(decided, approver, { flags: newFlags, controlled: p.product.controlled, fefo: !p.billed.length && p.overridesFefo, productName: p.product.name })
+          if (p.flags.length) approvals.flagOverride = { by: approver.name, reason: approvals.overrides.filter((o) => o.reason).map((o) => o.reason).join('; ') }
+        }
         const out = await repo.dispenseLine({
           prescriptionId: rx.id,
           lineId: p.line.id,
           qty: n,
           productId: p.product.id,
           forceBatchId: p.chosenBatch?.id,
-          allowExpired: p.expiredOnly,
           approvals,
           config,
           flags: p.flags,
@@ -211,13 +236,14 @@ export default function PrescriptionPage() {
     let approvals = {}
     if (flags.length || product?.controlled) {
       const items = [
-        ...(product?.controlled ? [{ kind: 'controlled', text: `${product.name} is a controlled drug` }] : []),
-        ...flags.map((f) => ({ kind: f.kind, text: f.message })),
+        ...(product?.controlled ? [{ id: `controlled|${product.name}`, kind: 'controlled', text: `${product.name} is a controlled drug` }] : []),
+        ...flags.filter((f, k) => flags.findIndex((other) => other.id === f.id) === k).map((f) => ({ id: f.id, kind: f.kind, text: f.message })),
       ]
-      const result = await ask(items, flags.length > 0)
+      const result = await ask(items)
       if (!result) return
       if (product?.controlled) approvals.controlledBy = result.approver.name
-      if (flags.length) approvals.flagOverride = { by: result.approver.name, reason: result.reason }
+      approvals.overrides = overridesFor(result.items, result.approver, { flags, controlled: !!product?.controlled, productName: product?.name || line.drugName })
+      if (flags.length) approvals.flagOverride = { by: result.approver.name, reason: approvals.overrides.filter((o) => o.reason).map((o) => o.reason).join('; ') }
     }
     setBusy(true)
     try {
@@ -272,6 +298,7 @@ export default function PrescriptionPage() {
               <div className="rl-chips">
                 {line.status === 'done' && <Pill tone="active">Dispensed {line.dispensedQty}</Pill>}
                 {line.status === 'cancelled' && <Pill tone="inactive">Cancelled</Pill>}
+                {line.status === 'out_of_stock' && <Pill tone="failed">Not supplied · out of stock</Pill>}
                 {!i.done && line.status === 'partial' && <Pill tone="pending">{line.outstandingNote}</Pill>}
                 {!i.done && !product && <Pill tone="failed">Not in inventory</Pill>}
                 {!i.done && product && i.expiredOnly && <Pill tone="failed">Expired stock only</Pill>}
@@ -299,7 +326,7 @@ export default function PrescriptionPage() {
               <div className="rl-body">
                 <div className="rl-batch">
                   {i.expiredOnly ? (
-                    <span className="text-critical">Only expired batches remain. A pharmacist override is needed.</span>
+                    <span className="text-critical">Only expired batches remain. Expired stock cannot be dispensed. Suggest an alternative or mark the line out of stock.</span>
                   ) : i.fefo ? (
                     <span>First to dispense (earliest expiry): batch <b>{(i.chosenBatch || i.fefo).batchNo}</b>, expires {formatDate((i.chosenBatch || i.fefo).expiry)} · {naira((i.chosenBatch || i.fefo).price)} each</span>
                   ) : (
@@ -319,6 +346,9 @@ export default function PrescriptionPage() {
                   {(i.sellable === 0 || i.sellable < i.remaining) && (
                     <Button variant="quiet" onClick={() => setSuggest(line)}>Suggest alternative</Button>
                   )}
+                  {i.sellable === 0 && (
+                    <Button variant="ghost" disabled={busy} onClick={() => setOutOfStock({ line, reason: i.expiredOnly ? 'Only expired stock in the pharmacy' : 'No stock in the pharmacy' })}>Mark as out of stock</Button>
+                  )}
                   {centralCashier ? (
                     <Button variant="primary" disabled={busy || !patient || !visit || i.maxQty <= 0 || i.expiredOnly || i.overridesFefo || i.flags.length > 0} onClick={() => updateCharge(i)}>Send to cashier</Button>
                   ) : (
@@ -334,6 +364,7 @@ export default function PrescriptionPage() {
                 <span className="text-muted">This drug is not in the pharmacy inventory.</span>
                 <div className="rl-actions">
                   <Button variant="quiet" onClick={() => setSuggest(line)}>Suggest alternative</Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => setOutOfStock({ line, reason: 'Not stocked by this pharmacy' })}>Mark as out of stock</Button>
                   {!centralCashier && <Button variant="ghost" onClick={() => setUntracked({ line, product: null, price: '', flags: i.flags })}>Dispense without stock record</Button>}
                 </div>
               </div>
@@ -397,10 +428,19 @@ export default function PrescriptionPage() {
         <ApprovalModal
           title="Pharmacist approval needed"
           items={approval.items}
-          needReason={approval.needReason}
           onApproved={(r) => { approval.resolve(r); setApproval(null) }}
           onCancel={() => { approval.resolve(null); setApproval(null) }}
         />
+      )}
+
+      {outOfStock && (
+        <Modal title={`Mark ${outOfStock.line.drugName} as out of stock?`} onClose={() => !busy && setOutOfStock(null)} labelledBy="oos-title"
+          actions={<><Button variant="ghost" disabled={busy} onClick={() => setOutOfStock(null)}>Cancel</Button><Button variant="primary" disabled={busy || outOfStock.reason.trim().length < 3} onClick={markOutOfStock}>Mark out of stock</Button></>}>
+          <p className="text-muted">The line closes as not supplied, so the patient can buy it elsewhere. This is recorded in the audit trail.</p>
+          <Field label="Reason" htmlFor="oos-reason" required>
+            <Input id="oos-reason" value={outOfStock.reason} onChange={(e) => setOutOfStock({ ...outOfStock, reason: e.target.value })} />
+          </Field>
+        </Modal>
       )}
 
       {labels && <LabelSheet records={labels} hospital={hospital} onClose={() => setLabels(null)} />}
