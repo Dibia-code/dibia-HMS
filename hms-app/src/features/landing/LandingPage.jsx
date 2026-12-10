@@ -46,7 +46,7 @@ const PIPELINE = [
 
 const FEATURES = [
   { d: '', title: 'Electronic medical records', body: 'Encounters, diagnoses and notes follow the patient across every visit, and every entry is tied to the clinician who made it.', icon: <><path d="M7 3h8l4 4v14H7z" /><path d="M15 3v4h4M10 12h6M10 16h6" /></> },
-  { d: 'd1', title: 'Laboratory requests and results', body: 'Doctors request tests from the consulting room, technicians record and verify results, and the answer lands back in the patient file.', icon: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /> },
+  { d: 'd1', title: 'Laboratory requests and results', body: 'Doctors request tests from the consulting room, laboratory scientists record and verify results, and the answer lands back in the patient file.', icon: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /> },
   { d: 'd2', title: 'Pharmacy and dispensing', body: 'Prescriptions arrive at the pharmacy directly, with batch and expiry control so the earliest-expiring stock is dispensed first.', icon: <><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)" /><path d="M9.5 8.5l6 7" /></> },
   { d: '', title: 'Billing and receipts', body: 'Consultation, lab and drug charges roll into one bill per visit, with split payments and a receipt the patient can keep.', icon: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></> },
   { d: 'd1', title: 'Wards and inpatient care', body: 'Admit patients, assign beds, track ward occupancy and discharge with a complete record of what happened during the stay.', icon: <><path d="M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="11" r="1.6" /></> },
@@ -57,7 +57,7 @@ const ROLES = [
   { name: 'Receptionist', sub: 'Registers patients, books appointments and manages the queue', tag: 'Front desk', icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></> },
   { name: 'Doctor', sub: 'Patient history, consultation notes, lab requests and prescriptions', tag: 'Clinic', icon: <><path d="M7 3h8l4 4v14H7z" /><path d="M15 3v4h4M10 12h6M10 16h6" /></> },
   { name: 'Nurse', sub: 'Vitals, ward rounds and care notes for patients in their care', tag: 'Wards', icon: <path d="M3 12h4l2-6 4 12 2-6h6" /> },
-  { name: 'Laboratory technician', sub: 'Incoming test requests, sample tracking and result entry', tag: 'Laboratory', icon: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /> },
+  { name: 'Laboratory scientist', sub: 'Incoming test requests, sample tracking and result entry', tag: 'Laboratory', icon: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /> },
   { name: 'Pharmacist', sub: 'Prescriptions to dispense and medicine stock with expiry dates', tag: 'Pharmacy', icon: <><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)" /><path d="M9.5 8.5l6 7" /></> },
   { name: 'Cashier', sub: 'Open bills, payments and receipts for each visit', tag: 'Payments', icon: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></> },
 ]

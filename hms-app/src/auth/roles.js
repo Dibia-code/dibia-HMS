@@ -40,7 +40,7 @@ export const ROLES = [
   { slug: ROLE.WAREHOUSE_OFFICER, label: 'Warehouse Officer' },
   { slug: ROLE.DOCTOR, label: 'Doctor' },
   { slug: ROLE.NURSE, label: 'Nurse' },
-  { slug: ROLE.LABORATORY_TECHNICIAN, label: 'Laboratory Technician' },
+  { slug: ROLE.LABORATORY_TECHNICIAN, label: 'Laboratory Scientist' },
 ]
 
 const LABEL_BY_SLUG = Object.fromEntries(ROLES.map((r) => [r.slug, r.label]))

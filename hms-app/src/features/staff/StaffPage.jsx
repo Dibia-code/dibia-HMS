@@ -23,7 +23,7 @@ const STAFF_TITLES = [
   'Director of Nursing Services', 'Healthcare Assistant (Auxiliary)', 'Ward Clerk',
   'Community Health Officer (CHO)', 'Community Health Extension Worker (CHEW)',
   'Junior Community Health Extension Worker (JCHEW)', 'Medical Laboratory Scientist',
-  'Medical Laboratory Technician', 'Pharmacist', 'Pharmacy Technician',
+  'Pharmacist', 'Pharmacy Technician',
 ]
 
 const emptyDraft = () => ({ id: null, firstName: '', surname: '', otherNames: '', profession: '', email: '', phone: '', branchId: '', active: true, roleSlugs: [], permGrants: [], permDenies: [], pin: '', accessCode: '', needsAccount: false, createDeviceLink: false, deviceName: '' })
