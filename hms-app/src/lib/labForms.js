@@ -44,21 +44,31 @@ const REQUEST_FIELDS = {
     { key: 'previous', label: 'Previous biopsy number, if any' },
   ],
   radiology: [
-    { key: 'region', label: 'Region and views', placeholder: 'e.g. chest PA; abdomen and pelvis', required: true },
+    { key: 'region', label: 'Part of the body and views', placeholder: 'e.g. chest PA; abdomen and pelvis', required: true },
+    { key: 'mobility', label: 'Patient comes', options: opt('Walking', 'Chair', 'Trolley', 'Theatre portable', 'Ward portable'), required: true },
+    { key: 'operation', label: 'Has there been an operation?', placeholder: 'No, or the operation and date' },
+    { key: 'previousXray', label: 'Previous X-ray number, if any' },
     { key: 'pregnancy', label: 'Pregnancy status (women 12–50)', options: opt('Not applicable', 'Not pregnant', 'Possibly pregnant', 'Pregnant'), required: true },
     { key: 'lmp', label: 'LMP', type: 'date' },
     { key: 'contrast', label: 'Contrast safety (CT/MRI)', placeholder: 'Contrast allergy, creatinine/eGFR, metal implants' },
   ],
   cardiology: [
-    { key: 'indication', label: 'Indication', options: opt('Chest pain', 'Palpitations', 'Syncope', 'Hypertension review', 'Pre-operative', 'Follow-up'), required: true },
+    { key: 'indication', label: 'Indication', options: opt('Chest pain', 'Palpitations', 'Syncope', 'Hypertension review', 'Heart failure / oedema', 'Murmur', 'Pre-operative', 'Follow-up'), required: true },
     { key: 'drugs', label: 'Current cardiac drugs', placeholder: 'e.g. digoxin, beta blocker' },
+  ],
+  physiotherapy: [
+    { key: 'diagnosisType', label: 'Diagnosis is', options: opt('Provisional', 'Actual (confirmed)'), required: true },
+    { key: 'history', label: 'Relevant history', multiline: true, required: true },
+    { key: 'precautions', label: 'Contraindications / precautions', placeholder: 'e.g. no weight bearing left leg; BP above 180/110' , required: true },
+    { key: 'mobility', label: 'Patient comes', options: opt('Ambulatory', 'Wheelchair', 'Stretcher'), required: true },
+    { key: 'xrayNo', label: 'X-ray number, if any' },
   ],
 }
 
 export const FORM_LABELS = {
   haematology: 'Haematology', chemistry: 'Chemical pathology', microbiology: 'Microbiology',
   serology: 'Serology and immunology', parasitology: 'Parasitology', urinalysis: 'Urinalysis',
-  histopathology: 'Histopathology', radiology: 'Radiology', cardiology: 'Cardiology',
+  histopathology: 'Histopathology', radiology: 'Radiology', cardiology: 'Cardiology', physiotherapy: 'Physiotherapy',
 }
 
 // Result layouts per department.
@@ -75,6 +85,7 @@ const DIPSTICK = [
   { name: 'Leucocytes', options: opt('Negative', 'Trace', '+', '++', '+++'), normal: 'Negative' },
   { name: 'Bilirubin', options: opt('Negative', '+', '++', '+++'), normal: 'Negative' },
   { name: 'Urobilinogen', options: opt('Normal', 'Increased'), normal: 'Normal' },
+  { name: 'Ascorbic acid', options: opt('Negative', '+', '++'), normal: 'Negative', optional: true },
 ]
 
 export const MICRO_ANTIBIOTICS = ['Amoxicillin-clavulanate', 'Ceftriaxone', 'Cefuroxime', 'Ciprofloxacin', 'Levofloxacin', 'Gentamicin', 'Nitrofurantoin', 'Cotrimoxazole', 'Azithromycin', 'Meropenem', 'Clindamycin', 'Vancomycin']
@@ -83,6 +94,7 @@ const MICRO_FIELDS = [
   { key: 'macroscopy', label: 'Macroscopy', placeholder: 'e.g. turbid, straw coloured' },
   { key: 'microscopy', label: 'Microscopy', placeholder: 'Pus cells /hpf, red cells, epithelial cells, casts, yeast, T. vaginalis' },
   { key: 'gram', label: 'Gram stain', placeholder: 'e.g. Gram-negative rods seen' },
+  { key: 'wetPrep', label: 'Wet prep (HVS)', placeholder: 'Pus cells, epithelial cells, T. vaginalis, yeast cells' },
   { key: 'culture', label: 'Culture', options: opt('No growth after 48 hours', 'Growth of', 'Mixed growth (likely contamination)', 'Insignificant growth'), required: true },
   { key: 'organism', label: 'Organism isolated', placeholder: 'e.g. Escherichia coli' },
   { key: 'count', label: 'Colony count', placeholder: 'e.g. >10⁵ CFU/ml' },
@@ -96,8 +108,24 @@ const NARRATIVE = {
   ],
   radiology: [
     { key: 'technique', label: 'Technique', placeholder: 'e.g. PA erect chest radiograph' },
+    { key: 'exposures', label: 'Exposures (view, kV, mAs)', placeholder: 'e.g. PA 70 kV 10 mAs; lateral 85 kV 20 mAs', short: true },
+    { key: 'films', label: 'Films used', placeholder: 'e.g. 1 × 43×35, 1 × 35×35', short: true },
+    { key: 'injection', label: 'Contrast injection and film times', placeholder: 'Only for contrast studies' },
     { key: 'findings', label: 'Findings', required: true },
     { key: 'impression', label: 'Impression', required: true },
+  ],
+  echo: [
+    { key: 'ef', label: 'LV ejection fraction (%)', short: true, required: true },
+    { key: 'chambers', label: 'Chambers and wall motion', required: true },
+    { key: 'valves', label: 'Valves', required: true },
+    { key: 'findings', label: 'Other findings (pericardium, IVC, pressures)' },
+    { key: 'impression', label: 'Impression', required: true },
+  ],
+  physiotherapy: [
+    { key: 'assessment', label: 'Assessment', required: true },
+    { key: 'treatment', label: 'Treatment given', required: true },
+    { key: 'plan', label: 'Plan and home exercises', required: true },
+    { key: 'nextAppointment', label: 'Next appointment', short: true },
   ],
   cardiology: [
     { key: 'rate', label: 'Rate (bpm)', short: true, required: true },
@@ -127,6 +155,7 @@ export function serviceForm(service) {
   if (area.includes('urin')) return 'urinalysis'
   if (area.includes('patholog') || service?.kind === 'pathology') return 'histopathology'
   if (area.includes('cardi')) return 'cardiology'
+  if (area.includes('physio')) return 'physiotherapy'
   if (service?.kind === 'study') return 'radiology'
   return 'chemistry'
 }
@@ -135,8 +164,10 @@ export function serviceForm(service) {
 export function resultLayout(service) {
   const form = serviceForm(service)
   if (form === 'microbiology') return { type: 'microbiology', fields: MICRO_FIELDS }
-  if (form === 'urinalysis') return { type: 'table', rows: service.fields?.length ? service.fields : DIPSTICK, extra: [{ key: 'microscopy', label: 'Urine microscopy', placeholder: 'Pus cells, red cells, casts, crystals' }] }
+  if (form === 'urinalysis') return { type: 'table', rows: service.fields?.length ? service.fields : DIPSTICK, extra: [{ key: 'microscopy', label: 'Urine microscopy', placeholder: 'Pus cells, RBC, casts, epithelial cells, crystals, others' }] }
+  if (service.narrative && NARRATIVE[service.narrative]) return { type: 'narrative', fields: NARRATIVE[service.narrative] }
   if (NARRATIVE[form]) return { type: 'narrative', fields: NARRATIVE[form] }
+  if (form === 'haematology' && (service.fields || []).length > 3) return { type: 'table', rows: service.fields, extra: [{ key: 'film', label: 'Report of film', placeholder: 'Red cell morphology, white cells, platelets, parasites' }] }
   const rows = service.fields?.length ? service.fields : (service.components || []).map((name) => ({ name }))
   return { type: 'table', rows }
 }
@@ -172,7 +203,7 @@ export function flagValue(row, value, sex) {
 // Every field the report needs before it can go for review.
 export function reportComplete(service, report = {}) {
   const layout = resultLayout(service)
-  if (layout.type === 'table') return layout.rows.length > 0 && layout.rows.every((row) => String(report.values?.[row.name]?.value ?? '').trim())
+  if (layout.type === 'table') return layout.rows.length > 0 && layout.rows.every((row) => row.optional || String(report.values?.[row.name]?.value ?? '').trim())
   if (layout.type === 'microbiology') {
     if (!report.culture?.trim()) return false
     if (report.culture === 'Growth of') return Boolean(report.organism?.trim()) && Object.values(report.sensitivity || {}).some(Boolean)

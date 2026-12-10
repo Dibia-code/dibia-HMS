@@ -317,7 +317,7 @@ function CaseDetail({ surgery, canEdit, onBack }) {
 }
 
 function OperationNote({ surgery, op, locked, save }) {
-  const [draft, setDraft] = useState({ procedure: op.procedure || surgery.procedure, findings: op.findings || '', complications: op.complications || 'None', ebl: op.ebl || '', drains: op.drains || '', specimens: op.specimens || '', postOp: op.postOp || '', reviewOn: op.reviewOn || '' })
+  const [draft, setDraft] = useState({ procedure: op.procedure || surgery.procedure, findings: op.findings || '', complications: op.complications || 'None', ebl: op.ebl || '', drains: op.drains || '', specimens: op.specimens || '', sutures: op.sutures || '', histology: op.histology || '', photography: op.photography || '', postOp: op.postOp || '', reviewOn: op.reviewOn || '' })
   const set = (k) => (e) => setDraft((d) => ({ ...d, [k]: e.target.value }))
   return (
     <Card>
@@ -328,7 +328,10 @@ function OperationNote({ surgery, op, locked, save }) {
         <Field label="Complications" htmlFor="op-comp"><Input id="op-comp" value={draft.complications} disabled={locked} onChange={set('complications')} /></Field>
         <Field label="Estimated blood loss (ml)" htmlFor="op-ebl"><Input id="op-ebl" type="number" min="0" value={draft.ebl} disabled={locked} onChange={set('ebl')} /></Field>
         <Field label="Drains" htmlFor="op-drain"><Input id="op-drain" value={draft.drains} disabled={locked} onChange={set('drains')} /></Field>
-        <Field label="Specimens sent" htmlFor="op-spec"><Input id="op-spec" value={draft.specimens} disabled={locked} onChange={set('specimens')} /></Field>
+        <Field label="Details of specimen" htmlFor="op-spec"><Input id="op-spec" value={draft.specimens} disabled={locked} onChange={set('specimens')} /></Field>
+        <Field label="Suture materials" htmlFor="op-sut"><Input id="op-sut" value={draft.sutures} disabled={locked} onChange={set('sutures')} placeholder="e.g. Vicryl 2/0 to linea alba, nylon 3/0 to skin" /></Field>
+        <Field label="Histology (material sent)" htmlFor="op-hist"><Input id="op-hist" value={draft.histology} disabled={locked} onChange={set('histology')} placeholder="Order Histopathology from the lab worklist" /></Field>
+        <Field label="Photography (if any)" htmlFor="op-photo" span2><Input id="op-photo" value={draft.photography} disabled={locked} onChange={set('photography')} placeholder="What was photographed and where the images are kept" /></Field>
         <Field label="Post-op orders (for the ward)" htmlFor="op-post" span2><Textarea id="op-post" rows={3} value={draft.postOp} disabled={locked} onChange={set('postOp')} placeholder="Observations, analgesia, fluids, antibiotics, diet, mobilisation, wound care" /></Field>
         <Field label="Post-op review date" htmlFor="op-rev" hint="Shows as a reminder to the surgeon."><Input id="op-rev" type="date" value={draft.reviewOn} disabled={locked} onChange={set('reviewOn')} /></Field>
       </FormGrid>
