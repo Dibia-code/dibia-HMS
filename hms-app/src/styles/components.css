@@ -1069,3 +1069,80 @@ table.data tr.row-info { --row-status: var(--pharm); }
 .demo-role-switcher select option { color: #1a1a1a; }
 .demo-role-switcher select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 767px) { .demo-role-switcher span { display: none; } .demo-role-switcher select { max-width: 140px; } }
+
+/* Header on tablets and phones: everything shrinks, nothing pushes the page sideways. */
+.mb-guide .lbl-short { display: none; }
+@media (max-width: 1100px) {
+  .mb-module { flex: 0 1 auto; min-width: 2.5em; }
+  .mb-hospital { display: none; }
+  .mb-right { flex: 0 1 auto; min-width: 0; }
+  .demo-role-switcher { min-width: 0; flex: 0 1 auto; }
+  .demo-role-switcher select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+}
+@media (max-width: 600px) {
+  .mb-guide .lbl-full { display: none; }
+  .mb-guide .lbl-short { display: inline; }
+  .mb-guide .btn { padding-left: 8px; padding-right: 8px; }
+  .demo-role-switcher select { max-width: 120px; padding-right: 22px; background-position: right 7px center; }
+}
+@media (max-width: 480px) {
+  .mb-module { display: none; }
+  .sync-chip .lbl-short { display: none; }
+  .sync-chip { padding: 0 8px; gap: 6px; }
+  .module-bar, .mb-right { gap: 6px; }
+}
+
+/* Data tables become labelled cards when there is no room for columns. */
+.table-wrap { container-type: inline-size; }
+@container (max-width: 560px) {
+  table.data, table.data tbody { display: block; }
+  table.data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.data tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 4px; border-bottom: 1px solid var(--hairline); }
+  table.data tbody tr:last-child { border-bottom: none; }
+  table.data td { display: grid; grid-template-columns: minmax(6.5em, 38%) minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 2px 0; border: 0; text-align: left; overflow-wrap: anywhere; }
+  table.data td.num { text-align: left; }
+  table.data td::before { content: attr(data-label); font-size: 12px; color: var(--muted-2); }
+  table.data td[data-label=""] { grid-template-columns: minmax(0, 1fr); }
+  table.data td[data-label=""]::before { display: none; }
+  table.data td:first-child { grid-template-columns: minmax(0, 1fr); font-weight: 600; }
+  table.data td:first-child::before { display: none; }
+}
+
+/* Small-screen fixes found in the 375px / 768px audit. */
+.card-head { flex-wrap: wrap; }
+.pos-grid > *, .grid-2 > *, .grid-3 > *, .grid-4 > * { min-width: 0; }
+.product-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.product-tile .role-badge { white-space: normal; display: inline-block; margin: 4px 0 0 !important; }
+.product-tile .pname { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .row { flex-wrap: wrap; }
+  .row > [style*="min-width"], .row > [style*="minWidth"] { min-width: 0 !important; }
+  .inv-toolbar > * { min-width: 0; max-width: 100%; }
+  .card-head .btn { max-width: 100%; white-space: normal; }
+}
+.mb-guide .btn { color: var(--on-teal); border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; min-height: 34px; height: 34px; }
+.mb-guide .btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* Tablets (portrait and small landscape): the sidebar slides out from the menu
+   button, so the page gets the full width. Phones also get the bottom nav. */
+@media (max-width: 1024px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: flex; position: fixed; z-index: 80; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100dvh; transform: translateX(-105%); transition: transform .2s ease; box-shadow: var(--shadow-pop); }
+  .sidebar.mobile-open { transform: translateX(0); }
+  .sidebar-scrim { position: fixed; inset: 0; z-index: 79; border: 0; background: rgba(10, 24, 32, .48); }
+  .mobile-menu-toggle { display: inline-flex !important; color: inherit; flex: none; }
+  .stat-row.cols-3, .stat-row.cols-2x3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .stat-row, .stat-row.cols-3, .stat-row.cols-2x3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .stat-row, .stat-row.cols-3, .stat-row.cols-2x3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-card .value { font-size: 22px; }
+}
+.stat-card { min-width: 0; }
+.stat-card .value, .stat-card .label, .stat-card .delta { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .content { padding-left: 14px; padding-right: 14px; }
+  .card { padding-left: 16px; padding-right: 16px; }
+}

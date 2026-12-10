@@ -21,7 +21,7 @@ export function Topbar({ onMenu, menuOpen }) {
       {user?.hospitalName && <div className="mb-hospital">{user.hospitalName}</div>}
       <div className="mb-right">
         {hmsDemoModeEnabled() && <DemoRoleSwitcher />}
-        {hmsDemoModeEnabled() && <DemoGuide triggerLabel="Demo guide" />}
+        {hmsDemoModeEnabled() && <span className="mb-guide"><DemoGuide triggerLabel={<><span className="lbl-full">Demo guide</span><span className="lbl-short">Guide</span></>} /></span>}
         <SyncChip />
         <div className="mb-who">
           <div className="n">{user?.name}</div>

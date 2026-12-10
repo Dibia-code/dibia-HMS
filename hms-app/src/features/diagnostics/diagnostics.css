@@ -125,7 +125,7 @@
   .lab-entry-row > :is(input, select) { grid-area: value; }
   .lab-entry-row .lab-unit { grid-area: unit; }
   .lab-entry-row .lab-ref { grid-area: ref; }
-  .lab-entry-row .lab-ref::before { content: 'Ref '; }
+  .lab-entry-row .lab-ref:not(:empty)::before { content: 'Ref '; }
   .lab-entry-row .lab-flag { grid-area: flag; }
   .lab-request-foot { flex-direction: column; align-items: stretch; }
   .lab-request-foot .btn { width: 100%; }

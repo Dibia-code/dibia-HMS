@@ -263,7 +263,7 @@ function ResultEntry({ service, report, setReport, sex }) {
                 </Select>
               : <Input id={`res-${row.name}`} inputMode="decimal" value={v.value || ''} onChange={(e) => setValue(row, e.target.value)} />}
             <span className="lab-unit">{row.unit || ''}</span>
-            <span className="lab-ref">{referenceText(row, sex) || '—'}</span>
+            <span className="lab-ref">{referenceText(row, sex)}</span>
             <span className="lab-flag">{flag && <Pill tone="failed" dot={false}>{flag}</Pill>}</span>
           </div>
         })}
