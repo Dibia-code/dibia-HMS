@@ -14,6 +14,7 @@ import { naira, number, formatDate, relativeTime } from '@/lib/format'
 import { MODULES, visibleNav } from '@/components/shell/nav'
 import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 import { resetHospitalDemoData } from '@/data/seed'
+import AdminGlance from './AdminGlance'
 
 const isToday = (iso) => {
   const d = new Date(iso)
@@ -499,6 +500,7 @@ export default function DashboardPage() {
           {user?.hospitalId === 'hosp_demo' && !hmsBackendAuthEnabled() && <DemoShowcaseBanner />}
           <LowStockAlert />
           <AdminGrid />
+          <AdminGlance />
           <QuickAccess />
           <ModuleDirectory />
           <DuplicateReview />
