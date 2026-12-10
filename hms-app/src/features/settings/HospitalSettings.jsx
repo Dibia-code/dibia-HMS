@@ -25,6 +25,7 @@ export default function HospitalSettings() {
       showPhone: config.receipt.showPhone,
       paymentMethods: config.paymentMethods,
       pharmacyCollectPayments: config.pharmacyCollectPayments,
+      directWalkIns: config.directWalkIns,
       windows: config.expiryWindows.join(', '),
       notifyLowStock: config.notifyLowStock,
       syncIntervalSec: String(config.offline.syncIntervalSec),
@@ -60,6 +61,7 @@ export default function HospitalSettings() {
         receipt: { footer: f.footer, showAddress: f.showAddress, showPhone: f.showPhone },
         paymentMethods: f.paymentMethods,
         pharmacyCollectPayments: f.pharmacyCollectPayments,
+        directWalkIns: f.directWalkIns,
         expiryWindows: windows.sort((a, b) => a - b),
         notifyLowStock: f.notifyLowStock,
         offline: { syncIntervalSec: Math.max(5, Number(f.syncIntervalSec) || 15) },
@@ -91,6 +93,13 @@ export default function HospitalSettings() {
         {METHODS.map(([k, label]) => (
           <div key={k} className="toggle-row"><div className="tname">{label}</div><Switch checked={f.paymentMethods[k]} disabled={!canManage} onChange={(v) => set('paymentMethods', { ...f.paymentMethods, [k]: v })} /></div>
         ))}
+      </Card>
+      <Card>
+        <CardHead title="Walk-in patients" />
+        <div className="toggle-row">
+          <div><div className="tname">Reception can send walk-ins straight to the Lab or Pharmacy</div><div className="tsub">For patients who only want a test or drugs, with or without an outside doctor&apos;s request. They skip the consultation and the doctor&apos;s queue. Turn off to make every visit see a doctor here first.</div></div>
+          <Switch checked={f.directWalkIns} disabled={!canManage} onChange={(value) => set('directWalkIns', value)} />
+        </div>
       </Card>
       <Card>
         <CardHead title="Pharmacy payment collection" />

@@ -5,7 +5,7 @@ import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useNow } from '@/hooks/useNow'
-import { useToast, usePageHeader, Button, Card, DataTable, Pill, Modal, Field, Input, Select, Textarea, EmptyState, Icon } from '@/components'
+import { useToast, usePageHeader, Button, Card, CardHead, DataTable, Pill, Modal, Field, Input, Select, Textarea, EmptyState, Icon } from '@/components'
 import { medicationAlerts } from '@/lib/interactions'
 import { activeMedicines, genericFor } from '@/lib/activeMedicines'
 import { searchPatients } from '@/lib/patients'
@@ -13,7 +13,7 @@ import { formatDateTime, relativeTime } from '@/lib/format'
 
 const emptyLine = () => ({ drugName: '', dose: '', frequency: '', duration: '', qty: '' })
 
-function NewPrescription({ onClose, onCreated, walkIn = false }) {
+function NewPrescription({ onClose, onCreated, walkIn = false, presetPatient = null }) {
   const { user } = useAuth()
   const repo = useRepo()
   const toast = useToast()
@@ -23,7 +23,7 @@ function NewPrescription({ onClose, onCreated, walkIn = false }) {
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
   const doctors = (staff || []).filter((s) => s.active !== false && (s.profession === 'doctor' || s.title?.toLowerCase().includes('doctor') || s.title?.toLowerCase().includes('dr')))
   const [query, setQuery] = useState('')
-  const [patient, setPatient] = useState(null)
+  const [patient, setPatient] = useState(presetPatient)
   const [quick, setQuick] = useState({ on: walkIn, name: '', phone: '' })
   const [prescriber, setPrescriber] = useState('')
   const [customPrescriber, setCustomPrescriber] = useState('')
@@ -175,6 +175,7 @@ export default function DispensingPage() {
   const [tab, setTab] = useState('queue')
   const [searchParams] = useSearchParams()
   const [creating, setCreating] = useState(() => searchParams.get('walkin') === '1')
+  const [preset, setPreset] = useState(null)
   const [returning, setReturning] = useState(null)
 
   const { data: prescriptions } = useLiveQuery(() => repo.list('prescriptions'), [repo])
@@ -209,6 +210,14 @@ export default function DispensingPage() {
       })
   }, [prescriptions, patients, products, visits])
 
+  // Walk-ins Reception sent straight here, waiting for the pharmacist.
+  const fromReception = (visits || []).filter((v) => v.pharmacyOnly && v.sentFromReception && v.status !== 'closed' &&
+    !(prescriptions || []).some((r) => r.visitId === v.id))
+  const patientById = new Map((patients || []).map((p) => [p.id, p]))
+  async function finishWalkIn(v) {
+    await repo.updateVisit(v.id, { status: 'closed', closedReason: 'discharged', closedAt: new Date().toISOString() }, { actorId: user.userId, action: 'visit.closed', ref: `${v.patientName} · pharmacy walk-in served` })
+  }
+
   const history = useMemo(() => (dispensings || []).slice().sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 40), [dispensings])
 
   return (
@@ -222,6 +231,21 @@ export default function DispensingPage() {
         <button type="button" className={`filter-chip ${tab === 'done' ? 'active' : ''}`} onClick={() => setTab('done')}>Dispensed</button>
       </div>
 
+      {tab === 'queue' && fromReception.length > 0 && (
+        <Card className="mb-2">
+          <CardHead title={`Sent from Reception · ${fromReception.length}`} />
+          {fromReception.map((v) => (
+            <div key={v.id} className="row-line">
+              <span className="grow"><span className="r-title">{v.patientName}</span><span className="r-sub">{v.dibiaId} · {relativeTime(v.openedAt, now)} · walk-in, no consultation</span></span>
+              <span className="row" style={{ gap: 8 }}>
+                {can(PERM.DISPENSE) && <Button size="sm" variant="primary" onClick={() => { setPreset(patientById.get(v.patientId) || null); setCreating(true) }}>Log prescription</Button>}
+                {can(PERM.POS_SELL) && <Link className="btn btn-secondary btn-sm" to={`/${user.hospitalSlug}/pos`}>Sell over the counter</Link>}
+                <Button size="sm" variant="quiet" onClick={() => finishWalkIn(v)}>Served</Button>
+              </span>
+            </div>
+          ))}
+        </Card>
+      )}
       {tab === 'queue' && (
         queue.length === 0 ? (
           <EmptyState icon="pill" title="No prescriptions waiting" hint="Prescriptions appear here when a patient is sent to the pharmacy." />
@@ -259,7 +283,7 @@ export default function DispensingPage() {
         </Card>
       )}
 
-      {creating && <NewPrescription walkIn={searchParams.get('walkin') === '1'} onClose={() => setCreating(false)} onCreated={(rx) => { setCreating(false); navigate(`/${user.hospitalSlug}/dispensing/${rx.id}`) }} />}
+      {creating && <NewPrescription walkIn={searchParams.get('walkin') === '1'} presetPatient={preset} onClose={() => { setCreating(false); setPreset(null) }} onCreated={(rx) => { setCreating(false); setPreset(null); navigate(`/${user.hospitalSlug}/dispensing/${rx.id}`) }} />}
       {returning && <ReturnModal record={returning} onClose={() => setReturning(null)} />}
     </>
   )

@@ -40,8 +40,19 @@ export function routingDepartments(config) {
   const extra = [
     { id: 'builtin_lab_route', name: 'Laboratory', fee: 0 },
     { id: 'builtin_pharmacy_route', name: 'Pharmacy', fee: 0 },
-  ].filter((department) => !names.has(department.name.toLowerCase()))
+  ].filter((department) => !names.has(department.name.toLowerCase()) && config?.directWalkIns !== false)
   return [...configured, ...extra]
+}
+
+// Reception can send a walk-in straight to the lab or pharmacy, without a
+// doctor, when the admin allows it (Settings → Hospital). Returns 'lab',
+// 'pharmacy' or null for an ordinary clinic department.
+export function walkInService(department, config) {
+  if (!department || config?.directWalkIns === false) return null
+  const name = String(department.name || '').trim().toLowerCase()
+  if (department.id === 'builtin_lab_route' || name === 'laboratory' || name === 'lab') return 'lab'
+  if (department.id === 'builtin_pharmacy_route' || name === 'pharmacy') return 'pharmacy'
+  return null
 }
 
 export function hospitalConfig(hospital, remoteSettings = null) {
@@ -57,6 +68,7 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     wards: Array.isArray(source.wards) ? source.wards : [],
     // 'flexible' (default): doctors and nursing support may cover the ward when no RN is on duty.
     wardCover: source.wardCover === 'rn_only' ? 'rn_only' : 'flexible',
+    directWalkIns: source.directWalkIns ?? true,
     paymentMethods: { ...base.paymentMethods, ...(source.paymentMethods || {}) },
     receipt: { ...base.receipt, ...(source.receipt || {}) },
     offline: { ...base.offline, ...(source.offline || {}) },

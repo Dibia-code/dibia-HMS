@@ -598,6 +598,9 @@ export default function DiagnosticsPage() {
   const order = all.find((item) => item.id === selected)
   const count = (key) => all.filter(FILTERS.find((f) => f.key === key).test).length
   const locations = [...new Set(all.map((item) => item.location))]
+  // Walk-ins Reception sent straight to the lab that have no request yet.
+  const fromReception = (visits || []).filter((v) => v.labOnly && v.sentFromReception && v.status !== 'closed' && !all.some((o) => o.visitId === v.id))
+    .sort((a, b) => a.openedAt.localeCompare(b.openedAt))
 
   return <>
     <StatRow cols={4}>
@@ -612,6 +615,13 @@ export default function DiagnosticsPage() {
         {!intake && <Button variant="primary" onClick={() => { setIntake('patient'); setNotice('') }}>Walk-in or outside patient</Button>}
         {intake && <Button variant="quiet" onClick={() => setIntake(null)}>Cancel</Button>}
       </CardHead>
+      {!intake && fromReception.length > 0 && <div className="lab-from-reception">
+        <h4>Sent from Reception <span className="text-muted">· {fromReception.length}</span></h4>
+        {fromReception.map((v) => <div key={v.id} className="lab-reception-row">
+          <span className="grow"><strong>{v.patientName}</strong><span className="text-muted">{v.dibiaId} · {relativeTime(v.openedAt)}{v.referrer?.clinician || v.referrer?.facility ? ` · from ${[v.referrer.clinician, v.referrer.facility].filter(Boolean).join(', ')}` : ' · self-referred'}</span></span>
+          <Button variant="primary" size="sm" onClick={() => { setNotice(''); setIntake({ visit: v, source: v.source === 'external' ? 'external' : 'walk-in' }) }}>Fill request slip</Button>
+        </div>)}
+      </div>}
       {!intake && <p className="text-muted">For patients who come straight to the lab, with or without a referral slip. Doctors here order from the consultation. {notice && <strong className="lab-ok">{notice}</strong>}</p>}
       {intake === 'patient' && <WalkInIntake patients={patients} visits={visits} onReady={(visit, source) => setIntake({ visit, source: source === 'external' ? 'external' : 'walk-in' })} />}
       {intake?.visit && <DiagnosticOrderForm key={intake.visit.id} visit={intake.visit} source={intake.source} onCreated={(last, created) => {

@@ -6,9 +6,10 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, CardHead, Field, Input, Select, Pill, DataTable, Icon, Switch, Modal } from '@/components'
 import { searchPatients, findPossibleDuplicates, ageFrom } from '@/lib/patients'
-import { STATUS_BY_KEY, routingDepartments } from '@/lib/hospital'
+import { STATUS_BY_KEY, routingDepartments, walkInService } from '@/lib/hospital'
 import { naira, relativeTime, formatDate } from '@/lib/format'
 import PatientRecord from './PatientRecord'
+import WalkInModal from './WalkInModal'
 import { activeDoctors, eligibleDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
 
 const EMPTY = {
@@ -75,6 +76,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
   const department = departments.find((item) => item.id === route.departmentId)
   const units = department?.units || []
   const availableDoctors = eligibleDoctors(doctors, department, route.unitId)
+  const direct = walkInService(department, config)
   return (
     <div className="stack-gap">
       <div className="form-grid">
@@ -88,20 +90,33 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
             ))}
           </Select>
         </Field>
-        {units.length > 0 && <Field label="Unit" htmlFor="route-unit">
+        {direct && <>
+          {direct === 'lab' && <>
+            <Field label="Referring doctor" htmlFor="route-ref-doc" hint="Blank if the patient came on their own">
+              <Input id="route-ref-doc" value={route.refDoctor || ''} onChange={(e) => setRoute({ ...route, refDoctor: e.target.value })} />
+            </Field>
+            <Field label="Referring hospital or clinic" htmlFor="route-ref-fac">
+              <Input id="route-ref-fac" value={route.refFacility || ''} onChange={(e) => setRoute({ ...route, refFacility: e.target.value })} />
+            </Field>
+          </>}
+          <p className="text-muted col-span-2" style={{ margin: 0 }}>{direct === 'lab'
+            ? 'Walk-in for tests: no consultation fee. The patient goes straight to the lab’s “Sent from Reception” list; the lab fills the request slip and the tests are billed for the Cashier.'
+            : 'Walk-in for drugs: no consultation fee. The patient goes straight to the pharmacy’s “Sent from Reception” list; the pharmacist logs the outside prescription or sells over the counter.'}</p>
+        </>}
+        {!direct && units.length > 0 && <Field label="Unit" htmlFor="route-unit">
           <Select id="route-unit" value={route.unitId || ''} onChange={(e) => setRoute({ ...route, unitId: e.target.value, doctorId: '' })}>
             <option value="">Department queue</option>
             {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
           </Select>
         </Field>}
-        <Field label="Doctor" htmlFor="doctor">
+        {!direct && <Field label="Doctor" htmlFor="doctor">
           <Select id="doctor" disabled={!department} value={route.doctorId || ''} onChange={(e) => setRoute({ ...route, doctorId: e.target.value })}>
             <option value="">Assign later in queue</option>
             {availableDoctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} ({naira(consultationRate(department, doctor.id))})</option>)}
           </Select>
-        </Field>
+        </Field>}
       </div>
-      {department && <p>Consultation fee {naira(consultationRate(department, route.doctorId))}</p>}
+      {department && !direct && <p>Consultation fee {naira(consultationRate(department, route.doctorId))}</p>}
       <div className="toggle-row">
         <div>
           <div className="tname">Patient has HMO or insurance cover</div>
@@ -129,6 +144,7 @@ export default function ReceptionPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const { config } = useHospital()
+  const [walkIn, setWalkIn] = useState(false)
 
   const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
@@ -299,8 +315,19 @@ export default function ReceptionPage() {
       toast.error('Choose an eligible doctor for this department and unit.')
       return
     }
+    const direct = walkInService(department, config)
     const assignment = consultationRoute(department, route.unitId, doctor)
-    const visit = {
+    const referrer = { clinician: (route.refDoctor || '').trim(), facility: (route.refFacility || '').trim(), phone: '' }
+    const visit = direct ? {
+      symptoms: existing ? [] : form.symptoms,
+      route: { departmentId: department.id, department: direct === 'lab' ? 'Laboratory' : 'Pharmacy', doctor: '' },
+      hmo: hmo.on ? { scheme: hmo.scheme.trim(), memberId: hmo.memberId.trim() } : null,
+      charges: [],
+      // Lab walk-ins pay at the Cashier once the lab has billed the tests.
+      status: direct === 'lab' ? 'at_cashier' : 'at_pharmacy',
+      ...(direct === 'lab' ? { labOnly: true, source: referrer.clinician || referrer.facility ? 'external' : 'walk-in', referrer } : { pharmacyOnly: true }),
+      sentFromReception: true,
+    } : {
       symptoms: existing ? [] : form.symptoms,
       route: assignment,
       hmo: hmo.on ? { scheme: hmo.scheme.trim(), memberId: hmo.memberId.trim() } : null,
@@ -328,7 +355,7 @@ export default function ReceptionPage() {
         ...(candidates.length ? { possibleDuplicateOf: candidates.map((d) => d.id), duplicateReview: 'open' } : {}),
       }
       const result = await repo.registerPatient({ patient, visit, actorId: user.userId })
-      toast.success(`Visit opened for ${result.patient.fullName}`)
+      toast.success(direct ? `${result.patient.fullName} sent to the ${direct === 'lab' ? 'lab' : 'pharmacy'}` : `Visit opened for ${result.patient.fullName}`)
       setDone(result)
       setRegistering(false)
       setExisting(null)
@@ -379,6 +406,7 @@ export default function ReceptionPage() {
         </CardHead>
         <p className="text-muted">Notify the clinical team immediately. You can open an emergency visit without biodata, payment or insurance details.</p>
       </Card>
+      {walkIn && <WalkInModal config={config} onClose={() => setWalkIn(false)} onDone={() => { setWalkIn(false); setQuery('') }} />}
       {emergency && (
         <Modal title="Emergency arrival" onClose={() => !busy && setEmergency(false)} actions={
           <Button variant="primary" disabled={busy} onClick={openEmergency}>Open emergency visit</Button>
@@ -432,9 +460,14 @@ export default function ReceptionPage() {
 
         {!registering && !existing && (
           <div className="mt-2">
-            <Button variant="primary" icon="userPlus" onClick={startNew}>
-              Register new patient
-            </Button>
+            <div className="row" style={{ gap: 8 }}>
+              <Button variant="primary" icon="userPlus" onClick={startNew}>
+                Register new patient
+              </Button>
+              {config.directWalkIns && <Button variant="secondary" icon="activity" onClick={() => setWalkIn(true)}>
+                Walk-in for lab or pharmacy
+              </Button>}
+            </div>
           </div>
         )}
       </Card>
