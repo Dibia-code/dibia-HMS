@@ -265,7 +265,7 @@ function CaseDetail({ surgery, canEdit, onBack }) {
             {COUNT_ITEMS.map((name) => {
               const c = surgery.counts?.[name] || {}
               const off = c.before !== undefined && c.before !== '' && c.after !== undefined && c.after !== '' && Number(c.before) !== Number(c.after)
-              const setCount = (side) => (e) => save((s) => ({ counts: { ...(s.counts || {}), [name]: { ...(s.counts?.[name] || {}), [side]: e.target.value } } }), { action: 'surgery.count' })
+              const setCount = (side) => (e) => { const value = e.target.value; save((s) => ({ counts: { ...(s.counts || {}), [name]: { ...(s.counts?.[name] || {}), [side]: value } } }), { action: 'surgery.count', text: `${name} count ${side}: ${value}` }) }
               return <div key={name} className={`th-count ${off ? 'off' : ''}`}>
                 <span>{name}</span>
                 <Input aria-label={`${name} before`} type="number" min="0" placeholder="Before" defaultValue={c.before ?? ''} disabled={locked} onBlur={setCount('before')} />
@@ -295,7 +295,7 @@ function CaseDetail({ surgery, canEdit, onBack }) {
         <div className="section-label mt-2">Aldrete score: {aldrete}/10 {aldrete >= 9 ? '· ready for discharge from recovery' : ''}</div>
         <div className="th-aldrete">
           {[['activity', 'Activity'], ['respiration', 'Breathing'], ['circulation', 'Circulation'], ['consciousness', 'Consciousness'], ['oxygen', 'Oxygen saturation']].map(([k, l]) => (
-            <Field key={k} label={l} htmlFor={`al-${k}`}><Select id={`al-${k}`} value={rec.aldrete?.[k] ?? ''} disabled={locked} onChange={(e) => save((s) => ({ recovery: { ...(s.recovery || {}), aldrete: { ...(s.recovery?.aldrete || {}), [k]: e.target.value } } }), { action: 'surgery.aldrete' })}>
+            <Field key={k} label={l} htmlFor={`al-${k}`}><Select id={`al-${k}`} value={rec.aldrete?.[k] ?? ''} disabled={locked} onChange={(e) => { const value = e.target.value; save((s) => ({ recovery: { ...(s.recovery || {}), aldrete: { ...(s.recovery?.aldrete || {}), [k]: value } } }), { action: 'surgery.aldrete', text: `Aldrete ${l}: ${value}` }) }}>
               <option value="">-</option><option value="2">2</option><option value="1">1</option><option value="0">0</option>
             </Select></Field>
           ))}
