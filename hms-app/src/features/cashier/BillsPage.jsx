@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useRecordView } from '@/hooks/useRecordView'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -80,6 +81,7 @@ export default function BillsPage() {
         .sort((a, b) => new Date(b.visit.openedAt) - new Date(a.visit.openedAt))
 
   const detail = openId ? allRows.find((r) => r.id === openId) : null
+  useRecordView(detail ? { recordType: 'bill', recordId: detail.visit.id, patientId: detail.visit.patientId, patientName: detail.visit.patientName, label: `bill ${detail.visit.visitNo}` } : null)
 
   async function confirmTransfer() {
     setBusy(true)

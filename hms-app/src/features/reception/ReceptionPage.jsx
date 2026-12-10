@@ -441,7 +441,10 @@ export default function ReceptionPage() {
               results.map((p) => {
                 const lv = lastVisit(p.id)
                 return (
-                  <button key={p.id} type="button" className="result-row" onClick={() => setExisting(p)}>
+                  <button key={p.id} type="button" className="result-row" onClick={() => {
+                    setExisting(p)
+                    repo.logRecordView({ recordType: 'patient', recordId: p.id, patientId: p.id, patientName: p.fullName, label: 'patient record (reception)', actor: user }).catch(() => {})
+                  }}>
                     <span className="grow">
                       <span className="r-title">{p.fullName}</span>
                       <span className="r-sub">

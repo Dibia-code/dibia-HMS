@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useRecordView } from '@/hooks/useRecordView'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
@@ -26,6 +27,7 @@ export default function PrescriptionPage() {
 
   const { data: rx } = useLiveQuery(() => repo.get('prescriptions', id), [repo, id])
   const { data: patient } = useLiveQuery(() => (rx ? repo.get('patients', rx.patientId) : null), [repo, rx?.patientId])
+  useRecordView(rx ? { recordType: 'prescription', recordId: rx.id, patientId: rx.patientId, patientName: rx.patientName, label: 'prescription and dispensing record' } : null)
   const { data: products } = useLiveQuery(() => repo.list('products'), [repo])
   const { data: batches } = useLiveQuery(() => repo.list('batches'), [repo])
   const { data: dispensings } = useLiveQuery(() => repo.list('dispensings'), [repo])

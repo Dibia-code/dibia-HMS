@@ -14,6 +14,7 @@ import { clinicalDate } from './clinicalFormat'
 
 import { CONSULTATION_FIELDS, consultationDiagnosis, consultationEntries, isCrossFacilityField, missingRequired, orderBlockers } from '@/lib/consultationRecord'
 import './clinical.css'
+import { useRecordView } from '@/hooks/useRecordView'
 
 const roundFields = {
   reason: 'Reason for review', history: 'Relevant history and current medicines', exam: 'Examination',
@@ -55,6 +56,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const { user } = useAuth()
   const repo = useRepo()
   const round = visit.type === 'inpatient'
+  useRecordView({ recordType: round ? 'ward_round' : 'consultation', recordId: visit.id, patientId: patient.id, patientName: patient.fullName, label: `${round ? 'ward round notes' : 'consultation'} ${visit.visitNo}` })
   const [clinical, setClinical] = useState(visit.clinical || {})
   const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields ||
     (!round && !clinical.consultation && patient.allergies ? { drugAllergyHistory: `Allergies: ${Array.isArray(patient.allergies) ? patient.allergies.join(', ') : patient.allergies}` } : {}))

@@ -11,6 +11,7 @@ import { settlement } from '@/lib/billing'
 import { naira, relativeTime } from '@/lib/format'
 import { uuid } from '@/lib/id'
 import ResultMedia from '@/features/laboratory/ResultMedia'
+import { useRecordView } from '@/hooks/useRecordView'
 import './diagnostics.css'
 
 const verifyActions = ['sign', 'release', 'amend', 'return', 'cancel']
@@ -322,6 +323,7 @@ function OrderDetail({ order, patient, onClose }) {
   const sex = patient?.sex
   const age = patient ? ageFrom(patient.dob) || patient.ageAtRegistration || '' : ''
   const fields = requestFields(order.service)
+  useRecordView({ recordType: 'lab_report', recordId: order.id, patientId: order.patientId, patientName: order.patientName, label: `lab ${order.service.name}` })
 
   useEffect(() => {
     if (!editable || stale || busy || JSON.stringify(report) === JSON.stringify(order.report) || !Object.keys(report).length) return undefined

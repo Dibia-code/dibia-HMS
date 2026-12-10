@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRecordView } from '@/hooks/useRecordView'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -100,6 +101,7 @@ export default function CashierPage() {
   const current = rows.find((r) => r.visit.id === visitId) || null
   const st = current?.st
   const visit = current?.visit
+  useRecordView(visit ? { recordType: 'bill', recordId: visit.id, patientId: visit.patientId, patientName: visit.patientName, label: `bill ${visit.visitNo}` } : null)
   const pendingPayments = (paymentsByVisit.get(visitId) || []).filter(isPendingPayment)
   const due = st?.balance || 0
   const advance = !!current && st.total === 0 && visit.status !== 'closed'

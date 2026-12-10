@@ -1150,3 +1150,5 @@ table.data tr.row-info { --row-status: var(--pharm); }
 .mb-module { flex: none; }
 .mb-hospital { flex: 0 1 auto; min-width: 0; }
 @media (max-width: 1100px) { .mb-module { flex: 0 1 auto; } }
+.audit-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.audit-filters > * { min-width: 0; max-width: 100%; }

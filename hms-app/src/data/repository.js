@@ -36,6 +36,9 @@ function hasBranchIndex(entity) {
   return STORES[entity]?.indexes?.some((i) => i.name === 'by_branch')
 }
 
+// Staff + record pairs viewed recently, so re-renders do not flood the audit trail.
+const RECENT_VIEWS = new Map()
+
 export class LocalRepository {
   constructor({ hospitalId = null, branchId = null } = {}) {
     this.hospitalId = hospitalId
@@ -1031,6 +1034,22 @@ export class LocalRepository {
       at: new Date().toISOString(),
       ...extra,
     }
+  }
+
+  // Opening a record is logged like a change (NDPA: who saw a patient's data).
+  // The same person reopening the same record within 10 minutes counts once.
+  async logRecordView({ recordType, recordId, patientId, patientName, label, actor }) {
+    if (!actor?.userId || !recordId) return null
+    const key = `${this.hospitalId}|${actor.userId}|${recordType}|${recordId}`
+    const now = Date.now()
+    if (now - (RECENT_VIEWS.get(key) || 0) < 10 * 60_000) return null
+    RECENT_VIEWS.set(key, now)
+    const record = this._audit('record.viewed', `${patientName || 'Patient'} · ${label || recordType}`, {
+      actorId: actor.userId, kind: 'view', recordType, recordId, patientId: patientId || null,
+      actorName: actor.name || '', actorRoles: actor.roles || [],
+    })
+    await this._commit([{ entity: 'audit_log', op: 'create', record }])
+    return record
   }
 
   async registerPatient({ patient, visit, actorId }) {
