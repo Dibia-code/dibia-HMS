@@ -119,3 +119,14 @@ test('ward rounds: another doctor at the branch can review a current admission, 
   assert.equal(access(roundDoctor, 40, { visit: discharged }).doctor, false)
   assert.equal(access(doctor, 40, { visit: discharged }).doctor, true)
 })
+
+test('nursing notes are signed by the nurse on duty, need a category, and stay clinical', () => {
+  const { write, access, scope } = setup()
+  const note = write(nurse, { kind: 'nursing-note', category: 'Care given', note: 'Bed bath given, pressure areas intact', actualAt: at(8) }, 10)
+  assert.equal(note.author, nurse.name)
+  assert.equal(note.category, 'Care given')
+  assert.throws(() => write(nurse, { kind: 'nursing-note', category: 'Gossip', note: 'x', actualAt: at(9) }, 10), /Choose what the note is about/)
+  assert.throws(() => write(clerk, { kind: 'nursing-note', category: 'Other', note: 'x', actualAt: at(9) }, 10), { status: 403 })
+  assert.ok(write(nurse, { kind: 'addendum', targetId: note.id, note: 'Time corrected' }, 11))
+  assert.ok(!wardChart(visit, scope.events, access(clerk, 12)).events.some((event) => event.kind === 'nursing-note'))
+})

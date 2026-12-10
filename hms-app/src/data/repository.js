@@ -13,6 +13,7 @@ import { settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
 import { resultMediaProblem, RESULT_MEDIA_MAX_FILES } from '@/lib/resultMedia'
 import { chargeTaxClass, productTaxClass } from '@/lib/tax'
+import { bookingCharges, nextStage, stageBlockers } from '@/lib/surgery'
 
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
 // can refresh without a manual reload. detail.entities lists what changed.
@@ -1034,6 +1035,104 @@ export class LocalRepository {
       at: new Date().toISOString(),
       ...extra,
     }
+  }
+
+  // ---------------------------------------------------------- theatre
+  // Surgeries live in the browser for the Demo Hospital (like clinical writes);
+  // live tenants need backend tables first. Fees and items used go onto the
+  // visit bill (visits sync as usual) so Cashier collects them.
+  async bookSurgery({ surgery, fees = {}, actor }) {
+    if (this.hospitalId !== 'hosp_demo') throw new Error('Theatre is available in the Demo Hospital only for now.')
+    const db = await getDB()
+    const tx = db.transaction(['surgeries', 'visits', 'patients', 'audit_log', 'outbox'], 'readwrite')
+    const patient = await tx.objectStore('patients').get(surgery.patientId)
+    if (!patient) { tx.abort(); throw new Error('Choose a patient.') }
+    if (!String(surgery.procedure || '').trim()) { tx.abort(); throw new Error('Enter the planned procedure.') }
+    const now = new Date().toISOString()
+    const visits = await tx.objectStore('visits').index('by_hospital').getAll(this.hospitalId)
+    let visit = visits.filter((v) => v.patientId === patient.id && v.status !== 'closed').sort((a, b) => String(b.openedAt).localeCompare(String(a.openedAt)))[0]
+    const id = uuid()
+    const record = {
+      status: 'booked', urgency: 'elective', preOp: {}, who: {}, milestones: {}, events: [], items: [], counts: {}, opNote: {}, recovery: { obs: [] },
+      ...surgery, id, hospitalId: this.hospitalId, branchId: visit?.branchId ?? this.branchId,
+      patientName: patient.fullName, dibiaId: patient.dibiaId, sex: patient.sex, allergies: patient.allergies || '',
+      bookedBy: actor.userId, bookedByName: actor.name, createdAt: now, updatedAt: now,
+    }
+    const lines = bookingCharges(record, fees).map((c) => ({ ...c, id: uuid(), at: now }))
+    if (!visit) {
+      visit = { id: uuid(), visitNo: newVisitNo(), type: 'outpatient', status: 'at_cashier', charges: [], route: { department: 'Theatre', doctor: record.surgeonName || '' }, theatreOnly: true,
+        patientId: patient.id, patientName: patient.fullName, dibiaId: patient.dibiaId, hospitalId: this.hospitalId, branchId: record.branchId,
+        openedBy: actor.userId, openedAt: now, createdAt: now }
+    }
+    const nextVisit = { ...visit, charges: [...(visit.charges || []), ...lines], updatedAt: now }
+    record.visitId = visit.id
+    record.visitNo = visit.visitNo
+    record.events = [{ id: uuid(), at: now, kind: 'booked', text: `Booked for ${record.procedure}`, by: actor.name }]
+    await tx.objectStore('surgeries').put(record)
+    await tx.objectStore('visits').put(nextVisit)
+    await this._enqueue(tx, { entity: 'visits', op: visits.some((v) => v.id === visit.id) ? 'update' : 'create', recordId: nextVisit.id, payload: nextVisit })
+    await this._auditIn(tx, 'surgery.booked', `${patient.fullName} · ${record.procedure}`, { actorId: actor.userId, patientId: patient.id, kind: 'change', after: { scheduledAt: record.scheduledAt, fees: lines.reduce((t, l) => t + l.unitPrice, 0) } })
+    await tx.done
+    emitChange(['surgeries', 'visits', 'audit_log'])
+    return record
+  }
+
+  // Every theatre change is one audit entry and one line on the case timeline.
+  async updateSurgery(id, change, { actor, action = 'surgery.updated', text }) {
+    const db = await getDB()
+    const tx = db.transaction(['surgeries', 'audit_log', 'outbox'], 'readwrite')
+    const existing = await tx.objectStore('surgeries').get(id)
+    if (!existing) { tx.abort(); throw new Error('Surgery not found') }
+    const patch = typeof change === 'function' ? change(existing) : change
+    if (patch.status && patch.status !== existing.status && patch.status !== 'cancelled') {
+      if (patch.status !== nextStage(existing.status)) { tx.abort(); throw new Error('Move one stage at a time.') }
+      const blockers = stageBlockers({ ...existing, ...patch }, patch.status)
+      if (blockers.length) { tx.abort(); throw new Error(blockers[0]) }
+    }
+    const now = new Date().toISOString()
+    const events = text ? [...(existing.events || []), { id: uuid(), at: now, kind: action.replace('surgery.', ''), text, by: actor.name }] : existing.events
+    const record = { ...existing, ...patch, events, id, updatedAt: now }
+    await tx.objectStore('surgeries').put(record)
+    await this._auditIn(tx, action, `${existing.patientName} · ${existing.procedure}`, { actorId: actor.userId, patientId: existing.patientId, kind: 'change', ...(text ? { reason: text } : {}) })
+    await tx.done
+    emitChange(['surgeries', 'audit_log'])
+    return record
+  }
+
+  // Items used in theatre: taken from stock (expired never) and billed at once.
+  async addTheatreItem({ surgeryId, productId, name, qty, unitPrice, actor }) {
+    qty = Number(qty)
+    if (!Number.isInteger(qty) || qty < 1) throw new Error('Enter a whole quantity.')
+    const db = await getDB()
+    const tx = db.transaction(['surgeries', 'visits', 'products', 'batches', 'stock_movements', 'audit_log', 'outbox'], 'readwrite')
+    const surgery = await tx.objectStore('surgeries').get(surgeryId)
+    if (!surgery) { tx.abort(); throw new Error('Surgery not found') }
+    const product = productId ? await tx.objectStore('products').get(productId) : null
+    const now = new Date().toISOString()
+    let shortfall = 0
+    let price = Number(unitPrice) || 0
+    if (product) {
+      const stock = await this._drawFefo(tx, product, qty)
+      shortfall = stock.shortfall
+      await this._commitDraws(tx, product, stock.all, stock.draws, 0, { type: 'dispense', staffId: actor.userId, staffName: actor.name, ref: `Theatre · ${surgery.patientName}` })
+      price = price || stock.draws[0]?.batch.price || product.price || 0
+    }
+    const label = product?.name || String(name || '').trim()
+    if (!label) { tx.abort(); throw new Error('Choose or type the item used.') }
+    const charge = { id: uuid(), type: 'surgery', part: 'item', label: `Theatre: ${label}`, qty, unitPrice: price, taxClass: product ? productTaxClass(product) : 'zero_rated', at: now, surgeryId }
+    const visit = await tx.objectStore('visits').get(surgery.visitId)
+    if (visit) {
+      const nextVisit = { ...visit, charges: [...(visit.charges || []), charge], updatedAt: now }
+      await tx.objectStore('visits').put(nextVisit)
+      await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: nextVisit.id, payload: nextVisit })
+    }
+    const item = { id: charge.id, productId: product?.id || null, name: label, qty, unitPrice: price, at: now, by: actor.name, shortfall }
+    const note = `Used ${qty} × ${label}${shortfall ? ` (${shortfall} not in stock records)` : ''}`
+    await tx.objectStore('surgeries').put({ ...surgery, items: [...(surgery.items || []), item], events: [...(surgery.events || []), { id: uuid(), at: now, kind: 'item', text: note, by: actor.name }], updatedAt: now })
+    await this._auditIn(tx, 'surgery.item_used', `${surgery.patientName} · ${label}`, { actorId: actor.userId, patientId: surgery.patientId, kind: 'change', after: { qty, unitPrice: price } })
+    await tx.done
+    emitChange(['surgeries', 'visits', 'products', 'batches', 'stock_movements', 'audit_log'])
+    return item
   }
 
   // Opening a record is logged like a change (NDPA: who saw a patient's data).

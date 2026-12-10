@@ -24,6 +24,7 @@ const CHARGE_TYPE_CLASS = {
   diagnostics: 'zero_rated',
   lab: 'zero_rated',
   bed: 'zero_rated',
+  surgery: 'zero_rated',
   service: 'zero_rated',
   levy: 'exempt',
 }

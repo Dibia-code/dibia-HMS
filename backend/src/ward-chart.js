@@ -1,6 +1,8 @@
 const minute = 60_000
 const day = 1440 * minute
 export const outcomes = ['given', 'held', 'refused', 'omitted']
+// Ward nursing notes: everything that happened to the patient during the shift.
+export const NURSING_NOTE_CATEGORIES = ['Patient condition', 'Care given', 'Wound or dressing', 'Intake and output', 'Procedure or line', 'Family and communication', 'Incident or fall', 'Doctor informed', 'Other']
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status })
@@ -169,6 +171,10 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, coverKi
     case 'observation':
       permitted(nurse || doctor)
       return { ...stamp, actualAt: actual(), values: content(request.values, 'observations with units and missing values', 2000) }
+    case 'nursing-note':
+      permitted(nurse || doctor)
+      requireValue(NURSING_NOTE_CATEGORIES.includes(request.category), 'Choose what the note is about.')
+      return { ...stamp, actualAt: actual(), category: request.category, note: content(request.note, 'what happened, what you did and how the patient responded', 2000) }
     case 'reconciliation':
       permitted(nurse || doctor)
       return { ...stamp, actualAt: actual(), medicine: content(request.medicine, 'medicine and strength'),
@@ -176,7 +182,7 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, coverKi
         note: content(request.note, 'reported regimen, source and verification or follow-up', 2000) }
     case 'addendum': {
       permitted(nurse || doctor)
-      const original = events.find((entry) => entry.id === request.targetId && ['observation', 'administration', 'reconciliation'].includes(entry.kind))
+      const original = events.find((entry) => entry.id === request.targetId && ['observation', 'administration', 'reconciliation', 'nursing-note'].includes(entry.kind))
       requireValue(original, 'Select a signed clinical entry.')
       return { ...stamp, targetId: original.id, note: content(request.note, 'the clarification or correction', 2000) }
     }

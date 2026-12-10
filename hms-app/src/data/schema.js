@@ -5,7 +5,7 @@
 // the router. Bump DB_VERSION and add an upgrade branch in db.js when changing.
 
 export const DB_NAME = 'dibia'
-export const DB_VERSION = 9
+export const DB_VERSION = 10
 
 // name → { keyPath, autoIncrement?, indexes: [{ name, keyPath, unique? }] }
 export const STORES = {
@@ -175,6 +175,15 @@ export const STORES = {
     ],
   },
 
+  // Theatre cases (Demo Hospital, browser-only for now). lib/surgery.js.
+  surgeries: {
+    keyPath: 'id',
+    indexes: [
+      { name: 'by_hospital', keyPath: 'hospitalId' },
+      { name: 'by_branch', keyPath: 'branchId' },
+      { name: 'by_patient', keyPath: 'patientId' },
+    ],
+  },
   diagnostic_orders: {
     keyPath: 'id',
     indexes: [

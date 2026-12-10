@@ -31,6 +31,7 @@ export const NAV = [
     items: [
       { to: 'doctor', label: 'Consultations', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, bottom: true },
       { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, wardRoles: ['doctor'] },
+      { to: 'theatre', label: 'Theatre', icon: 'activity', perm: [PERM.CLINICAL_WORKSPACE, PERM.BILLING_COLLECT] },
     ],
   },
   {

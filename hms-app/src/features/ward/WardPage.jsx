@@ -4,9 +4,9 @@ import ClinicalInbox from '@/features/doctor/ClinicalInbox'
 import { Button, EmptyState, Pill, usePageHeader } from '@/components'
 import { activeOrders } from '../../../../backend/src/ward-chart.js'
 import { useWard, useWardNotifications } from './useWard'
-import { authorAt, formatWAT, fromWAT, medicationRows } from './wardTiming'
+import { authorAt, formatWAT, fromWAT, medicationRows, shiftSummary } from './wardTiming'
 import { ActualTime, HandoverForm, Note, TakeDutyForm, WardField, WardForm } from './WardForms'
-import { COVER_LABELS } from '../../../../backend/src/ward-chart.js'
+import { COVER_LABELS, NURSING_NOTE_CATEGORIES } from '../../../../backend/src/ward-chart.js'
 import WardMedications from './WardMedications'
 import OutpatientTriage from '@/features/nursing/OutpatientTriage'
 import './ward.css'
@@ -145,6 +145,38 @@ function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled })
   </div>
 }
 
+// Ward nursing notes: everything that happened to the patient, signed and timed.
+function NursingNotes({ chart, clock, disabled, save }) {
+  const [category, setCategory] = useState('Patient condition')
+  const notes = chart.events.filter((entry) => entry.kind === 'nursing-note').sort((a, b) => b.actualAt.localeCompare(a.actualAt))
+  const duty = chart.events.findLast((entry) => entry.kind === 'duty')
+  const summary = shiftSummary(chart.events, duty?.start)
+  return <section className="ward-panel">
+    <h3>Nursing notes</h3>
+    {summary.length > 0 && <div className="ward-summary">
+      <strong>This shift so far (filled in from the chart)</strong>
+      <ul>{summary.map((line, index) => <li key={index}>{line}</li>)}</ul>
+      <Button size="sm" variant="quiet" onClick={() => navigator.clipboard?.writeText(summary.join('; '))}>Copy for handover</Button>
+    </div>}
+    {chart.current && <details className="ward-details" open={!notes.length}>
+      <summary>Write a nursing note</summary>
+      <WardForm title="Nursing note" blocked={disabled} submit="Sign note"
+        onSave={(values) => save({ ...values, category, kind: 'nursing-note', actualAt: fromWAT(values.actualAt) })}>
+        <div className="ward-note-cats" role="radiogroup" aria-label="What is the note about">
+          {NURSING_NOTE_CATEGORIES.map((item) => <button type="button" key={item} role="radio" aria-checked={category === item}
+            className={`filter-chip ${category === item ? 'active' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}
+        </div>
+        <ActualTime clock={clock} />
+        <Note label="What happened, what you did, and how the patient responded" />
+      </WardForm>
+    </details>}
+    {!notes.length && <p>No nursing notes yet.</p>}
+    {notes.map((entry) => <div className="ward-record" key={entry.id}>
+      <strong>{entry.category} · {formatWAT(entry.actualAt)}</strong><p>{entry.note}</p><small>{authorAt(entry)}</small>
+    </div>)}
+  </section>
+}
+
 function AdmissionChart({ chart, service, writer }) {
   const { user } = useAuth()
   const orders = useMemo(() => activeOrders(chart.events), [chart.events])
@@ -161,6 +193,7 @@ function AdmissionChart({ chart, service, writer }) {
     {clinical && <WardMedications chart={chart} orders={orders} clock={service.clock} disabled={writer.disabled} save={save}
       medicationEnabled={service.data.medicationEnabled} patientSupplyEnabled={service.data.patientSupplyEnabled} />}
     <Coverage chart={chart} disabled={writer.disabled} save={save} clock={service.clock} eligible={service.data.eligible} />
+    {clinical && <NursingNotes chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
     {clinical && <ClinicalRecords chart={chart} clock={service.clock} disabled={writer.disabled} save={save}
       patientSupplyEnabled={service.data.patientSupplyEnabled} />}
     {chart.access.nurse && user.hospitalId === 'hosp_demo' && <details className="ward-panel">
@@ -173,12 +206,12 @@ function AdmissionChart({ chart, service, writer }) {
         {entry.kind.replaceAll('-', ' ')} · {authorAt(entry)}{entry.actualAt && <> · actual {formatWAT(entry.actualAt)}</>}
         {entry.state && <> · {entry.state}</>}{entry.note && <> · {entry.note}</>}
       </li>)}</ul>
-      {chart.current && chart.events.some((entry) => ['observation', 'administration', 'reconciliation'].includes(entry.kind)) &&
+      {chart.current && chart.events.some((entry) => ['observation', 'administration', 'reconciliation', 'nursing-note'].includes(entry.kind)) &&
         <WardForm title="Add a signed clarification" blocked={writer.disabled} submit="Sign addendum"
           onSave={(values) => save({ ...values, kind: 'addendum' })}>
           <WardField label="Original clinical entry"><select name="targetId" required defaultValue="">
             <option value="">Select entry</option>
-            {chart.events.filter((entry) => ['observation', 'administration', 'reconciliation'].includes(entry.kind)).reverse().map((entry) =>
+            {chart.events.filter((entry) => ['observation', 'administration', 'reconciliation', 'nursing-note'].includes(entry.kind)).reverse().map((entry) =>
               <option key={entry.id} value={entry.id}>{entry.kind} · {formatWAT(entry.actualAt)} · {entry.author}</option>)}
           </select></WardField>
           <Note label="Clarification or correction for clinical review" />

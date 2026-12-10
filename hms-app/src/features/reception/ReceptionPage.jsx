@@ -467,7 +467,7 @@ export default function ReceptionPage() {
               <Button variant="primary" icon="userPlus" onClick={startNew}>
                 Register new patient
               </Button>
-              {config.directWalkIns && <Button variant="secondary" icon="activity" onClick={() => setWalkIn(true)}>
+              {config.directWalkIns && <Button variant="ghost" icon="activity" onClick={() => setWalkIn(true)}>
                 Walk-in for lab or pharmacy
               </Button>}
             </div>

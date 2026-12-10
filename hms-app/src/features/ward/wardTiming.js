@@ -62,3 +62,21 @@ export function prnNextTime(order, history, now) {
   const byDailyLimit = given.length >= order.maxDoses ? given[order.maxDoses - 1] + day : now
   return Math.max(byInterval, byDailyLimit)
 }
+
+// "This shift so far", built from what is already on the chart so the nurse
+// does not have to retype it for handover.
+export function shiftSummary(events = [], since) {
+  const from = Date.parse(since || 0) || 0
+  const inShift = events.filter((entry) => Date.parse(entry.actualAt || entry.enteredAt || 0) >= from)
+  const given = inShift.filter((entry) => entry.kind === 'administration')
+  const count = (outcome) => given.filter((entry) => entry.outcome === outcome).length
+  const notes = inShift.filter((entry) => entry.kind === 'nursing-note')
+  const lines = []
+  const obs = inShift.filter((entry) => entry.kind === 'observation')
+  if (obs.length) lines.push(`${obs.length} set${obs.length > 1 ? 's' : ''} of observations; last: ${obs.at(-1).values}`)
+  if (given.length) lines.push(`Medicines: ${count('given')} given${count('held') ? `, ${count('held')} held` : ''}${count('refused') ? `, ${count('refused')} refused` : ''}${count('omitted') ? `, ${count('omitted')} omitted` : ''}`)
+  const incidents = notes.filter((entry) => ['Incident or fall', 'Doctor informed'].includes(entry.category))
+  if (incidents.length) lines.push(`Needs attention: ${incidents.map((entry) => `${entry.category}: ${entry.note}`).join('; ')}`)
+  for (const entry of notes.filter((item) => !incidents.includes(item)).slice(-4)) lines.push(`${entry.category}: ${entry.note}`)
+  return lines
+}

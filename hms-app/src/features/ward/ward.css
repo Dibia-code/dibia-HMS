@@ -34,3 +34,7 @@
   .ward-worklist h2 { width: 100%; }
   .ward-patient-link { flex: 1 1 180px; }
 }
+
+.ward-summary { background: var(--surface-2, #f6f8f7); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.ward-summary ul { margin: 6px 0; padding-left: 18px; }
+.ward-note-cats { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
