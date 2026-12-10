@@ -574,15 +574,15 @@ export default function ReceptionPage() {
               <Field label="State of origin" htmlFor="stateOfOrigin" hint="Optional">
                 <Input id="stateOfOrigin" value={form.stateOfOrigin} onChange={set('stateOfOrigin')} />
               </Field>
-              <Field label="Tribe" htmlFor="tribe" hint="Optional">
+              {config.sensitiveDemographics && <Field label="Tribe" htmlFor="tribe" hint="Optional">
                 <Input id="tribe" value={form.tribe} onChange={set('tribe')} />
-              </Field>
+              </Field>}
               <Field label="Occupation" htmlFor="occupation" hint="Optional">
                 <Input id="occupation" value={form.occupation} onChange={set('occupation')} />
               </Field>
-              <Field label="Religion" htmlFor="religion" hint="Optional">
+              {config.sensitiveDemographics && <Field label="Religion" htmlFor="religion" hint="Optional">
                 <Input id="religion" value={form.religion} onChange={set('religion')} />
-              </Field>
+              </Field>}
               <Field label="Marital status" htmlFor="maritalStatus" hint="Optional">
                 <Select id="maritalStatus" value={form.maritalStatus} onChange={set('maritalStatus')}>
                   <option value="">Choose if provided</option>
@@ -629,7 +629,7 @@ export default function ReceptionPage() {
                   </div>
                   <div>{form.phone || 'No phone number'}</div>
                   <div className="text-muted">{form.address || 'No address'}</div>
-                  <div className="text-muted">{[form.stateOfOrigin && `State of origin: ${form.stateOfOrigin}`, form.tribe && `Tribe: ${form.tribe}`, form.occupation && `Occupation: ${form.occupation}`, form.religion && `Religion: ${form.religion}`, form.maritalStatus && `Marital status: ${form.maritalStatus}`].filter(Boolean).join(' · ') || 'No additional demographics recorded'}</div>
+                  <div className="text-muted">{[form.stateOfOrigin && `State of origin: ${form.stateOfOrigin}`, config.sensitiveDemographics && form.tribe && `Tribe: ${form.tribe}`, form.occupation && `Occupation: ${form.occupation}`, config.sensitiveDemographics && form.religion && `Religion: ${form.religion}`, form.maritalStatus && `Marital status: ${form.maritalStatus}`].filter(Boolean).join(' · ') || 'No additional demographics recorded'}</div>
                   {allergyItems.length > 0 && <div className="fw-600" style={{ color: 'var(--pill-interaction-fg)' }}>Allergies: {allergyItems.join(', ')}</div>}
                   <div className="text-muted">
                     {form.kinName ? `Next of kin: ${form.kinName}${form.kinPhone ? `, ${form.kinPhone}` : ''}` : form.kinPhone ? `Next of kin phone: ${form.kinPhone}` : 'No next of kin'}

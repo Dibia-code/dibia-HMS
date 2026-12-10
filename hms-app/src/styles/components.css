@@ -1152,3 +1152,10 @@ table.data tr.row-info { --row-status: var(--pharm); }
 @media (max-width: 1100px) { .mb-module { flex: 0 1 auto; } }
 .audit-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .audit-filters > * { min-width: 0; max-width: 100%; }
+
+/* Patient record: allergies first */
+.record-allergy { padding: 10px 12px; border-radius: var(--r-input); margin-bottom: 10px; font-size: 14px; }
+.record-allergy.has { background: var(--banner-fail-bg); color: var(--critical); }
+.record-allergy.none { background: var(--banner-ok-bg); }
+.record-allergy.unknown { background: var(--banner-warn-bg); }
+.record-subhead { margin: 16px 0 4px; font-size: 14px; }

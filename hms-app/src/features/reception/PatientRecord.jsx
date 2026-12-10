@@ -4,26 +4,31 @@ import { PERM } from '@/auth/permissions'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useRecordView } from '@/hooks/useRecordView'
+import { useHospital } from '@/hooks/useHospital'
+import { pastSurgeries } from '@/lib/surgery'
 import { Modal, Button, Input, Pill, useToast } from '@/components'
 import { ageFrom } from '@/lib/patients'
 import { patientAuditEntries } from '@/lib/audit'
 import { formatDateTime } from '@/lib/format'
 import { roleLabel } from '@/auth/roles'
 
+const listText = (v) => (Array.isArray(v) ? v.filter(Boolean).join(', ') : v || '')
 const FIELDS = [
+  { key: 'allergies', label: 'Known allergies', show: (p) => listText(p.allergies) },
+  { key: 'bloodGroup', label: 'Blood group', choice: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] },
+  { key: 'genotype', label: 'Genotype', choice: ['AA', 'AS', 'AC', 'SS', 'SC', 'CC'] },
   { key: 'dob', label: 'Date of birth', type: 'date', show: (p) => (p.dob ? `${p.dob}${ageFrom(p.dob) != null ? ` (${ageFrom(p.dob)} yrs)` : ''}` : '') },
-  { key: 'age', label: 'Age (years)', type: 'number', show: (p) => (p.age != null && p.age !== '' ? String(p.age) : (ageFrom(p.dob) != null ? String(ageFrom(p.dob)) : '')) },
-  { key: 'sex', label: 'Sex', choice: ['male', 'female'], show: (p) => (p.sex ? (p.sex === 'male' ? 'Male' : 'Female') : '') },
+  { key: 'age', label: 'Age (years)', type: 'number', fromDob: true, show: (p) => (p.age != null && p.age !== '' ? String(p.age) : (ageFrom(p.dob) != null ? String(ageFrom(p.dob)) : '')) },
+  { key: 'sex', label: 'Sex', choice: ['male', 'female'], choiceLabel: (c) => (c === 'male' ? 'Male' : 'Female'), show: (p) => (p.sex ? (p.sex === 'male' ? 'Male' : 'Female') : '') },
   { key: 'phone', label: 'Phone number', type: 'tel' },
   { key: 'address', label: 'Address' },
   { key: 'stateOfOrigin', label: 'State of origin' },
-  { key: 'tribe', label: 'Tribe' },
+  { key: 'tribe', label: 'Tribe', sensitive: true },
   { key: 'occupation', label: 'Occupation' },
-  { key: 'religion', label: 'Religion' },
+  { key: 'religion', label: 'Religion', sensitive: true },
   { key: 'maritalStatus', label: 'Marital status' },
   { key: 'kinName', label: 'Next of kin' },
   { key: 'kinPhone', label: 'Next of kin phone', type: 'tel' },
-  { key: 'allergies', label: 'Known allergies' },
 ]
 
 export default function PatientRecord({ patient, onClose }) {
@@ -35,6 +40,12 @@ export default function PatientRecord({ patient, onClose }) {
   const [tab, setTab] = useState('details')
   const [kind, setKind] = useState('all')
   const canAudit = can(PERM.AUDIT_VIEW)
+  const { config } = useHospital()
+  const { data: surgeries } = useLiveQuery(() => repo.list('surgeries').catch(() => []), [repo])
+  const operations = pastSurgeries(surgeries || [], patient.id)
+  const allergyText = listText(patient.allergies)
+  const noAllergy = /^(none|nil|nkda|no known( drug)? allergies?)$/i.test(allergyText.trim())
+  const fields = FIELDS.filter((f) => !f.sensitive || config.sensitiveDemographics)
   useRecordView({ recordType: 'patient', recordId: patient.id, patientId: patient.id, patientName: patient.fullName, label: 'patient record' })
   const { data: audit } = useLiveQuery(() => (canAudit && tab === 'access' ? repo.list('audit_log') : []), [repo, canAudit, tab])
   const { data: staff } = useLiveQuery(() => (canAudit && tab === 'access' ? repo.list('staff') : []), [repo, canAudit, tab])
@@ -51,7 +62,7 @@ export default function PatientRecord({ patient, onClose }) {
       toast.error('Enter an age between 0 and 130, or leave it blank.')
       return
     }
-    const nextValue = field.type === 'number' ? (value === '' ? null : Number(value)) : value.trim()
+    const nextValue = field.type === 'number' ? (value === '' ? null : Number(value)) : String(value).trim()
     const before = { [field.key]: patient[field.key] ?? '' }
     await repo.update('patients', patient.id, { [field.key]: nextValue })
     await repo.create('audit_log', { action: 'patient.updated', ref: patient.fullName, patientId: patient.id, kind: 'change', actorId: user.userId, at: new Date().toISOString(), before, after: { [field.key]: nextValue } })
@@ -80,8 +91,18 @@ export default function PatientRecord({ patient, onClose }) {
           <Pill tone={a.kind === 'view' ? 'info' : 'pending'} dot={false}>{a.kind === 'view' ? 'Viewed' : 'Changed'}</Pill>
         </div>)}
       </div> : <>
+      <div className={`record-allergy ${!allergyText ? 'unknown' : noAllergy ? 'none' : 'has'}`} role={allergyText && !noAllergy ? 'alert' : undefined}>
+        <strong>{!allergyText ? 'Allergies not recorded' : noAllergy ? 'No known allergies' : `▲ Allergies: ${allergyText}`}</strong>
+        {!allergyText && <span> · ask the patient and add them below</span>}
+      </div>
       <div className="text-muted mb-2">Patient ID {patient.dibiaId}. Tap Add on a flagged line to fill it in.</div>
-      {FIELDS.map((f) => {
+      {fields.map((f) => {
+        if (f.fromDob && patient.dob) return (
+          <div key={f.key} className="row-line">
+            <span className="grow"><span className="r-sub" style={{ fontWeight: 600 }}>{f.label}</span>
+              <span className="r-title" style={{ fontWeight: 500 }}>{ageFrom(patient.dob) ?? '-'} <span className="text-muted">· worked out from the date of birth</span></span></span>
+          </div>
+        )
         const shown = f.show ? f.show(patient) : patient[f.key]
         const empty = !shown
         return (
@@ -92,7 +113,7 @@ export default function PatientRecord({ patient, onClose }) {
               {editing === f.key ? (
                 f.choice ? (
                   <span className="row" style={{ gap: 8 }}>
-                    {f.choice.map((c) => <Button key={c} size="sm" variant={value === c ? 'primary' : 'ghost'} onClick={() => setValue(c)}>{c === 'male' ? 'Male' : 'Female'}</Button>)}
+                    {f.choice.map((c) => <Button key={c} size="sm" variant={value === c ? 'primary' : 'ghost'} onClick={() => setValue(c)}>{f.choiceLabel ? f.choiceLabel(c) : c}</Button>)}
                   </span>
                 ) : (
                   <Input id={`pr-${f.key}`} type={f.type || 'text'} min={f.type === 'number' ? 0 : undefined} max={f.type === 'number' ? 130 : undefined} step={f.type === 'number' ? 1 : undefined} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save(f)} />
@@ -107,11 +128,17 @@ export default function PatientRecord({ patient, onClose }) {
                 <Button size="sm" variant="quiet" onClick={() => setEditing(null)}>Cancel</Button>
               </>
             ) : (
-              <Button size="sm" variant={empty ? 'ghost' : 'quiet'} onClick={() => { setEditing(f.key); setValue(patient[f.key] || '') }}>{empty ? 'Add' : 'Edit'}</Button>
+              <Button size="sm" variant={empty ? 'ghost' : 'quiet'} onClick={() => { setEditing(f.key); setValue(f.key === 'allergies' ? allergyText : patient[f.key] || '') }}>{empty ? 'Add' : 'Edit'}</Button>
             )}
           </div>
         )
       })}
+      <h4 className="record-subhead">Past operations here</h4>
+      {!operations.length && <div className="empty-row">None recorded at this hospital.</div>}
+      {operations.map((o) => <div key={o.id} className="row-line">
+        <span className="grow"><span className="r-title">{o.procedure}</span>
+          <span className="r-sub">{o.date}{o.surgeon ? ` · ${o.surgeon}` : ''}{o.complications ? ` · Complications: ${o.complications}` : ''}</span></span>
+      </div>)}
       </>}
     </Modal>
   )

@@ -69,6 +69,8 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     // 'flexible' (default): doctors and nursing support may cover the ward when no RN is on duty.
     wardCover: source.wardCover === 'rn_only' ? 'rn_only' : 'flexible',
     directWalkIns: source.directWalkIns ?? true,
+    // Tribe and religion are sensitive personal data (NDPA 2023). Off unless the hospital needs them.
+    sensitiveDemographics: source.sensitiveDemographics ?? false,
     paymentMethods: { ...base.paymentMethods, ...(source.paymentMethods || {}) },
     receipt: { ...base.receipt, ...(source.receipt || {}) },
     offline: { ...base.offline, ...(source.offline || {}) },

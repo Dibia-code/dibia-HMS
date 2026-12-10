@@ -26,6 +26,7 @@ export default function HospitalSettings() {
       paymentMethods: config.paymentMethods,
       pharmacyCollectPayments: config.pharmacyCollectPayments,
       directWalkIns: config.directWalkIns,
+      sensitiveDemographics: config.sensitiveDemographics,
       windows: config.expiryWindows.join(', '),
       notifyLowStock: config.notifyLowStock,
       syncIntervalSec: String(config.offline.syncIntervalSec),
@@ -62,6 +63,7 @@ export default function HospitalSettings() {
         paymentMethods: f.paymentMethods,
         pharmacyCollectPayments: f.pharmacyCollectPayments,
         directWalkIns: f.directWalkIns,
+        sensitiveDemographics: f.sensitiveDemographics,
         expiryWindows: windows.sort((a, b) => a - b),
         notifyLowStock: f.notifyLowStock,
         offline: { syncIntervalSec: Math.max(5, Number(f.syncIntervalSec) || 15) },
@@ -99,6 +101,10 @@ export default function HospitalSettings() {
         <div className="toggle-row">
           <div><div className="tname">Reception can send walk-ins straight to the Lab or Pharmacy</div><div className="tsub">For patients who only want a test or drugs, with or without an outside doctor&apos;s request. They skip the consultation and the doctor&apos;s queue. Turn off to make every visit see a doctor here first.</div></div>
           <Switch checked={f.directWalkIns} disabled={!canManage} onChange={(value) => set('directWalkIns', value)} />
+        </div>
+        <div className="toggle-row">
+          <div><div className="tname">Record tribe and religion</div><div className="tsub">Sensitive personal data under the Nigeria Data Protection Act. Leave off unless your hospital needs it for care (for example diet or blood products). Values already saved stay saved.</div></div>
+          <Switch checked={!!f.sensitiveDemographics} disabled={!canManage} onChange={(value) => set('sensitiveDemographics', value)} />
         </div>
       </Card>
       <Card>
