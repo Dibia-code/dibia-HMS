@@ -25,3 +25,10 @@ test('access history filters by type and lists newest first', () => {
   assert.deepEqual(patientAuditEntries(entries, chinedu).map((e) => e.id), ['b', 'a'])
   assert.deepEqual(patientAuditEntries(entries, chinedu, 'view').map((e) => e.id), ['a'])
 })
+
+test('reception DOB check compares without needing the stored date shown', async () => {
+  const { dobMatches } = await import('../src/lib/patients.js')
+  assert.equal(dobMatches('1972-01-22', '1972-01-22'), true)
+  assert.equal(dobMatches('1972-01-22', '1972-02-22'), false)
+  assert.equal(dobMatches('', '1972-01-22'), false)
+})

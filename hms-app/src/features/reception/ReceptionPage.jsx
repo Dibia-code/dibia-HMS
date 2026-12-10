@@ -5,7 +5,7 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { useToast, usePageHeader, Button, Card, CardHead, Field, Input, Select, Pill, DataTable, Icon, Switch, Modal } from '@/components'
-import { searchPatients, findPossibleDuplicates, ageFrom } from '@/lib/patients'
+import { searchPatients, findPossibleDuplicates, ageFrom, dobMatches } from '@/lib/patients'
 import { STATUS_BY_KEY, routingDepartments, walkInService } from '@/lib/hospital'
 import { naira, relativeTime, formatDate } from '@/lib/format'
 import PatientRecord from './PatientRecord'
@@ -16,6 +16,28 @@ const EMPTY = {
   firstName: '', surname: '', otherNames: '', dob: '', age: '', sex: '', phone: '', stateOfOrigin: '', tribe: '', occupation: '', religion: '', maritalStatus: '', address: '', kinName: '', kinPhone: '', photo: '', allergies: [], symptoms: [],
 }
 const STEPS = ['Identity', 'Contact', 'Confirm']
+
+// Ask, don't show: the patient gives their date of birth and the app checks it.
+function IdentityCheck({ patient, confirmed, onConfirm }) {
+  const [dob, setDob] = useState('')
+  const [misses, setMisses] = useState(0)
+  const [noDob, setNoDob] = useState(false)
+  if (!patient.dob || noDob) return <label className="row mb-2">
+    <input type="checkbox" checked={confirmed} onChange={(event) => onConfirm(event.target.checked)} />
+    <span>I confirmed the patient’s full name and Dibia ID{noDob ? ' (patient could not give a date of birth)' : ''}.</span>
+  </label>
+  if (confirmed) return <p className="identity-ok mb-2">✓ Date of birth matches the record.</p>
+  return <div className="identity-check mb-2">
+    <Field label="Ask the patient: what is your date of birth?" htmlFor="id-dob" hint="Do not read it out to them. The record is checked, not shown."
+      error={misses ? (misses >= 3 ? 'Still does not match. Check you have the right patient, or confirm with the Dibia ID or card.' : 'Does not match the record. Ask again.') : undefined}>
+      <div className="row" style={{ gap: 8 }}>
+        <Input id="id-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+        <Button variant="ghost" disabled={!dob} onClick={() => { if (dobMatches(patient.dob, dob)) onConfirm(true); else setMisses((m) => m + 1) }}>Check</Button>
+      </div>
+    </Field>
+    <Button size="sm" variant="quiet" onClick={() => setNoDob(true)}>Patient does not know it · confirm with Dibia ID instead</Button>
+  </div>
+}
 
 function TokenInput({ id, value = [], onChange }) {
   const items = Array.isArray(value)
@@ -491,10 +513,7 @@ export default function ReceptionPage() {
               <Button variant="quiet" onClick={() => setExisting(null)}>Change</Button>
             </div>
           </Card>
-          <label className="row mb-2">
-            <input type="checkbox" checked={identityConfirmed} onChange={(event) => setIdentityConfirmed(event.target.checked)} />
-            <span>I confirmed the patient’s full name and Dibia ID or date of birth{existing.dob ? ` (${formatDate(existing.dob)})` : ''}.</span>
-          </label>
+          <IdentityCheck key={existing.id} patient={existing} confirmed={identityConfirmed} onConfirm={setIdentityConfirmed} />
           {confirmBlock}
           <Button variant="primary" size="lg" className={busy ? 'loading' : undefined} disabled={busy || !identityConfirmed} onClick={openVisit}>
             {busy ? '' : 'Confirm and open visit'}
