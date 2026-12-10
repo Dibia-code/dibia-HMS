@@ -45,8 +45,8 @@ export const NAV = [
     module: 'laboratory',
     label: 'Laboratory',
     items: [
-      { to: 'laboratory', label: 'Lab requests', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician', bottom: true },
-      { to: 'diagnostics', label: 'Diagnostics and results', icon: 'activity', perm: PERM.DASHBOARD_VIEW },
+      { to: 'diagnostics', label: 'Lab worklist', icon: 'activity', perm: PERM.DASHBOARD_VIEW, bottom: true },
+      { to: 'laboratory', label: 'Quick lab notes', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician' },
     ],
   },
   {

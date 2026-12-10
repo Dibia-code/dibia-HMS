@@ -7,7 +7,7 @@ export const DEMO_ROLES = [
   { id: 'st_h_nurse', label: 'Nurse', email: 'nursing@demohospital.ng', note: 'Open the shift worklist, shared ward chart and medication rounds', route: 'nursing' },
   { id: 'st_h_nurse_relief', label: 'Incoming nurse', email: 'relief@demohospital.ng', note: 'Accept an offered handover and take over the patient worklist', route: 'nursing' },
   { id: 'st_h_chew', label: 'CHEW / nursing support', email: 'chew@demohospital.ng', note: 'Triage outpatients and cover the ward under a supervising doctor when no RN is on duty', route: 'nursing' },
-  { id: 'st_h_lab', label: 'Laboratory Technician', email: 'lab@demohospital.ng', note: 'Receive investigation orders and record results', route: 'laboratory' },
+  { id: 'st_h_lab', label: 'Laboratory Technician', email: 'lab@demohospital.ng', note: 'Take walk-in and doctor requests, collect specimens, enter results', route: 'diagnostics' },
   { id: 'st_h_doctor', label: 'Doctor', email: 'doctor@demohospital.ng', note: 'Review patients and clinical work', route: 'doctor' },
 ]
 
@@ -20,7 +20,7 @@ export const DEMO_TOUR = [
   { title: 'Follow a patient through the queue', detail: 'Review patient flow between reception, clinical care and other departments.', role: 'st_h_recep', route: 'queue', action: 'Open queue' },
   { title: 'Record vitals and hand over', detail: 'As the nurse, record vitals for an outpatient under Outpatient triage and hand them over to the doctor.', role: 'st_h_nurse', route: 'nursing', action: 'Open nursing' },
   { title: 'Run a consultation', detail: 'Open the handed-over patient, write the consultation note, order an investigation or prescription, then sign and send the patient on.', role: 'st_h_doctor', route: 'doctor', action: 'Open consultations' },
-  { title: 'Release a lab result', detail: 'As the lab scientist, release the result. The doctor sees it on the same encounter.', role: 'st_h_lab', route: 'laboratory', action: 'Open laboratory' },
+  { title: 'Release a lab result', detail: 'As the lab scientist, release the result. The doctor sees it on the same encounter.', role: 'st_h_lab', route: 'diagnostics', action: 'Open lab worklist' },
   { title: 'Manage medicine stock', detail: 'Review the sample medicines and inventory levels.', role: 'st_h_pharm', route: 'inventory', action: 'Open inventory' },
   { title: 'Dispense a prescription', detail: 'Open the pharmacy dispensing workflow and review pending prescriptions.', role: 'st_h_pharm', route: 'dispensing', action: 'Open dispensing' },
   { title: 'Review bills and payments', detail: 'Use the cashier workspace to review bills and sample payment records.', role: 'st_h_cash', route: 'cashier', action: 'Open cashier' },

@@ -5,6 +5,7 @@ import { defaultHospitalConfig } from '@/lib/hospital'
 import { hashPin } from '@/lib/pin'
 import { withTaxClass } from '@/lib/tax'
 import { LocalRepository } from './repository'
+import { diagnosticServices } from '@/lib/diagnostics'
 
 
 const iso = (d) => d.toISOString()
@@ -403,5 +404,91 @@ export async function ensureClinicalDemoSeed() {
   if (visit?.hospitalId === HOSPITAL_ID && !visit.vitals) {
     await visits.put({ ...visit, vitals: { at: now, bloodPressure: '124/78', pulse: '76', temperature: '36.7', oxygen: '99' } })
   }
+  await tx.done
+}
+
+// Sample laboratory work so the worklist is not empty on first visit: an
+// outside patient with a released malaria film and a pending FBC, and an
+// antenatal urinalysis waiting for results. Seeded once per browser.
+export async function ensureDiagnosticsDemoSeed() {
+  const service = (id) => diagnosticServices.find((s) => s.id === id)
+  const db = await getDB()
+  const tx = db.transaction(['hospitals', 'patients', 'visits', 'diagnostic_orders'], 'readwrite')
+  const hospitals = tx.objectStore('hospitals')
+  const hospital = await hospitals.get(HOSPITAL_ID)
+  if (!hospital || hospital.demoLabSeeded) { await tx.done; return }
+  const patients = tx.objectStore('patients')
+  const visits = tx.objectStore('visits')
+  const orders = tx.objectStore('diagnostic_orders')
+  const lab = { by: 'st_h_lab', name: 'Tari Adebayo' }
+  const admin = { by: 'st_h_admin', name: 'Hospital Admin' }
+  const charge = (id, s, at, doctor = {}) => ({
+    id, diagnosticOrderId: id, serviceId: s.id, type: 'diagnostics', label: s.name, department: s.area, source: 'diagnostics',
+    qty: 1, unitPrice: s.priceKobo / 100, taxClass: 'zero_rated', doctorId: doctor.id || null, doctorName: doctor.name || null, at,
+  })
+  const order = (id, visit, s, extra) => ({
+    id, hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, visitId: visit.id, patientId: visit.patientId,
+    patientName: visit.patientName, dibiaId: visit.dibiaId, visitNo: visit.visitNo, admissionId: null, admittedAt: null,
+    encounterId: null, service: s, location: 'Shared Diagnostics desk', releases: [], revision: 1, ...extra,
+  })
+
+  if (!await patients.get('pt_lab_walkin')) {
+    await patients.add({ id: 'pt_lab_walkin', hospitalId: HOSPITAL_ID, dibiaId: 'DBA-LAB1-W8KQ', fullName: 'Chiamaka Obi',
+      sex: 'female', dob: '1993-02-14', phone: '0809 552 7710', lightRecord: true, registeredAt: 'laboratory', createdAt: hoursAgo(1.5), updatedAt: hoursAgo(1.5) })
+  }
+  const mp = service('mp')
+  const fbc = service('fbc')
+  const urine = service('urine')
+  const walkAt = hoursAgo(1.5)
+  const walkIn = {
+    id: 'vi_lab_walkin', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, patientId: 'pt_lab_walkin', patientName: 'Chiamaka Obi',
+    dibiaId: 'DBA-LAB1-W8KQ', visitNo: 'V-DEMO-LAB1', status: 'at_cashier', type: 'outpatient', labOnly: true, source: 'external',
+    route: { department: 'Laboratory' }, referrer: { clinician: 'Dr. A. Nwosu', facility: 'St. Luke Clinic, Aba', phone: '' },
+    charges: [charge('lab_seed_mp', mp, walkAt), charge('lab_seed_fbc', fbc, walkAt)],
+    openedBy: 'st_h_lab', openedAt: walkAt, createdAt: walkAt, updatedAt: walkAt,
+  }
+  if (!await visits.get(walkIn.id)) await visits.add(walkIn)
+  const referred = {
+    source: 'external', clinicianId: null, clinicianName: null, referrer: walkIn.referrer,
+    question: 'Fever and headache for 3 days, body weakness. Referred for MP and FBC.', diagnosis: 'Malaria; rule out sepsis',
+  }
+  const mpReport = { values: {
+    'Malaria parasite': { value: 'Seen', unit: '', range: 'Not seen', flag: 'Abnormal' },
+    Species: { value: 'P. falciparum', unit: '', range: 'Not applicable', flag: 'Abnormal' },
+    Density: { value: '++ (11–100 per 100 fields)', unit: '', range: 'Not applicable', flag: 'Abnormal' },
+  }, comment: 'Asexual forms of P. falciparum seen on thick film.' }
+  const signedAt = hoursAgo(0.7)
+  if (!await orders.get('lab_seed_mp')) {
+    await orders.add(order('lab_seed_mp', walkIn, mp, {
+      ...referred, urgency: 'urgent', status: 'released', revision: 8, specimenId: 'a1c3e5f7-mp', accessionId: 'a1c3e5f7-mp',
+      requestedSpecimen: 'Thick and thin blood film', requestDetails: { specimen: 'Thick and thin blood film', antimalarials: 'None' },
+      report: mpReport, signature: { name: admin.name, by: admin.by, at: signedAt },
+      releases: [{ report: mpReport, signature: { name: admin.name, by: admin.by, at: signedAt }, releasedAt: signedAt, releasedBy: admin.by }],
+      createdAt: walkAt, updatedAt: signedAt,
+      history: [{ action: 'ordered', ...lab, at: walkAt }, { action: 'collect', ...lab, at: hoursAgo(1.4) }, { action: 'receive', ...lab, at: hoursAgo(1.3) },
+        { action: 'complete', ...lab, at: hoursAgo(1) }, { action: 'review', ...lab, at: hoursAgo(0.9) }, { action: 'sign', ...admin, at: signedAt }, { action: 'release', ...admin, at: signedAt }],
+    }))
+  }
+  if (!await orders.get('lab_seed_fbc')) {
+    await orders.add(order('lab_seed_fbc', walkIn, fbc, {
+      ...referred, urgency: 'routine', status: 'ordered', requestedSpecimen: 'EDTA whole blood',
+      requestDetails: { specimen: 'EDTA whole blood', transfusion: 'No' }, createdAt: walkAt, updatedAt: walkAt,
+      history: [{ action: 'ordered', ...lab, at: walkAt }],
+    }))
+  }
+  const anc = await visits.get('vi_2')
+  if (anc && !await orders.get('lab_seed_urine')) {
+    const at = hoursAgo(1.2)
+    await visits.put({ ...anc, charges: [...(anc.charges || []), charge('lab_seed_urine', urine, at, { id: 'st_h_doctor_bassey', name: 'Dr. Bassey' })] })
+    await orders.add(order('lab_seed_urine', anc, urine, {
+      source: 'clinical', clinicianId: 'st_h_doctor_bassey', clinicianName: 'Dr. Bassey', referrer: null,
+      question: '28 weeks pregnant, mild ankle swelling, BP 138/88. Check for proteinuria.', diagnosis: 'Rule out pre-eclampsia',
+      urgency: 'routine', status: 'received', revision: 3, specimenId: 'b2d4f6a8-ua', accessionId: 'b2d4f6a8-ua',
+      requestedSpecimen: 'Midstream, clean catch', requestDetails: { specimen: 'Midstream, clean catch' },
+      createdAt: at, updatedAt: hoursAgo(0.8),
+      history: [{ action: 'ordered', by: 'st_h_doctor_bassey', name: 'Dr. Bassey', at }, { action: 'collect', ...lab, at: hoursAgo(1) }, { action: 'receive', ...lab, at: hoursAgo(0.8) }],
+    }))
+  }
+  await hospitals.put({ ...hospital, demoLabSeeded: true })
   await tx.done
 }

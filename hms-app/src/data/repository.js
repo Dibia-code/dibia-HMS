@@ -1,4 +1,5 @@
 import { advanceDiagnostic, diagnosticServices } from '@/lib/diagnostics'
+import { missingRequestDetails } from '@/lib/labForms'
 import { getDB } from './db'
 import { STORES } from './schema'
 import { uuid } from '@/lib/id'
@@ -1198,7 +1199,35 @@ export class LocalRepository {
     emitChange(['diagnostic_services'])
   }
 
-  async orderDiagnostic({ id, visitId, serviceId, actor, urgency, question, diagnosis = '', specimen = '', source }) {
+  // A patient who comes to the lab without seeing a doctor here: a light record
+  // and a lab-only visit that goes to the cashier, like a pharmacy walk-in.
+  async registerLabWalkIn({ patient, referrer = {}, actor }) {
+    this._checkDiagnosticScope(actor)
+    if (!actor.roles.some((role) => ['facility_admin', 'laboratory_technician', 'receptionist'].includes(role))) {
+      throw new Error('Laboratory intake permission required.')
+    }
+    const fullName = patient.fullName?.trim()
+    if (!fullName || fullName.length < 3) throw new Error("Enter the patient's full name.")
+    if (!['male', 'female'].includes(patient.sex)) throw new Error("Select the patient's sex. Reference ranges depend on it.")
+    if (!patient.id && !patient.dob && !patient.age) throw new Error('Enter a date of birth or an age in years.')
+    const source = referrer.facility?.trim() || referrer.clinician?.trim() ? 'external' : 'walk-in'
+    const base = patient.id ? patient : {
+      fullName, sex: patient.sex, phone: patient.phone?.trim() || '',
+      dob: patient.dob || '', ageAtRegistration: patient.dob ? null : Number(patient.age) || null,
+      lightRecord: true, registeredAt: 'laboratory',
+    }
+    return this.registerPatient({
+      patient: base,
+      visit: {
+        status: 'at_cashier', type: 'outpatient', labOnly: true, source,
+        route: { department: 'Laboratory' },
+        referrer: { clinician: referrer.clinician?.trim() || '', facility: referrer.facility?.trim() || '', phone: referrer.phone?.trim() || '' },
+      },
+      actorId: actor.userId,
+    })
+  }
+
+  async orderDiagnostic({ id, visitId, serviceId, actor, urgency, question, diagnosis = '', specimen = '', source, details = {}, referrer = null }) {
     this._checkDiagnosticScope(actor)
     const clinician = actor.roles.includes('doctor')
     const intake = actor.roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role))
@@ -1227,8 +1256,13 @@ export class LocalRepository {
       return existing
     }
     const configured = await tx.objectStore('diagnostic_services').get(`${this.hospitalId}:${serviceId}`)
-    const service = configured ? { ...configured, id: serviceId } : diagnosticServices.find((item) => item.id === serviceId)
+    const base = diagnosticServices.find((item) => item.id === serviceId)
+    const service = configured ? { ...base, ...configured, id: serviceId } : base
     if (!service || service.active === false) throw new Error('This service is unavailable. Choose an active service.')
+    const missing = missingRequestDetails(service, details)
+    if (missing.length) throw new Error(`Complete the request form: ${missing.join(', ')}.`)
+    const cleanDetails = Object.fromEntries(Object.entries(details).map(([key, value]) => [key, String(value ?? '').trim().slice(0, 500)]).filter(([, value]) => value))
+    const ref = referrer || visit.referrer || null
 
     const at = new Date().toISOString()
     const order = {
@@ -1239,7 +1273,9 @@ export class LocalRepository {
       clinicianId: source === 'clinical' ? actor.userId : null,
       clinicianName: source === 'clinical' ? actor.name : null,
       urgency, question: question.trim(), diagnosis: diagnosis.trim().slice(0, 240),
-      requestedSpecimen: service.kind === 'specimen' ? specimen.trim().slice(0, 160) : '',
+      requestedSpecimen: service.kind !== 'study' ? (cleanDetails.specimen || specimen.trim()).slice(0, 160) : '',
+      requestDetails: cleanDetails,
+      referrer: ref && (ref.clinician || ref.facility) ? { clinician: ref.clinician || '', facility: ref.facility || '', phone: ref.phone || '' } : null,
       status: 'ordered', revision: 1,
       createdAt: at, updatedAt: at, releases: [], history: [{ action: 'ordered', by: actor.userId, name: actor.name, at }],
     }
