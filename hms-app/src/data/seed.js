@@ -1,11 +1,13 @@
 import { getDB } from './db'
 import { TENANT_STORES } from './schema'
 import { ROLE } from '@/auth/roles'
-import { defaultHospitalConfig } from '@/lib/hospital'
+import { defaultHospitalConfig, hospitalConfig } from '@/lib/hospital'
 import { hashPin } from '@/lib/pin'
 import { withTaxClass } from '@/lib/tax'
 import { LocalRepository } from './repository'
 import { diagnosticServices } from '@/lib/diagnostics'
+import { PRE_OP_CHECKS as PRE, WHO_CHECKS as WHO } from '@/lib/surgery'
+import { computeBill } from '@/lib/billing'
 
 
 const iso = (d) => d.toISOString()
@@ -490,5 +492,221 @@ export async function ensureDiagnosticsDemoSeed() {
     }))
   }
   await hospitals.put({ ...hospital, demoLabSeeded: true })
+  await tx.done
+}
+
+// Showcase data so no screen looks empty in a demo: two weeks of past visits and payments
+// (dashboard charts, reports, bills), operations at every theatre stage, more ward patients
+// with charts (vitals, notes, assessment, care plan, partograph) and released lab results.
+// All names are fictional. Seeded once per browser (flag demoShowcaseSeeded).
+export async function ensureShowcaseDemoSeed() {
+  const db = await getDB()
+  const stores = ['hospitals', 'patients', 'visits', 'payments', 'surgeries', 'diagnostic_orders', 'audit_log']
+  const tx = db.transaction(stores, 'readwrite')
+  const hospitals = tx.objectStore('hospitals')
+  const hospital = await hospitals.get(HOSPITAL_ID)
+  if (!hospital || hospital.demoShowcaseSeeded) { await tx.done; return }
+  const P = HOSPITAL_ID
+  const B = HOSP_BRANCH
+  const H = 3_600_000
+  const now = Date.now()
+  const at = (hoursBack) => new Date(now - hoursBack * H).toISOString()
+  const put = async (store, row) => { if (!(await tx.objectStore(store).get(row.id))) await tx.objectStore(store).put(row) }
+  // Small fixed pseudo-random sequence so every browser gets the same picture.
+  let seed = 7
+  const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 }
+  const pick = (list) => list[Math.floor(rand() * list.length)]
+
+  // ---- patients
+  const person = (id, dibiaId, fullName, dob, sex, extra = {}) => ({ id, hospitalId: P, dibiaId, fullName, dob, sex, phone: `080${String(30000000 + Math.floor(rand() * 9000000))}`, address: pick(['Ngwa Road, Aba', 'Faulks Road, Aba', 'Aba Owerri Road, Aba', 'Port Harcourt Road, Aba', 'Umuola, Aba']), createdAt: at(24 * 20), updatedAt: at(24 * 20), ...extra })
+  const people = [
+    person('pt_sc_kelechi', 'DBA-SC01-KA7Q', 'Kelechi Amadi', '1983-03-17', 'male', { bloodGroup: 'O+', genotype: 'AA', allergies: 'No known allergies' }),
+    person('pt_sc_funmi', 'DBA-SC02-FA3M', 'Funmilayo Adeyemi', '1996-08-02', 'female', { bloodGroup: 'A+', genotype: 'AS', allergies: 'No known allergies' }),
+    person('pt_sc_garba', 'DBA-SC03-IG5T', 'Ibrahim Garba', '1958-12-01', 'male', { bloodGroup: 'B+', genotype: 'AA', allergies: 'Sulfonamides' }),
+    person('pt_sc_grace', 'DBA-SC04-GO2P', 'Grace Okoro', '1985-05-09', 'female', { bloodGroup: 'O-', genotype: 'AA', allergies: 'No known allergies' }),
+    person('pt_sc_samuel', 'DBA-SC05-SE8L', 'Samuel Etim', '1999-10-21', 'male', { bloodGroup: 'O+', genotype: 'AS', allergies: 'No known allergies' }),
+    person('pt_sc_uche', 'DBA-SC06-UN4W', 'Uchenna Nwosu', '1961-07-14', 'male', { bloodGroup: 'A+', genotype: 'AA', allergies: 'No known allergies' }),
+    person('pt_sc_halima', 'DBA-SC07-HY9D', 'Halima Yusuf', '2019-01-30', 'female', { bloodGroup: 'B+', genotype: 'AS', allergies: 'No known allergies', kinName: 'Aisha Yusuf' }),
+    person('pt_sc_ngozi', 'DBA-SC08-NE6R', 'Ngozika Eze', '1979-04-11', 'female', { bloodGroup: 'AB+', genotype: 'AA', allergies: 'No known allergies' }),
+  ]
+  const crowd = ['Obinna Chukwu', 'Ada Nwankwo', 'Tunde Bakare', 'Chioma Nnaji', 'Emmanuel Udo', 'Patience Okon', 'Yakubu Sani', 'Ifeanyi Ude', 'Rita Onyema', 'Victor Ekpo', 'Joy Agu', 'Peter Obi-Nnadi']
+    .map((name, i) => person(`pt_sc_c${i}`, `DBA-SC${String(10 + i)}-C${i}X`, name, `${1960 + i * 4}-0${(i % 9) + 1}-1${i % 9}`, i % 2 ? 'female' : 'male'))
+  for (const p of [...people, ...crowd]) await put('patients', p)
+
+  // ---- two weeks of past outpatient visits, each paid
+  const depts = [['General outpatient', 3000, 'Dr. Okafor'], ['Antenatal', 5000, 'Dr. Bassey'], ['Paediatrics', 4000, 'Dr. Bassey'], ['Surgery clinic', 5000, 'Dr. Okafor']]
+  const drugs = [['Artemether-Lumefantrine', 1200], ['Paracetamol 500mg', 90], ['Amoxicillin 500mg', 240], ['ORS Sachets', 70], ['Diclofenac 50mg', 120]]
+  let n = 100
+  const pastVisits = []
+  for (let day = 13; day >= 1; day -= 1) {
+    const count = 4 + Math.floor(rand() * 6) + (day % 7 === 1 ? 3 : 0)
+    for (let k = 0; k < count; k += 1) {
+      n += 1
+      const p = pick([...crowd, ...people.slice(0, 6)])
+      const [dept, fee, doctor] = pick(depts)
+      const [drug, price] = pick(drugs)
+      const qty = drug.startsWith('Para') ? 10 : drug.startsWith('ORS') ? 6 : 1
+      const opened = at(day * 24 - 8 - rand() * 8)
+      const charges = [
+        { id: `ch_sc_${n}a`, type: 'consultation', label: `Consultation, ${dept}`, qty: 1, unitPrice: fee, at: opened },
+        { id: `ch_sc_${n}b`, type: 'pharmacy', label: drug, qty, unitPrice: price, at: opened },
+      ]
+      const visit = { id: `vi_sc_${n}`, hospitalId: P, branchId: B, type: 'outpatient', openedBy: 'st_h_recep', visitNo: `V-DEMO-${String(n).padStart(4, '0')}`,
+        patientId: p.id, patientName: p.fullName, dibiaId: p.dibiaId, status: 'closed', closedReason: 'discharged', route: { department: dept, doctor }, hmo: null,
+        charges, openedAt: opened, createdAt: opened, updatedAt: opened }
+      pastVisits.push(visit)
+      // Pay the bill exactly as Cashier would see it (levy and VAT included), so it settles.
+      const bill = computeBill(visit, hospitalConfig(hospital))
+      const total = bill.total
+      await put('visits', visit)
+      const method = pick(['cash', 'cash', 'pos', 'transfer'])
+      const paidAt = new Date(Date.parse(opened) + 2 * H).toISOString()
+      await put('payments', { id: `pay_sc_${n}`, receiptNo: `RCP-SC${n}`, type: 'payment', visitId: visit.id, visitNo: visit.visitNo, patientId: p.id, patientName: p.fullName, dibiaId: p.dibiaId,
+        hospitalId: P, branchId: B, methods: [{ method, amount: total, ...(method === 'transfer' ? { confirmed: true, confirmedAt: paidAt } : {}) }], amount: total,
+        lines: bill.lines,
+        totals: { subtotal: bill.subtotal, vat: bill.vat, total }, cashierId: 'st_h_cash', cashierName: 'Bola Adeyemi', note: '', createdAt: paidAt, updatedAt: paidAt })
+    }
+  }
+
+  // ---- released lab results over the fortnight (turnaround chart, worklist history)
+  const svc = (id) => diagnosticServices.find((s) => s.id === id)
+  const lab = { by: 'st_h_lab', name: 'Tari Adebayo' }
+  const reports = {
+    mp: (pos) => ({ values: { 'Malaria parasite': { value: pos ? 'Seen' : 'Not seen', unit: '', range: 'Not seen', flag: pos ? 'Abnormal' : '' } }, comment: pos ? 'P. falciparum seen.' : 'No parasites seen.' }),
+    cp_glucose_random: () => { const v = (4.2 + rand() * 4).toFixed(1); return { values: { 'Glucose (random)': { value: v, unit: 'mmol/L', range: '3.6–6.7', flag: Number(v) > 6.7 ? 'H' : '' } }, comment: '' } },
+  }
+  let li = 0
+  for (const visit of pastVisits.filter((_, i) => i % 3 === 0)) {
+    const id = pick(['mp', 'mp', 'cp_glucose_random'])
+    const s = svc(id)
+    if (!s) continue
+    li += 1
+    const ordered = Date.parse(visit.openedAt) + 0.3 * H
+    const released = ordered + (35 + rand() * 120) * 60000
+    const report = reports[id](rand() > 0.5)
+    const sig = { name: 'Tari Adebayo', by: 'st_h_lab', at: new Date(released).toISOString() }
+    const o = new Date(ordered).toISOString()
+    await put('diagnostic_orders', { id: `lab_sc_${li}`, hospitalId: P, branchId: B, visitId: visit.id, patientId: visit.patientId, patientName: visit.patientName, dibiaId: visit.dibiaId,
+      visitNo: visit.visitNo, admissionId: null, admittedAt: null, encounterId: null, service: s, location: 'Shared Diagnostics desk', source: 'clinical',
+      clinicianId: 'st_h_doctor', clinicianName: visit.route.doctor, referrer: null, question: 'Fever, rule out malaria', diagnosis: 'Febrile illness', urgency: 'routine',
+      status: 'released', revision: 8, specimenId: `sc-${li}`, accessionId: `sc-${li}`, report, signature: sig,
+      releases: [{ report, signature: sig, releasedAt: sig.at, releasedBy: 'st_h_lab' }], createdAt: o, updatedAt: sig.at,
+      history: [{ action: 'ordered', by: 'st_h_doctor', name: visit.route.doctor, at: o }, { action: 'collect', ...lab, at: o }, { action: 'complete', ...lab, at: sig.at }, { action: 'release', ...lab, at: sig.at }] })
+  }
+
+  // ---- current admissions with ward charts
+  const ev = (id, kind, hoursBack, actor, body) => ({ id, kind, actorId: actor.id, author: actor.name, authorRole: actor.role, enteredAt: at(hoursBack), actualAt: at(hoursBack), ...body })
+  const amina = { id: 'st_h_nurse', name: 'Nurse Amina Bello', role: 'Registered nurse' }
+  const ifeoma = { id: 'st_h_nurse_relief', name: 'Nurse Ifeoma Eze', role: 'Registered nurse' }
+  const duty = (id, ward, staff) => ({ id, kind: 'duty', ward, author: 'Ward lead roster', staffId: staff.id, start: at(3), enteredAt: at(3), end: at(-21) })
+  const vit = (id, hoursBack, actor, v) => ev(id, 'observation', hoursBack, actor, { values: `Temp ${v.temperature} °C · Pulse ${v.pulse}/min · Resp ${v.respiratoryRate}/min · BP ${v.systolic}/${v.diastolic} mmHg · SpO₂ ${v.oxygen}%${v.pain != null ? ` · Pain ${v.pain}/10` : ''}`, vitals: v })
+  const admit = (id, p, ward, bed, hoursBack, doctorId, doctor, events, extra = {}) => ({
+    id, hospitalId: P, branchId: B, patientId: p.id, patientName: p.fullName, dibiaId: p.dibiaId, visitNo: `V-DEMO-${id.slice(-4).toUpperCase()}`,
+    status: 'with_doctor', type: 'inpatient', charges: [],
+    route: { doctorId, doctor }, admission: { ward, bed, admittedAt: at(hoursBack) }, openedAt: at(hoursBack), createdAt: at(hoursBack), updatedAt: at(1), demoWardEvents: events, ...extra,
+  })
+  const [kelechi, funmi, garba, grace, samuel, uche, halima, ngozi] = people
+
+  const kelechiEvents = [
+    duty('sc-duty-k', 'Surgical Ward', ifeoma),
+    ev('sc-ass-k', 'assessment', 70, ifeoma, { sections: { arrival: 'Arrived from recovery by trolley, drowsy but rousable.', skin: 'Dressing over right iliac fossa dry and intact.', elimination: 'Passed urine 6 h post-op.', activity: 'Mobilising with help from day 1.', diagnoses: 'Acute pain related to surgical wound; risk of infection.' } }),
+    ev('sc-cp-k', 'care-plan', 69, ifeoma, { diagnosis: 'Acute pain related to surgical incision', objectives: 'Pain score 3/10 or less within 48 hours', orders: 'Analgesia as charted; reposition 2-hourly; check wound each shift; encourage early walking.' }),
+    vit('sc-v-k1', 66, ifeoma, { temperature: 37.9, pulse: 104, respiratoryRate: 22, systolic: 128, diastolic: 82, oxygen: 96, pain: 7 }),
+    vit('sc-v-k2', 50, ifeoma, { temperature: 37.6, pulse: 96, respiratoryRate: 20, systolic: 124, diastolic: 80, oxygen: 97, pain: 5 }),
+    vit('sc-v-k3', 34, amina, { temperature: 37.2, pulse: 88, respiratoryRate: 18, systolic: 122, diastolic: 78, oxygen: 98, pain: 4 }),
+    vit('sc-v-k4', 18, amina, { temperature: 36.9, pulse: 82, respiratoryRate: 18, systolic: 120, diastolic: 76, oxygen: 98, pain: 3 }),
+    vit('sc-v-k5', 2, ifeoma, { temperature: 36.8, pulse: 78, respiratoryRate: 16, systolic: 118, diastolic: 74, oxygen: 99, pain: 2 }),
+    ev('sc-n-k1', 'nursing-note', 20, amina, { category: 'Wound or dressing', note: 'Wound inspected, clean and dry, no discharge. Dressing left intact.' }),
+    ev('sc-n-k2', 'nursing-note', 2, ifeoma, { category: 'Patient condition', note: 'Tolerating soft diet, walked to the toilet unaided. Pain controlled with oral analgesia.' }),
+  ]
+  const funmiEvents = [
+    duty('sc-duty-f', 'Maternity Ward', amina),
+    ev('sc-ass-f', 'assessment', 7, amina, { sections: { arrival: 'Walked in with husband, contractions since early morning.', inspection: 'G2P1, term pregnancy, cephalic.', diagnoses: 'Labour in progress; anxiety about delivery.' } }),
+    ev('sc-p-f1', 'partograph', 6, amina, { reading: { fhr: 140, cervix: 4, descent: 4, contractions: 2, contractionSeconds: 30, pulse: 84, systolic: 118, diastolic: 76, temperature: 36.8, liquor: 'I (intact)' }, start: { gravida: 2, para: 1, membranesRupturedAt: null } }),
+    ev('sc-p-f2', 'partograph', 4, amina, { reading: { fhr: 136, cervix: 6, descent: 3, contractions: 3, contractionSeconds: 40, pulse: 88, liquor: 'C (clear)', moulding: '0' } }),
+    ev('sc-p-f3', 'partograph', 2, amina, { reading: { fhr: 132, cervix: 7, descent: 3, contractions: 4, contractionSeconds: 45, pulse: 90, systolic: 122, diastolic: 80 } }),
+    ev('sc-p-f4', 'partograph', 0.5, amina, { reading: { fhr: 128, cervix: 8, descent: 2, contractions: 4, contractionSeconds: 50, pulse: 92 } }),
+  ]
+  const halimaEvents = [
+    vit('sc-v-h1', 30, amina, { temperature: 39.4, pulse: 140, respiratoryRate: 34, systolic: 95, diastolic: 60, oxygen: 95 }),
+    vit('sc-v-h2', 20, amina, { temperature: 38.6, pulse: 128, respiratoryRate: 30, systolic: 96, diastolic: 60, oxygen: 96 }),
+    vit('sc-v-h3', 8, amina, { temperature: 37.5, pulse: 112, respiratoryRate: 26, systolic: 98, diastolic: 62, oxygen: 98 }),
+    ev('sc-n-h1', 'nursing-note', 8, amina, { category: 'Family and communication', note: 'Mother updated on progress. Child taking oral fluids and playing.' }),
+  ]
+  const ngoziEvents = [
+    duty('sc-duty-n', 'Medical Ward', amina),
+    vit('sc-v-n1', 40, amina, { temperature: 36.9, pulse: 92, respiratoryRate: 20, systolic: 178, diastolic: 104, oxygen: 97 }),
+    vit('sc-v-n2', 24, amina, { temperature: 36.7, pulse: 86, respiratoryRate: 18, systolic: 156, diastolic: 96, oxygen: 98 }),
+    vit('sc-v-n3', 6, amina, { temperature: 36.8, pulse: 80, respiratoryRate: 18, systolic: 142, diastolic: 88, oxygen: 98 }),
+    ev('sc-cp-n', 'care-plan', 38, amina, { diagnosis: 'Risk of injury related to high blood pressure', objectives: 'BP below 150/90 within 72 hours', orders: 'BP 4-hourly; give antihypertensives as charted; low-salt diet; report headache or blurred vision.' }),
+  ]
+  for (const v of [
+    admit('vi_sc_adm_kel1', kelechi, 'Surgical Ward', 'Bed 03', 72, 'st_h_doctor', 'Dr. Okafor', kelechiEvents),
+    admit('vi_sc_adm_fun2', funmi, 'Maternity Ward', 'Labour Room 1', 8, 'st_h_doctor_bassey', 'Dr. Bassey', funmiEvents),
+    admit('vi_sc_adm_hal3', halima, "Children's Ward", 'Cot 02', 32, 'st_h_doctor_bassey', 'Dr. Bassey', halimaEvents),
+    admit('vi_sc_adm_ngo4', ngozi, 'Medical Ward', 'Bed 07', 42, 'st_h_doctor', 'Dr. Okafor', ngoziEvents),
+    admit('vi_sc_adm_gar5', garba, 'Surgical Ward', 'Bed 06', 6, 'st_h_doctor', 'Dr. Okafor', [duty('sc-duty-g', 'Surgical Ward', ifeoma)]),
+  ]) await put('visits', v)
+  // Outpatient visits for the theatre cases that are not admitted yet.
+  const opVisit = (id, p, hoursBack) => ({ id, hospitalId: P, branchId: B, type: 'outpatient', openedBy: 'st_h_recep', visitNo: `V-DEMO-${id.slice(-4).toUpperCase()}`, patientId: p.id, patientName: p.fullName, dibiaId: p.dibiaId,
+    status: 'at_cashier', route: { department: 'Surgery clinic', doctor: 'Dr. Okafor' }, charges: [], openedAt: at(hoursBack), createdAt: at(hoursBack), updatedAt: at(hoursBack) })
+  for (const v of [opVisit('vi_sc_op_gra6', grace, 20), opVisit('vi_sc_op_sam7', samuel, 3), opVisit('vi_sc_op_uch8', uche, 5)]) await put('visits', v)
+
+  // ---- theatre: one case at every stage
+  const allTrue = (items) => Object.fromEntries(items.map((i) => [i.id, true]))
+  const okafor = 'Dr. Okafor'
+  const stampAt = (hoursBack, by = 'Nurse Ifeoma Eze') => ({ by, at: at(hoursBack) })
+  const surgery = (id, p, visitId, visitNo, status, procedure, extra) => ({
+    id, hospitalId: P, branchId: B, patientId: p.id, patientName: p.fullName, dibiaId: p.dibiaId, sex: p.sex, allergies: p.allergies || '', visitId, visitNo, status,
+    urgency: 'elective', procedure, side: '', theatre: 'Theatre 1', surgeonId: 'st_h_doctor', surgeonName: okafor, assistant: 'Dr. Bassey', anaesthetist: 'Dr. Ogbonna (anaesthetist)', anaesthesia: 'General',
+    durationMin: 60, notes: '', preOp: {}, who: {}, milestones: {}, events: [], items: [], counts: {}, opNote: {}, recovery: { obs: [] },
+    bookedBy: 'st_h_doctor', bookedByName: okafor, createdAt: at(80), updatedAt: at(1), ...extra,
+  })
+  const fullWho = { sign_in: allTrue(WHO.sign_in.items), time_out: allTrue(WHO.time_out.items), sign_out: allTrue(WHO.sign_out.items) }
+  const ms = (startBack) => ({ in_theatre: stampAt(startBack), anaesthesia_start: stampAt(startBack - 0.1), incision: stampAt(startBack - 0.3), closure: stampAt(startBack - 1.1), anaesthesia_end: stampAt(startBack - 1.2), out_of_theatre: stampAt(startBack - 1.3) })
+  const counts = { Swabs: { before: '20', after: '20' }, Instruments: { before: '32', after: '32' }, 'Needles / sharps': { before: '6', after: '6' } }
+  const kelVisit = 'vi_sc_adm_kel1'
+  for (const s of [
+    surgery('sx_sc_done', kelechi, kelVisit, 'V-DEMO-KEL1', 'completed', 'Open appendicectomy', {
+      urgency: 'emergency', side: 'Right', scheduledAt: at(76), preOp: allTrue(PRE), who: fullWho, milestones: ms(76), counts,
+      items: [{ id: 'sx_it_1', name: 'Ceftriaxone 1g injection', qty: 1, unitPrice: 2500, by: 'Nurse Ifeoma Eze', at: at(75.8) }],
+      opNote: { procedure: 'Open appendicectomy', findings: 'Inflamed, non-perforated retrocaecal appendix.', complications: 'None', ebl: '50', drains: 'None', specimens: 'Appendix', sutures: 'Vicryl 2/0 to fascia, nylon 3/0 to skin', histology: 'Appendix sent for histology', photography: 'None', postOp: 'Vitals 4-hourly, IV fluids until oral intake, analgesia, mobilise day 1.', reviewOn: new Date(now + 2 * 24 * H).toISOString().slice(0, 10), signedBy: okafor, signedAt: at(74.5) },
+      recovery: { obs: [{ bp: '124/80', pulse: '96', spo2: '97', pain: '5', ...stampAt(74.4) }, { bp: '120/78', pulse: '90', spo2: '98', pain: '4', ...stampAt(74) }], aldrete: { activity: 2, respiration: 2, circulation: 2, consciousness: 2, oxygen: 2 }, dischargedAt: at(73.8), dischargedBy: 'Nurse Ifeoma Eze', destination: 'Ward' },
+      events: [{ id: 'sx_e1', at: at(80), kind: 'booked', text: 'Booked for Open appendicectomy', by: okafor }, { id: 'sx_e2', at: at(74.5), kind: 'op_note', text: 'Operation note saved', by: okafor }, { id: 'sx_e3', at: at(73.8), kind: 'recovery_discharge', text: 'Discharged from recovery to Ward (Aldrete 10)', by: 'Nurse Ifeoma Eze' }],
+    }),
+    surgery('sx_sc_recovery', garba, 'vi_sc_adm_gar5', 'V-DEMO-GAR5', 'recovery', 'Inguinal herniorrhaphy', {
+      side: 'Left', anaesthesia: 'Spinal', scheduledAt: at(3), preOp: allTrue(PRE), who: fullWho, milestones: ms(2.6), counts,
+      opNote: { procedure: 'Left inguinal herniorrhaphy (mesh repair)', findings: 'Indirect inguinal hernia, viable contents.', complications: 'None', ebl: '30', drains: 'None', specimens: 'None', sutures: 'Prolene 2/0 mesh fixation, nylon 3/0 skin', postOp: 'Vitals hourly x4, analgesia, may eat when awake.', signedBy: okafor, signedAt: at(1.4) },
+      recovery: { obs: [{ bp: '138/86', pulse: '84', spo2: '97', pain: '3', ...stampAt(1.1) }], aldrete: { activity: 1, respiration: 2, circulation: 2, consciousness: 2 } },
+      events: [{ id: 'sx_e4', at: at(30), kind: 'booked', text: 'Booked for Inguinal herniorrhaphy', by: okafor }, { id: 'sx_e5', at: at(1.3), kind: 'time', text: 'Out of theatre (to recovery)', by: 'Nurse Ifeoma Eze' }],
+    }),
+    surgery('sx_sc_theatre', samuel, 'vi_sc_op_sam7', 'V-DEMO-SAM7', 'in_theatre', 'Wound debridement, left leg', {
+      urgency: 'urgent', side: 'Left', anaesthesia: 'Spinal', scheduledAt: at(1), preOp: allTrue(PRE), who: { sign_in: allTrue(WHO.sign_in.items), time_out: allTrue(WHO.time_out.items) },
+      milestones: { in_theatre: stampAt(0.8), anaesthesia_start: stampAt(0.7), incision: stampAt(0.5) }, counts: { Swabs: { before: '10', after: '' } },
+      events: [{ id: 'sx_e6', at: at(4), kind: 'booked', text: 'Booked for Wound debridement, left leg', by: okafor }, { id: 'sx_e7', at: at(0.5), kind: 'time', text: 'Incision (knife to skin)', by: 'Nurse Ifeoma Eze' }],
+    }),
+    surgery('sx_sc_preop', uche, 'vi_sc_op_uch8', 'V-DEMO-UCH8', 'pre_op', 'Transurethral resection of prostate (TURP)', {
+      anaesthesia: 'Spinal', theatre: 'Theatre 2', scheduledAt: at(-3), preOp: { consent: true, fasting: true, allergies: true, iv: true },
+      events: [{ id: 'sx_e8', at: at(48), kind: 'booked', text: 'Booked for TURP', by: okafor }],
+    }),
+    surgery('sx_sc_booked', grace, 'vi_sc_op_gra6', 'V-DEMO-GRA6', 'booked', 'Abdominal myomectomy', {
+      surgeonId: 'st_h_doctor_bassey', surgeonName: 'Dr. Bassey', assistant: 'Dr. Okafor', scheduledAt: at(-20), durationMin: 120, notes: 'Two units of blood cross-matched.',
+      events: [{ id: 'sx_e9', at: at(20), kind: 'booked', text: 'Booked for Abdominal myomectomy', by: 'Dr. Bassey' }],
+    }),
+    surgery('sx_sc_cs', funmi, 'vi_sc_adm_fun2', 'V-DEMO-FUN2', 'booked', 'Caesarean section (if labour does not progress)', {
+      urgency: 'urgent', surgeonId: 'st_h_doctor_bassey', surgeonName: 'Dr. Bassey', anaesthesia: 'Spinal', theatre: 'Theatre 2', scheduledAt: at(-4),
+      events: [{ id: 'sx_e10', at: at(2), kind: 'booked', text: 'Standby booking for caesarean section', by: 'Dr. Bassey' }],
+    }),
+  ]) await put('surgeries', s)
+
+  for (const [i, [action, ref, actorId, h]] of [
+    ['surgery.booked', 'Grace Okoro · Abdominal myomectomy', 'st_h_doctor_bassey', 20],
+    ['surgery.op_note', 'Kelechi Amadi · Open appendicectomy', 'st_h_doctor', 74.5],
+    ['ward.observation', 'Kelechi Amadi · Surgical Ward', 'st_h_nurse_relief', 2],
+    ['ward.partograph', 'Funmilayo Adeyemi · Maternity Ward', 'st_h_nurse', 0.5],
+    ['diagnostics.released', 'Malaria parasite · Chiamaka Obi', 'st_h_lab', 0.7],
+  ].entries()) await put('audit_log', { id: `au_sc_${i}`, hospitalId: P, branchId: B, action, ref, actorId, at: at(h) })
+
+  await hospitals.put({ ...(await hospitals.get(HOSPITAL_ID)), demoShowcaseSeeded: true })
   await tx.done
 }

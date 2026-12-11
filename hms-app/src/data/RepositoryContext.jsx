@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { LocalRepository } from './repository'
 import { RemoteApiClient } from './remoteClient'
 import { SyncEngine } from './sync'
-import { clearHospitalDemoData, ensureHospitalSeed, ensureHospitalDemoStaff, ensureHospitalPharmacySeed, ensureHospitalOperationsSeed, ensureClinicalDemoSeed, ensureDiagnosticsDemoSeed } from './seed'
+import { clearHospitalDemoData, ensureHospitalSeed, ensureHospitalDemoStaff, ensureHospitalPharmacySeed, ensureHospitalOperationsSeed, ensureClinicalDemoSeed, ensureDiagnosticsDemoSeed, ensureShowcaseDemoSeed } from './seed'
 import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 
 // Wires the local-first data layer into React. Provider order matters: this sits
@@ -36,6 +36,7 @@ export function RepositoryProvider({ children }) {
         await ensureHospitalOperationsSeed()
         await ensureClinicalDemoSeed()
         await ensureDiagnosticsDemoSeed()
+        await ensureShowcaseDemoSeed()
         await new LocalRepository().ensureBatches()
       }
       if (cancelled) return
