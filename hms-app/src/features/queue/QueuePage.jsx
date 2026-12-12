@@ -8,6 +8,7 @@ import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useNow } from '@/hooks/useNow'
 import { useHospital } from '@/hooks/useHospital'
+import { statusNote } from '@/lib/visitFlow'
 import { useToast, usePageHeader, Button, Card, Pill, Select, Input, Modal, EmptyState, Field } from '@/components'
 import { QUEUE_STATUSES, CLOSE_REASONS, routingDepartments } from '@/lib/hospital'
 import { activeDoctors, eligibleDoctors, consultationRate, consultationRoute } from '@/lib/consultation'
@@ -221,6 +222,7 @@ export default function QueuePage() {
                     <div className="r-sub">
                       {v.dibiaId} · opened {relativeTime(v.openedAt, now)}{v.route?.doctor ? ` · ${v.route.doctor}` : ''}
                     </div>
+                    {statusNote(v) && <div className="q-auto"><span className="q-auto-dot" aria-hidden="true" />{statusNote(v)}</div>}
                   </div>
                   {canManage && (
                     <Button className="q-edit-assignment" size="sm" variant="ghost" onClick={() => editAssignment(v)}>
@@ -253,14 +255,14 @@ export default function QueuePage() {
                   </div>
                   {canManage && (
                     <div className="q-actions">
-                      <Select aria-label={`Status for ${v.patientName}`} value={v.status} onChange={(e) => setStatus(v, e.target.value)}>
+                      <Select className="q-override" aria-label={`Correct the status for ${v.patientName} (it updates by itself)`} title="Updates by itself. Change only to correct it." value={v.status} onChange={(e) => setStatus(v, e.target.value)}>
                         {QUEUE_STATUSES.map((o) => (
                           <option key={o.key} value={o.key}>{o.label}</option>
                         ))}
                       </Select>
                       {!pharmacyStaff && <Button size="sm" variant="ghost" onClick={() => openAdmission(v)}>{v.type === 'inpatient' ? 'Update placement' : 'Record admission'}</Button>}
-                      <Button size="sm" variant="ghost" onClick={() => { setClosing(v); setReason('discharged') }}>
-                        Close visit
+                      <Button size="sm" variant={v.status === 'pending_discharge' ? 'primary' : 'ghost'} onClick={() => { setClosing(v); setReason('discharged') }}>
+                        {v.status === 'pending_discharge' ? 'Discharge' : 'Close visit'}
                       </Button>
                     </div>
                   )}

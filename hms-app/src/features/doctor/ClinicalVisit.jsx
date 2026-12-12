@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import ResultMedia from '@/features/laboratory/ResultMedia'
 import { VitalsForm } from '@/features/nursing/OutpatientTriage'
@@ -15,6 +15,14 @@ import { clinicalDate } from './clinicalFormat'
 import { CONSULTATION_FIELDS, consultationDiagnosis, consultationEntries, isCrossFacilityField, missingRequired, orderBlockers } from '@/lib/consultationRecord'
 import './clinical.css'
 import { useRecordView } from '@/hooks/useRecordView'
+import NoteField from '@/features/clinical-assist/NoteField'
+import { ScribeButton } from '@/features/clinical-assist/VoiceScribe'
+import { CLERKING_SCRIBE_FIELDS, ROUND_SCRIBE_FIELDS } from '@/lib/scribe'
+import { rememberPhrases } from '@/lib/phraseAssist'
+
+const DIAGNOSIS_FIELDS = ['diagnosis', 'workingDiagnosis', 'finalDiagnosis']
+const PANEL_KEY = 'dibia.clerking.background'
+const readPanel = () => { try { return localStorage.getItem(PANEL_KEY) !== 'hidden' } catch { return true } }
 
 const roundFields = {
   reason: 'Reason for review', history: 'Relevant history and current medicines', exam: 'Examination',
@@ -70,6 +78,18 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const [ordering, setOrdering] = useState(false)
   const [recordingVitals, setRecordingVitals] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
+  const [showBackground, setShowBackground] = useState(readPanel)
+  const [dictatingKey, setDictatingKey] = useState(null)
+  const [autosaving, setAutosaving] = useState(false)
+  const inFlight = useRef(false)
+  // Only the doctor's own typing counts (not the allergy line we prefill), so opening a record never moves the patient.
+  const [touched, setTouched] = useState(false)
+  function toggleBackground() {
+    setShowBackground((open) => {
+      try { localStorage.setItem(PANEL_KEY, open ? 'hidden' : 'shown') } catch { /* private mode */ }
+      return !open
+    })
+  }
   const { data: diagnostics } = useLiveQuery(() => repo.list('diagnostic_orders', {
     filter: (item) => item.visitId === visit.id && item.patientId === patient.id,
   }), [repo, visit.id, patient.id])
@@ -80,23 +100,27 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const allergy = Array.isArray(patient.allergies) ? patient.allergies.join(', ') : patient.allergies
   const currentEncounter = clinical[draftKey]?.id || signed?.id
 
-  async function save(action, change, success) {
-    if (busy) return false
-    setBusy(true)
+  // quiet: an autosave while the doctor types (no spinner, the form stays editable).
+  async function save(action, change, success, { quiet = false } = {}) {
+    if (inFlight.current) return false
+    inFlight.current = true
+    if (quiet) setAutosaving(true)
+    else { setBusy(true); setMessage('') }
     setError('')
-    setMessage('')
     try {
       const record = await repo.recordDemoClinical({
         visitId: visit.id, revision: clinical.revision || 0, actorId: user.userId, action, change,
       })
       setClinical(record.clinical)
-      setMessage(success)
+      if (!quiet) setMessage(success)
       return true
     } catch (err) {
       setError(err.message)
       return false
     } finally {
+      inFlight.current = false
       setBusy(false)
+      setAutosaving(false)
     }
   }
   // Pharmacy, Laboratory and Diagnostics orders need the reason for the visit and a working diagnosis.
@@ -115,25 +139,30 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
     if (fieldErrors[key] || (key === 'assessment' && fieldErrors.workingDiagnosis)) {
       setFieldErrors((previous) => { const next = { ...previous }; delete next[key]; if (key === 'assessment') delete next.workingDiagnosis; return next })
     }
+    setTouched(true)
     setForm((previous) => ({ ...previous, [key]: value }))
   }
-  function saveDraft() {
+  // Saving a draft is what marks the patient "With doctor" in the queue. Opening the record
+  // to look at something does not: only writing in the note does, so Reception never has to.
+  function saveDraft({ quiet = false } = {}) {
     return save('clinical.draft_saved', (current, entry) => ({
       [draftKey]: { ...entry, id: current[draftKey]?.id || entry.id, fields: form },
       ...(!round && visit.status === 'waiting' ? { status: 'with_doctor' } : {}),
-    }), 'Draft saved on this device')
+    }), quiet ? '' : 'Draft saved on this device', { quiet })
   }
-  const unsavedRound = round && editing && Object.keys(form).length > 0 &&
-    JSON.stringify(form) !== JSON.stringify(clinical.roundDraft?.fields || {})
+  const typed = Object.entries(form).some(([key, value]) => key !== 'destination' && String(value || '').trim())
+  const unsaved = editing && typed && (touched || Boolean(clinical[draftKey])) && JSON.stringify(form) !== JSON.stringify(clinical[draftKey]?.fields || {})
+  const unsavedRound = round && unsaved
 
+  // Autosave while typing: ward rounds quickly, clerking after a short pause.
   useEffect(() => {
-    if (!unsavedRound || busy || error) return
-    const timer = setTimeout(saveDraft, 500)
+    if (!unsaved || busy || autosaving || error) return
+    const timer = setTimeout(() => saveDraft({ quiet: true }), round ? 600 : 1500)
     return () => clearTimeout(timer)
   })
 
   async function leaveVisit() {
-    if (!unsavedRound || await saveDraft()) onBack()
+    if (!unsaved || await saveDraft()) onBack()
   }
 
   async function sign() {
@@ -164,7 +193,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       ? `Consultation signed. ${patient.fullName} moved to ${status === 'at_pharmacy' ? 'Pharmacy' : 'Cashier'} in the queue.`
       : destination === 'admission' ? `Admission requested. The ward desk will place ${patient.fullName} in a ward and bed from the Queue.`
         : 'Consultation signed.')
-    if (saved) setNewRound(false)
+    if (saved) { setNewRound(false); rememberPhrases(user.userId, form) }
   }
   async function order() {
     const name = test.trim()
@@ -186,7 +215,7 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const requiredKeys = round ? ['reason', 'assessment', 'plan'] : CONSULTATION_FIELDS.filter((f) => f.required).map((f) => f.key)
   const requiredDone = requiredKeys.filter((key) => String(form[key] || '').trim()).length
   const age = ageFrom(patient.dob) || patient.ageAtRegistration || ''
-  const saveState = busy ? 'Saving…' : clinical[draftKey] && !unsavedRound ? `Draft saved ${clinicalDate(clinical[draftKey].at)}` : ''
+  const saveState = busy || autosaving ? 'Saving…' : clinical[draftKey] && !unsaved ? `Draft saved ${clinicalDate(clinical[draftKey].at)}` : unsaved ? 'Unsaved changes' : ''
   const vitals = visit.vitals || {}
   const vitalTiles = [
     ['BP', vitals.bloodPressure, 'mmHg'], ['Pulse', vitals.pulse, 'bpm'], ['Temp', vitals.temperature, '°C'],
@@ -196,7 +225,12 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   return <div className="clinical-visit">
     <div className="cv-topline">
       <Button variant="quiet" icon="chevronLeft" disabled={busy} onClick={leaveVisit}>Back to worklist</Button>
-      {saveState && <span className="cv-save" role="status">{saveState}</span>}
+      <div className="cv-topline-tools">
+        {saveState && <span className="cv-save" role="status">{saveState}</span>}
+        <button type="button" className="cv-panel-toggle" aria-pressed={!showBackground} onClick={toggleBackground}>
+          <Icon name="panel" size={16} />{showBackground ? 'Hide patient background' : 'Show patient background'}
+        </button>
+      </div>
     </div>
     <header className="clinical-banner">
       <div className="cv-id">
@@ -230,8 +264,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       <summary>Shared ward chart and medication administration</summary>
       <DoctorWardChart visitId={visit.id} />
     </details>}
-    <div className="clinical-layout">
-      <aside className="clinical-context">
+    <div className={`clinical-layout${showBackground ? '' : ' wide'}`}>
+      {showBackground && <aside className="clinical-context">
         <Card>
           <details className="cv-context" open>
             <summary><span>Patient background</span><Icon name="chevronDown" size={18} /></summary>
@@ -252,10 +286,12 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
             </dl>
           </details>
         </Card>
-      </aside>
+      </aside>}
       <div className="clinical-content">
         <Card className="cv-note">
           <CardHead title={round ? 'Round note' : 'Clerking'}>
+            {editing && <ScribeButton fields={round ? ROUND_SCRIBE_FIELDS : CLERKING_SCRIBE_FIELDS} values={form}
+              onChange={changeField} onActiveChange={setDictatingKey} />}
             {editing && <span className="cv-progress" aria-label={`${requiredDone} of ${requiredKeys.length} required sections done`}>
               <span className="cv-progress-bar"><span style={{ width: `${(requiredDone / requiredKeys.length) * 100}%` }} /></span>
               {requiredDone}/{requiredKeys.length} required
@@ -278,15 +314,17 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           </div>)}
           {editing ? <>
             {!round && <p className="cv-legend"><span className="cv-scope shared">Shared</span> can go into the patient&apos;s record at other hospitals. <span className="cv-scope">Private</span> stays in this hospital.</p>}
-            <fieldset className="clinical-form" disabled={busy}>
+            <fieldset className="clinical-form" disabled={busy && !autosaving}>
               {sections.map((section, index) => <section key={section.title} className="cv-section">
                 <h3><span className="cv-step">{index + 1}</span>{section.title}</h3>
                 {section.keys.map((key) => {
                   const required = requiredKeys.includes(key)
                   const label = round ? labels[key] : <>{labels[key]}<span className={`cv-scope${isCrossFacilityField(key) ? ' shared' : ''}`}>{isCrossFacilityField(key) ? 'Shared' : 'Private'}</span></>
                   return <Field key={key} label={label} htmlFor={key} required={required} error={fieldErrors[key]}>
-                    <Textarea id={key} className="cv-grow" rows={['historyOfPresentingComplaint', 'treatmentPlan', 'examination', 'plan', 'exam'].includes(key) ? 3 : 2}
-                      placeholder={PLACEHOLDERS[key]} value={form[key] || ''} onChange={(event) => changeField(key, event.target.value)} />
+                    <NoteField id={key} field={key} userId={user.userId} rows={['historyOfPresentingComplaint', 'treatmentPlan', 'examination', 'plan', 'exam'].includes(key) ? 3 : 2}
+                      placeholder={PLACEHOLDERS[key]} value={form[key] || ''} onChange={(value) => changeField(key, value)}
+                      icd={DIAGNOSIS_FIELDS.includes(key)} complaint={round ? `${form.reason || ''} ${form.history || ''}` : form.presentingComplaint}
+                      dictating={dictatingKey === key} />
                   </Field>
                 })}
               </section>)}
@@ -304,8 +342,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
               </section>}
             </fieldset>
             <div className="clinical-actions cv-actionbar">
-              {!round && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Save draft</Button>}
-              {round && error && unsavedRound && <Button variant="secondary" disabled={busy} onClick={saveDraft}>Retry draft save</Button>}
+              {!round && <Button variant="secondary" disabled={busy} onClick={() => saveDraft()}>Save draft</Button>}
+              {round && error && unsavedRound && <Button variant="secondary" disabled={busy} onClick={() => saveDraft()}>Retry draft save</Button>}
               <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : form.destination === 'admission' ? 'Sign and request admission' : 'Sign and complete encounter'}</Button>
             </div>
           </> : signed && <>

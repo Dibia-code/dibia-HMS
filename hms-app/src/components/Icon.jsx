@@ -283,6 +283,9 @@ const PATHS = {
     </>
   ),
   activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+  mic: (<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" /></>),
+  undo: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,
+  panel: (<><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16" /></>),
   image: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="2.5" />

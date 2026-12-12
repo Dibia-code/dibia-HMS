@@ -341,3 +341,8 @@
 .approval-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .approval-check input { margin-top: 3px; flex: none; }
 .approval-reason { margin-top: 8px; width: 100%; }
+
+/* Queue: the status moves by itself; this line says why. */
+.q-auto { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 13px; color: var(--muted-1); }
+.q-auto-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); flex: none; }
+.q-override { font-size: 13px; color: var(--muted-2); }

@@ -113,3 +113,18 @@
   .cv-actionbar .btn { flex: 1 1 auto; }
 }
 @media (max-width: 480px) { .cv-actionbar { margin: 12px -16px -20px; padding: 12px 16px; } }
+
+/* Roomier note: every section spans the full width, and the background panel can be hidden. */
+.cv-section { grid-template-columns: minmax(0, 1fr); }
+.cv-section > .field:last-child:nth-child(even) { grid-column: auto; }
+.cv-topline-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.cv-panel-toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--hairline); background: var(--surface); color: var(--slate); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.cv-panel-toggle:hover { border-color: var(--teal); }
+.clinical-layout.wide { grid-template-columns: minmax(0, 1fr); }
+.cv-note .card-head { flex-wrap: wrap; gap: 10px; }
+.cv-note .card-head .sc-trigger { margin-left: auto; }
+.cv-note .card-head .sc-trigger + .cv-progress { margin-left: 0; }
+.cv-order-form { min-width: 0; overflow-x: hidden; }

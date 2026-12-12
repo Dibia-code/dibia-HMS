@@ -1,0 +1,102 @@
+/* ── Note assist: phrase completion and ICD-10 suggestions ─────────────── */
+.na-field { display: grid; gap: 6px; min-width: 0; }
+.na-field .textarea { min-height: 3.4em; }
+.na-field.is-dictating .textarea { border-color: var(--teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 18%, transparent); }
+
+.na-suggest {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 6px 6px 6px 12px; border-radius: 10px;
+  background: var(--accent-tint); color: var(--accent-tint-fg);
+}
+.na-suggest-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-typed { opacity: .55; }
+.na-rest { font-weight: 600; }
+.na-accept {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 14px;
+  border: 0; border-radius: 8px; background: var(--teal-btn); color: var(--on-teal); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.na-accept:hover { filter: brightness(1.06); }
+.na-accept kbd, .sc-trigger kbd {
+  font: 600 11px/1 var(--font-ui); padding: 3px 5px; border-radius: 4px;
+  background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .25);
+}
+
+.na-icd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.na-icd-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-2); margin-right: 2px; }
+.na-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 34px; max-width: 100%; padding: 4px 6px 4px 12px;
+  border-radius: 99px; border: 1px solid var(--teal); background: var(--surface); color: inherit;
+  font: inherit; font-size: 13.5px; text-align: left; cursor: pointer;
+}
+.na-chip span { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 7px; border-radius: 99px; background: var(--accent-tint); color: var(--accent-tint-fg); }
+.na-chip.ghost { border-color: var(--hairline); }
+.na-chip:hover { border-color: var(--teal); background: var(--accent-tint); }
+
+/* ── Voice scribe ────────────────────────────────────────────────────── */
+.sc-trigger {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px 0 12px;
+  border-radius: 99px; border: 1px solid var(--hairline); background: var(--surface); color: var(--slate);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.sc-trigger kbd { background: var(--bg); border-color: var(--hairline); color: var(--muted-2); }
+.sc-trigger:hover { border-color: var(--teal); }
+.sc-trigger.on { background: #0e2f35; border-color: #0e2f35; color: #e8f6f4; }
+.sc-trigger.on kbd { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); color: #bfe3df; }
+
+.sc-dock {
+  position: fixed; z-index: 60; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: min(720px, calc(100vw - 24px));
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start;
+  padding: 14px 14px 14px 16px; border-radius: 18px;
+  background: #0d2a30; color: #e8f4f2;
+  border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 24px 60px -24px rgba(4, 20, 24, .75), 0 2px 6px rgba(4, 20, 24, .3);
+  animation: sc-in .22s ease-out;
+}
+@keyframes sc-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.sc-mic {
+  position: relative; width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; color: #06262b; background: #7fd6cc;
+}
+.sc-ring {
+  position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #7fd6cc;
+  opacity: calc(.25 + var(--level, 0) * .75); transform: scale(calc(1 + var(--level, 0) * .14));
+  transition: transform .08s linear, opacity .08s linear;
+}
+.sc-body { display: grid; gap: 8px; min-width: 0; }
+.sc-status { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #9fcfca; }
+.sc-status strong { color: #fff; font-weight: 600; letter-spacing: .02em; text-transform: none; font-size: 13px; }
+.sc-error { color: #ffcf9a; text-transform: none; letter-spacing: 0; font-size: 13px; }
+.sc-live { display: inline-flex; align-items: center; gap: 2px; height: 14px; }
+.sc-live i { display: block; width: 3px; height: 14px; border-radius: 2px; background: #7fd6cc; transform-origin: center; transition: transform .08s linear; }
+.sc-text { margin: 0; font-size: 16px; line-height: 1.45; color: #fff; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-where { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: rgba(127, 214, 204, .16); color: #9fe3da; vertical-align: 2px; }
+.sc-sections { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.sc-sections::-webkit-scrollbar { display: none; }
+.sc-sections button {
+  flex: none; min-height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .14);
+  background: transparent; color: #cfe7e4; font: inherit; font-size: 13px; cursor: pointer;
+}
+.sc-sections button.on { background: #e8f4f2; border-color: #e8f4f2; color: #0d2a30; font-weight: 600; }
+.sc-hint { font-size: 12px; color: #84b3ae; line-height: 1.45; }
+.sc-hint q { color: #cfe7e4; quotes: '\201C' '\201D'; }
+.sc-tools { display: grid; gap: 6px; }
+.sc-tool {
+  width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04);
+  color: #e8f4f2; display: grid; place-items: center; cursor: pointer;
+}
+.sc-tool:disabled { opacity: .35; cursor: default; }
+.sc-tool:not(:disabled):hover { background: rgba(255, 255, 255, .1); }
+
+@media (max-width: 760px) {
+  .sc-dock { bottom: calc(var(--bottom-nav-h, 64px) + 10px + env(safe-area-inset-bottom)); padding: 12px; gap: 10px; }
+  .sc-mic { width: 48px; height: 48px; }
+  .sc-tool { width: 36px; height: 36px; border-radius: 10px; }
+  .sc-text { font-size: 15px; }
+  .sc-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-dock { animation: none; }
+  .sc-ring, .sc-live i { transition: none; }
+}

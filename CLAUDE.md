@@ -101,6 +101,15 @@ History of presenting complaint and treatment plan stay private to the facility.
 - **Reception**: walk-ins straight to lab or pharmacy (setting `directWalkIns`); identity check asks for the DOB and never shows it (`dobMatches`); patient record shows allergies first, blood group, genotype, age from DOB, past operations; tribe/religion only with the setting *Record tribe and religion* (`sensitiveDemographics`, off by default).
 - The lab role is shown as **Laboratory Scientist**; the internal role id stays `laboratory_technician` (database, policies).
 
+### Added 12 Dec 2026 (team feedback)
+
+- **Clerking / ward round screen**: *Hide patient background* toggle (remembered per browser, `dibia.clerking.background`); every note section is full width; all textareas grow with their text (shared `Textarea` auto-grows; plain `<textarea>` elements grow via a listener in `main.jsx`; opt out with `autoGrow={false}` or `data-fixed-height`).
+- **Note assist** (`features/clinical-assist/NoteField.jsx`): phrase completion (`lib/phraseAssist.js`: phrase bank + the doctor's own signed sentences in localStorage `dibia.phrases.<user>.<field>`), accepted with Tab or the *Accept* button. Diagnosis fields suggest **ICD-10** codes (`lib/icd10.js`, WHO ICD-10 as used by NHIA; ~140 common diagnoses; `differentialsFor(complaint)` keyword map). Free text always allowed; chosen codes appear in the text as `(ICD-10 B54)` (`codesInText`).
+- **Voice scribe** (`features/clinical-assist/VoiceScribe.jsx`, rules in `lib/scribe.js`): Web Speech API, continuous; start with a tap, F9 or a foot pedal mapped to F9; say a section name to move ("Findings…", "Post-op orders…"), "scratch that", "new line", "stop dictation". Spoken units/frequencies become standard abbreviations. On clerking, ward rounds and the theatre op note. Chrome's speech service may send audio to Google unless `processLocally` is supported (the dock says which). No LLM yet: structuring with Claude would need a backend endpoint and the owner's decision on data leaving the facility.
+- **Queue status moves by itself**: typing in the note autosaves a draft and moves *Waiting* → *With doctor* (opening a record does not; the prefilled allergy line does not count). Full payment moves an outpatient whose doctor chose a leaving next step (or a pharmacy-only walk-in) from *At cashier* → *Pending discharge* (`readyToLeaveAfterPayment` in `data/repository.js`, also on transfer confirmation). Queue cards show why (`lib/visitFlow.js` `statusNote`); the dropdown is only for corrections; pending discharge shows a one-tap *Discharge*.
+- **Surgery** (nav label, route still `theatre`): separate tabs Booked and pre-op · In theatre · Recovery · Past · Cancelled (`?tab=`).
+- Lab request slips fit narrow containers (clerking screen, phones).
+
 Note: https://dibia-hms.vercel.app is built from `main` and does **not** have this work. Review on https://dibia-hms-demo.vercel.app/demo.
 
 ## Conventions

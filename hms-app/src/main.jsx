@@ -4,6 +4,16 @@ import '@fontsource-variable/inter'
 import '@/styles/index.css'
 import App from '@/App'
 
+// Plain <textarea> fields (ward forms, settings) grow with their text as people type, like the shared Textarea.
+document.addEventListener('input', (event) => {
+  const el = event.target
+  if (!(el instanceof HTMLTextAreaElement) || el.classList.contains('textarea-grow') || el.dataset.fixedHeight !== undefined) return
+  const style = getComputedStyle(el)
+  el.style.overflowY = 'hidden'
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)}px`
+})
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

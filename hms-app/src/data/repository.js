@@ -40,6 +40,15 @@ function hasBranchIndex(entity) {
 // Staff + record pairs viewed recently, so re-renders do not flood the audit trail.
 const RECENT_VIEWS = new Map()
 
+// Outpatient visits whose work is done once the bill is paid: the doctor signed with a
+// leaving next step (or pharmacy is finished), or it was a pharmacy-only walk-in.
+const LEAVING_STEPS = ['complete', 'followup', 'referral', 'pharmacy', 'cashier']
+export function readyToLeaveAfterPayment(visit) {
+  if (!visit || visit.type === 'inpatient' || visit.status !== 'at_cashier') return false
+  if (visit.pharmacyOnly) return true
+  return LEAVING_STEPS.includes(visit.clinical?.consultation?.fields?.destination)
+}
+
 export class LocalRepository {
   constructor({ hospitalId = null, branchId = null } = {}) {
     this.hospitalId = hospitalId
@@ -1485,6 +1494,13 @@ export class LocalRepository {
       record.lines = bill.lines
       record.totals = { subtotal: bill.subtotal, vat: bill.vat, vatRate: bill.vatRate, vatMode: bill.vatMode, total: bill.total, byClass: bill.byClass }
       record.balanceAfter = advance || pending ? bill.balance : Math.round((bill.balance - amount) * 100) / 100
+      // Paid in full and nothing else to do here: the patient moves to Pending discharge by
+      // itself, so Reception does not have to track it.
+      if (!advance && !pending && record.balanceAfter <= 0 && readyToLeaveAfterPayment(latest)) {
+        const moved = { ...latest, status: 'pending_discharge', updatedAt: now }
+        await tx.objectStore('visits').put(moved)
+        await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: moved.id, payload: moved })
+      }
     })
     return record
   }
@@ -1502,7 +1518,7 @@ export class LocalRepository {
     await tx.objectStore('audit_log').add(audit)
     await this._enqueue(tx, { entity: 'audit_log', op: 'create', recordId: audit.id, payload: audit })
     await tx.done
-    emitChange(['payments', 'audit_log'])
+    emitChange(['payments', 'audit_log', 'visits'])
   }
 
   async confirmPendingPayment({ id, config, actorId, cashierName }) {
@@ -1542,10 +1558,15 @@ export class LocalRepository {
     const audit = this._audit('payment.confirmed', `${record.receiptNo} · ${visit.patientName}`, { actorId, amount: record.amount })
     await payments.put(record)
     await this._enqueue(tx, { entity: 'payments', op: 'update', recordId: id, payload: record })
+    if (record.balanceAfter <= 0 && readyToLeaveAfterPayment(visit)) {
+      const moved = { ...visit, status: 'pending_discharge', updatedAt: now }
+      await tx.objectStore('visits').put(moved)
+      await this._enqueue(tx, { entity: 'visits', op: 'update', recordId: moved.id, payload: moved })
+    }
     await tx.objectStore('audit_log').put(audit)
     await this._enqueue(tx, { entity: 'audit_log', op: 'create', recordId: audit.id, payload: audit })
     await tx.done
-    emitChange(['payments', 'audit_log'])
+    emitChange(['payments', 'audit_log', 'visits'])
     return record
   }
 

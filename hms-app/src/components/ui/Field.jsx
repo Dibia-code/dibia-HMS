@@ -1,3 +1,4 @@
+import { forwardRef, useCallback, useLayoutEffect, useRef } from 'react'
 import { cx } from '@/lib/cx'
 
 // Form field wrapper + inputs (.field / .input / .select / .textarea, .form-grid).
@@ -25,9 +26,33 @@ export function Input({ className, ...rest }) {
   return <input className={cx('input', className)} {...rest} />
 }
 
-export function Textarea({ className, ...rest }) {
-  return <textarea className={cx('textarea', className)} {...rest} />
+// Grows with its text so long notes never hide inside a scroll box. Pass autoGrow={false} to keep a fixed height.
+function fitHeight(el) {
+  if (!el) return
+  const style = getComputedStyle(el)
+  const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + border}px`
 }
+
+export const Textarea = forwardRef(function Textarea({ className, autoGrow = true, onInput, ...rest }, ref) {
+  const node = useRef(null)
+  const setRef = useCallback((el) => {
+    node.current = el
+    if (typeof ref === 'function') ref(el)
+    else if (ref) ref.current = el
+  }, [ref])
+  useLayoutEffect(() => { if (autoGrow) fitHeight(node.current) }, [autoGrow, rest.value])
+  useLayoutEffect(() => {
+    if (!autoGrow || typeof ResizeObserver === 'undefined' || !node.current) return
+    let width = node.current.clientWidth
+    const watch = new ResizeObserver(() => { if (node.current && node.current.clientWidth !== width) { width = node.current.clientWidth; fitHeight(node.current) } })
+    watch.observe(node.current)
+    return () => watch.disconnect()
+  }, [autoGrow])
+  return <textarea ref={setRef} className={cx('textarea', autoGrow && 'textarea-grow', className)}
+    onInput={(event) => { if (autoGrow) fitHeight(event.currentTarget); onInput?.(event) }} {...rest} />
+})
 
 export function Select({ className, children, ...rest }) {
   return (

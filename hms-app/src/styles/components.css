@@ -554,6 +554,7 @@ table.data tr.row-info { --row-status: var(--pharm); }
 }
 .textarea { min-height: 96px; padding: 12px 14px; resize: vertical; line-height: 1.5; }
 .textarea:focus { padding: 11px 13px; }
+.textarea-grow { overflow-y: hidden; resize: none; }
 .input:disabled, .select:disabled { background: var(--disabled-bg); color: var(--disabled-fg); }
 .password-input-wrap { position: relative; }
 .password-input-wrap .input { padding-right: 64px; }

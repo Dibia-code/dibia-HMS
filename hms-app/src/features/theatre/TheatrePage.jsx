@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react'
+import { ScribeButton } from '@/features/clinical-assist/VoiceScribe'
+import NoteField from '@/features/clinical-assist/NoteField'
+import { OP_NOTE_SCRIBE_FIELDS } from '@/lib/scribe'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -319,20 +322,29 @@ function CaseDetail({ surgery, canEdit, onBack }) {
 function OperationNote({ surgery, op, locked, save }) {
   const [draft, setDraft] = useState({ procedure: op.procedure || surgery.procedure, findings: op.findings || '', complications: op.complications || 'None', ebl: op.ebl || '', drains: op.drains || '', specimens: op.specimens || '', sutures: op.sutures || '', histology: op.histology || '', photography: op.photography || '', postOp: op.postOp || '', reviewOn: op.reviewOn || '' })
   const set = (k) => (e) => setDraft((d) => ({ ...d, [k]: e.target.value }))
+  const { user } = useAuth()
+  const [dictating, setDictating] = useState(null)
+  // Dictated blood loss keeps only the number of millilitres.
+  const dictate = (k, value) => setDraft((d) => ({ ...d, [k]: k === 'ebl' ? (String(value).match(/\d+/g) || []).pop() || d.ebl : value }))
+  const ring = (k) => (dictating === k ? 'is-dictating' : undefined)
   return (
-    <Card>
-      <CardHead title="Operation note">{op.signedBy ? <span className="text-muted">Saved by {op.signedBy} · {formatDateTime(op.signedAt)}</span> : null}</CardHead>
+    <Card className="th-opnote">
+      <CardHead title="Operation note">
+        {op.signedBy ? <span className="text-muted">Saved by {op.signedBy} · {formatDateTime(op.signedAt)}</span> : null}
+        {!locked && <ScribeButton label="Dictate hands-free" fields={OP_NOTE_SCRIBE_FIELDS} values={draft} onChange={dictate} onActiveChange={setDictating} />}
+      </CardHead>
+      {!locked && <p className="text-muted th-scribe-tip">Gloved? Ask the circulating nurse to tap <strong>Dictate hands-free</strong> once (or press F9 / a foot pedal), then speak: “Findings, inflamed retrocaecal appendix. Sutures, Vicryl two oh to fascia. Post-op orders, …”.</p>}
       <FormGrid>
-        <Field label="Procedure performed" htmlFor="op-proc" span2><Input id="op-proc" value={draft.procedure} disabled={locked} onChange={set('procedure')} /></Field>
-        <Field label="Findings" htmlFor="op-find" span2><Textarea id="op-find" rows={3} value={draft.findings} disabled={locked} onChange={set('findings')} /></Field>
-        <Field label="Complications" htmlFor="op-comp"><Input id="op-comp" value={draft.complications} disabled={locked} onChange={set('complications')} /></Field>
-        <Field label="Estimated blood loss (ml)" htmlFor="op-ebl"><Input id="op-ebl" type="number" min="0" value={draft.ebl} disabled={locked} onChange={set('ebl')} /></Field>
-        <Field label="Drains" htmlFor="op-drain"><Input id="op-drain" value={draft.drains} disabled={locked} onChange={set('drains')} /></Field>
-        <Field label="Details of specimen" htmlFor="op-spec"><Input id="op-spec" value={draft.specimens} disabled={locked} onChange={set('specimens')} /></Field>
-        <Field label="Suture materials" htmlFor="op-sut"><Input id="op-sut" value={draft.sutures} disabled={locked} onChange={set('sutures')} placeholder="e.g. Vicryl 2/0 to linea alba, nylon 3/0 to skin" /></Field>
-        <Field label="Histology (material sent)" htmlFor="op-hist"><Input id="op-hist" value={draft.histology} disabled={locked} onChange={set('histology')} placeholder="Order Histopathology from the lab worklist" /></Field>
-        <Field label="Photography (if any)" htmlFor="op-photo" span2><Input id="op-photo" value={draft.photography} disabled={locked} onChange={set('photography')} placeholder="What was photographed and where the images are kept" /></Field>
-        <Field label="Post-op orders (for the ward)" htmlFor="op-post" span2><Textarea id="op-post" rows={3} value={draft.postOp} disabled={locked} onChange={set('postOp')} placeholder="Observations, analgesia, fluids, antibiotics, diet, mobilisation, wound care" /></Field>
+        <Field label="Procedure performed" htmlFor="op-proc" className={ring('procedure')} span2><Input id="op-proc" value={draft.procedure} disabled={locked} onChange={set('procedure')} /></Field>
+        <Field label="Findings" htmlFor="op-find" span2 className={ring('findings')}><NoteField id="op-find" field="findings" userId={user.userId} rows={3} value={draft.findings} disabled={locked} onChange={(v) => setDraft((d) => ({ ...d, findings: v }))} dictating={dictating === 'findings'} /></Field>
+        <Field label="Complications" htmlFor="op-comp" className={ring('complications')}><Input id="op-comp" value={draft.complications} disabled={locked} onChange={set('complications')} /></Field>
+        <Field label="Estimated blood loss (ml)" htmlFor="op-ebl" className={ring('ebl')}><Input id="op-ebl" type="number" min="0" value={draft.ebl} disabled={locked} onChange={set('ebl')} /></Field>
+        <Field label="Drains" htmlFor="op-drain" className={ring('drains')}><Input id="op-drain" value={draft.drains} disabled={locked} onChange={set('drains')} /></Field>
+        <Field label="Details of specimen" htmlFor="op-spec" className={ring('specimens')}><Input id="op-spec" value={draft.specimens} disabled={locked} onChange={set('specimens')} /></Field>
+        <Field label="Suture materials" htmlFor="op-sut" className={ring('sutures')}><Input id="op-sut" value={draft.sutures} disabled={locked} onChange={set('sutures')} placeholder="e.g. Vicryl 2/0 to linea alba, nylon 3/0 to skin" /></Field>
+        <Field label="Histology (material sent)" htmlFor="op-hist" className={ring('histology')}><Input id="op-hist" value={draft.histology} disabled={locked} onChange={set('histology')} placeholder="Order Histopathology from the lab worklist" /></Field>
+        <Field label="Photography (if any)" htmlFor="op-photo" className={ring('photography')} span2><Input id="op-photo" value={draft.photography} disabled={locked} onChange={set('photography')} placeholder="What was photographed and where the images are kept" /></Field>
+        <Field label="Post-op orders (for the ward)" htmlFor="op-post" span2 className={ring('postOp')}><NoteField id="op-post" field="postOp" userId={user.userId} rows={3} value={draft.postOp} disabled={locked} onChange={(v) => setDraft((d) => ({ ...d, postOp: v }))} placeholder="Observations, analgesia, fluids, antibiotics, diet, mobilisation, wound care" dictating={dictating === 'postOp'} /></Field>
         <Field label="Post-op review date" htmlFor="op-rev" hint="Shows as a reminder to the surgeon."><Input id="op-rev" type="date" value={draft.reviewOn} disabled={locked} onChange={set('reviewOn')} /></Field>
       </FormGrid>
       {!locked && <Button variant="primary" className="mt-2" onClick={() => save((s) => ({ opNote: { ...draft, signedBy: s.surgeonName || 'Surgeon', signedAt: new Date().toISOString() } }), { action: 'surgery.op_note', text: 'Operation note saved' })}>Save operation note</Button>}
@@ -355,32 +367,35 @@ export default function TheatrePage() {
   const { user, can } = useAuth()
   const repo = useRepo()
   const [params, setParams] = useSearchParams()
-  const [filter, setFilter] = useState('upcoming')
   const [booking, setBooking] = useState(false)
   const canEdit = can(PERM.CLINICAL_WORKSPACE)
   const { data: surgeries } = useLiveQuery(() => repo.list('surgeries'), [repo])
   usePageHeader({
-    title: 'Theatre', subtitle: 'Bookings, theatre records, recovery and past surgeries',
+    title: 'Surgery', subtitle: 'Bookings, theatre, recovery and past surgeries',
     actions: canEdit && user.hospitalId === 'hosp_demo' ? <Button variant="primary" icon="plus" onClick={() => setBooking(true)}>Book surgery</Button> : null,
   }, [canEdit, user.hospitalId])
 
   const all = useMemo(() => (surgeries || []).slice().sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt))), [surgeries])
   const groups = {
     upcoming: all.filter((s) => ['booked', 'pre_op'].includes(s.status)),
-    active: all.filter((s) => ['in_theatre', 'recovery'].includes(s.status)),
+    theatre: all.filter((s) => s.status === 'in_theatre'),
+    recovery: all.filter((s) => s.status === 'recovery'),
     past: all.filter((s) => s.status === 'completed').reverse(),
     cancelled: all.filter((s) => s.status === 'cancelled').reverse(),
   }
   const open = all.find((s) => s.id === params.get('case'))
+  // Theatre and recovery are different rooms with different staff, so each has its own tab.
+  const filter = groups[params.get('tab')] ? params.get('tab') : 'upcoming'
+  const setFilter = (tab) => setParams(tab === 'upcoming' ? {} : { tab })
 
   if (user.hospitalId !== 'hosp_demo') return <EmptyState icon="activity" title="Theatre is in the Demo Hospital for now" hint="Live hospitals need the theatre tables on the server first." />
-  if (open) return <CaseDetail surgery={open} canEdit={canEdit} onBack={() => setParams({})} />
+  if (open) return <CaseDetail surgery={open} canEdit={canEdit} onBack={() => setParams(params.get('tab') ? { tab: params.get('tab') } : {})} />
 
   return (
     <>
       <SurgeryReminders surgeries={all} />
       <div className="filter-chips mb-2" role="tablist" aria-label="Surgeries">
-        {[['upcoming', 'Booked and pre-op'], ['active', 'In theatre and recovery'], ['past', 'Past surgeries'], ['cancelled', 'Cancelled']].map(([k, l]) => (
+        {[['upcoming', 'Booked and pre-op'], ['theatre', 'In theatre'], ['recovery', 'Recovery'], ['past', 'Past surgeries'], ['cancelled', 'Cancelled']].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={filter === k} className={`filter-chip ${filter === k ? 'active' : ''}`} onClick={() => setFilter(k)}>{l} · {groups[k].length}</button>
         ))}
       </div>
@@ -390,7 +405,7 @@ export default function TheatrePage() {
           const bill = (s.items || []).reduce((t, i) => t + i.qty * i.unitPrice, 0)
           const t = milestoneTime(s, 'incision')
           return (
-            <button key={s.id} type="button" className="th-row" onClick={() => setParams({ case: s.id })}>
+            <button key={s.id} type="button" className="th-row" onClick={() => setParams({ ...(filter !== 'upcoming' ? { tab: filter } : {}), case: s.id })}>
               <span className="th-when">{formatDateTime(t || s.scheduledAt)}</span>
               <span className="grow"><span className="r-title">{s.patientName}</span><span className="r-sub">{s.procedure}{s.side ? ` (${s.side})` : ''} · {s.theatre} · {s.surgeonName || 'Surgeon not set'}{bill ? ` · items ${naira(bill)}` : ''}</span></span>
               {s.urgency !== 'elective' && <Pill tone={s.urgency === 'emergency' ? 'critical' : 'pending'} dot={false}>{URGENCY.find((u) => u.id === s.urgency)?.label}</Pill>}

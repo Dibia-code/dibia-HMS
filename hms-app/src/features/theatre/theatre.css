@@ -39,3 +39,9 @@
 .th-reminder.critical { border-left: 3px solid var(--critical); }
 .th-reminder.pending { border-left: 3px solid var(--amber, #d97706); }
 @media (max-width: 480px) { .th-log li { grid-template-columns: 1fr; } .th-log li small { grid-column: 1; } .th-count { grid-template-columns: 1fr 70px 70px; } .th-banner-side { align-items: flex-start; } }
+
+/* Operation note: dictation highlights the section being written. */
+.th-opnote .card-head { flex-wrap: wrap; gap: 10px; }
+.th-opnote .card-head .sc-trigger { margin-left: auto; }
+.th-scribe-tip { margin: 0 0 12px; font-size: 13.5px; }
+.field.is-dictating > .input, .field.is-dictating > .textarea { border-color: var(--teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 18%, transparent); }

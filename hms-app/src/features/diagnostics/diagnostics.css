@@ -136,3 +136,9 @@
 .lab-from-reception h4 { margin: 0 0 .25rem; }
 .lab-reception-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem .75rem; border-radius: var(--r-input); background: var(--surface); }
 .lab-reception-row .grow { flex: 1 1 14rem; min-width: 0; display: grid; }
+
+/* Keep request slips inside narrow containers (the doctor's clerking screen, phones):
+   the single grid column may shrink, and department buttons wrap instead of widening the page. */
+.lab-request, .lab-intake { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.lab-request > *, .lab-intake > * { min-width: 0; }
+.lab-request .lab-depts { flex-wrap: wrap; overflow-x: visible; }
