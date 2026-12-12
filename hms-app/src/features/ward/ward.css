@@ -176,6 +176,9 @@ circle.pg-fhr.is-out { fill: var(--surface); stroke: var(--critical); stroke-wid
 .pg-contraction.is-solid { fill: var(--slate); }
 .pg-hatch { stroke: var(--slate); stroke-width: 1.6; }
 .pg-dot { fill: var(--slate); }
+.pg-box-line { stroke: var(--hairline); stroke-width: 1; }
+.pg-contraction.is-ghost { fill: color-mix(in srgb, var(--teal) 22%, transparent); stroke: var(--teal); stroke-dasharray: 3 2; }
+.ward-details label.is-next { outline: 2px solid color-mix(in srgb, var(--teal) 45%, transparent); outline-offset: 3px; border-radius: 8px; }
 polyline.pg-pulse { stroke: var(--pg-pulse); } circle.pg-pulse { fill: var(--pg-pulse); stroke: var(--surface); stroke-width: 1.5; }
 .pg-bp { stroke: var(--tpr-bp); stroke-width: 1.5; }
 .pg-bp.is-out { stroke: var(--critical); }
@@ -193,3 +196,11 @@ polyline.pg-pulse { stroke: var(--pg-pulse); } circle.pg-pulse { fill: var(--pg-
 .partograph-warn { background: var(--banner-warn-bg); color: var(--amber); }
 .partograph-alarm { background: var(--banner-fail-bg); color: var(--critical); }
 .cell-critical { color: var(--critical); font-weight: 700; }
+.chart-bands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.chart-bands > span { color: var(--muted-1); margin-right: 2px; }
+.chart-band-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--hairline); background: var(--surface); border-radius: 999px; padding: 4px 10px; font: inherit; color: var(--slate); cursor: pointer; min-height: 30px; }
+.chart-band-chip > span { width: 10px; height: 10px; border-radius: 50%; background: var(--chip, var(--slate)); }
+.chart-band-chip[aria-pressed="false"] { color: var(--muted-2); background: transparent; text-decoration: line-through; }
+.chart-band-chip[aria-pressed="false"] > span { background: transparent; box-shadow: inset 0 0 0 1.5px var(--chip, var(--slate)); }
+.chart-band-chip.tpr-temperature { --chip: var(--tpr-temp); } .chart-band-chip.tpr-pulse { --chip: var(--tpr-pulse); }
+.chart-band-chip.tpr-respiratoryRate { --chip: var(--tpr-resp); } .chart-band-chip.tpr-gcs { --chip: #8a5a00; } .chart-band-chip.tpr-bp { --chip: var(--tpr-bp); }

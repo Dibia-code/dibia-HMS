@@ -6,6 +6,8 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { Button, Card, CardHead, EmptyState, Field, Input, Pill, Textarea } from '@/components'
 import { clinicalDate } from '@/features/doctor/clinicalFormat'
 import { awaitingConsultation, vitalsSummary } from '@/lib/triage'
+import { GrowthPanel } from '@/features/growth/GrowthPanel'
+import { isChild } from '@/lib/growth'
 import '@/features/doctor/clinical.css'
 
 const VITALS = [
@@ -80,7 +82,9 @@ export default function OutpatientTriage() {
   const { user } = useAuth()
   const repo = useRepo()
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
+  const { data: patients } = useLiveQuery(() => repo.list('patients'), [repo])
   const [open, setOpen] = useState(null)
+  const [growth, setGrowth] = useState(null)
   const [message, setMessage] = useState('')
   if (user?.hospitalId !== 'hosp_demo' || !user?.roles?.includes(ROLE.NURSE)) return null
 
@@ -98,6 +102,8 @@ export default function OutpatientTriage() {
     {!outpatients.length && <EmptyState icon="activity" title="No outpatients waiting for the doctor" />}
     {outpatients.map((visit) => {
       const triage = visit.clinical?.triage
+      const patient = (patients || []).find((p) => p.id === visit.patientId)
+      const child = patient && isChild(patient.dob)
       return <div className="row-line triage-row" key={visit.id}>
         <span className="grow">
           <span className="r-title">{visit.patientName}</span>
@@ -108,6 +114,8 @@ export default function OutpatientTriage() {
         {triage ? <Pill tone="active">Handed to doctor</Pill> : open === visit.id
           ? <Button size="sm" variant="quiet" onClick={() => setOpen(null)}>Cancel</Button>
           : <Button size="sm" variant="secondary" onClick={() => { setOpen(visit.id); setMessage('') }}>Record vitals</Button>}
+        {child && <Button size="sm" variant="quiet" aria-expanded={growth === visit.id} onClick={() => setGrowth(growth === visit.id ? null : visit.id)}>{growth === visit.id ? 'Hide growth' : 'Growth chart'}</Button>}
+        {child && growth === visit.id && <div className="triage-form"><GrowthPanel patient={patient} audience="nurse" /></div>}
         {open === visit.id && !triage && <div className="triage-form"><VitalsForm visit={visit} onDone={(done) => {
           setOpen(null)
           setMessage(`${done.patientName} handed over to the doctor with vitals.`)

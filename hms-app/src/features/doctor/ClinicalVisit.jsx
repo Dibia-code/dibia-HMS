@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import ResultMedia from '@/features/laboratory/ResultMedia'
 import { VitalsForm } from '@/features/nursing/OutpatientTriage'
+import { GrowthPanel } from '@/features/growth/GrowthPanel'
+import { isChild } from '@/lib/growth'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { naira } from '@/lib/format'
 import { DoctorWardChart } from '@/features/ward/WardPage'
@@ -263,6 +265,10 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
     {round && <details className="ward-panel" open={/matern|labour|labor/i.test(visit.admission?.ward || '') || undefined}>
       <summary>{patient.sex === 'male' ? 'Observations chart, nursing record and medicines' : 'Observations chart, partograph, nursing record and medicines'}</summary>
       <DoctorWardChart visitId={visit.id} />
+    </details>}
+    {isChild(patient.dob) && <details className="ward-panel growth-details" open>
+      <summary>Growth chart (WHO)</summary>
+      <GrowthPanel patient={patient} audience="doctor" />
     </details>}
     <div className={`clinical-layout${showBackground ? '' : ' wide'}`}>
       {showBackground && <aside className="clinical-context">

@@ -1,3 +1,4 @@
+import { ChartAudience } from '@/hooks/useChartView'
 import { useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import ClinicalInbox from '@/features/doctor/ClinicalInbox'
@@ -230,11 +231,11 @@ export function DoctorWardChart({ visitId }) {
   const service = useWard(visitId)
   const writer = useChartWrite(service)
   const chart = service.data?.charts[0]
-  return <div className="ward-workspace">
+  return <ChartAudience.Provider value="doctor"><div className="ward-workspace">
     <Status service={service} writer={writer} />
     {chart ? <AdmissionChart chart={chart} service={service} writer={writer} /> :
       service.data && <EmptyState icon="activity" title="This admission is outside your current doctor assignment" />}
-  </div>
+  </div></ChartAudience.Provider>
 }
 
 export default function WardPage() {

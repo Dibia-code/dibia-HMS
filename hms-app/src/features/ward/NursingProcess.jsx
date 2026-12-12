@@ -1,4 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useId, useMemo, useRef, useState } from 'react'
+import { ChartAudience, useChartWidth as useWidth, useFullScreen } from '@/hooks/useChartView'
+import { ChartReading } from './ChartReading'
 import { Button, Icon } from '@/components'
 import { GCS_BAND, TPR_BANDS, TPR_BP, TPR_SLOT_HOURS, VITAL_PANELS, fhrConcern, gcsTotal, interpretPartograph, interpretVitals, news2, nextObsDue, outOfRange, partographLines, tprGrid, vitalsSeries } from '@/lib/vitalsChart'
 import { formatWAT, fromWAT } from './wardTiming'
@@ -15,48 +17,6 @@ const ROWS = [
   { key: 'stool', label: 'Stool' },
   { key: 'weight', label: 'Weight kg' },
 ]
-
-// Measure the chart's real width so the grid fills the card and text stays a readable size.
-function useWidth() {
-  const [width, setWidth] = useState(0)
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    if (!ref.current) return
-    const measure = () => setWidth(ref.current.clientWidth)
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(ref.current)
-    return () => watch.disconnect()
-  }, [])
-  return [ref, width]
-}
-
-// Full-screen chart view: Esc closes it, and the page behind does not scroll.
-function useFullScreen() {
-  const [full, setFull] = useState(false)
-  useEffect(() => {
-    if (!full) return
-    const close = (event) => { if (event.key === 'Escape') setFull(false) }
-    document.addEventListener('keydown', close)
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', close); document.body.style.overflow = '' }
-  }, [full])
-  return [full, setFull]
-}
-
-// What the chart shows, in plain words (rules in lib/vitalsChart.js; no AI), plus how to read it.
-function ChartReading({ items, legend }) {
-  if (!items.length) return null
-  return <div className="chart-reading">
-    <h4>What the chart shows</h4>
-    <ul>{items.map((item) => <li key={item.key} className={`is-${item.level}`}>
-      <span className="chart-reading-dot" aria-hidden="true" /><strong>{item.label}</strong> <span>{item.text}</span>
-      {item.level !== 'ok' && <span className="sr-only"> ({item.level === 'alert' ? 'needs attention now' : 'outside normal'})</span>}
-    </li>)}</ul>
-    <details className="chart-legend"><summary>How to read this chart</summary>{legend}</details>
-    <p className="chart-reading-note">Worked out from the recorded values by fixed rules. It supports, and does not replace, clinical judgement.</p>
-  </div>
-}
 
 const TPR_LEGEND = <ul>
   <li>Columns are days, split into 4-hourly slots (6, 10, 2, 6, 10, 2), as on the paper chart.</li>
@@ -89,6 +49,8 @@ export function VitalsChart({ events, initial, onPickTime }) {
   const [empty, setEmpty] = useState(null)
   const [table, setTable] = useState(false)
   const [range, setRange] = useState(() => (window.innerWidth < 600 ? '1' : '3'))
+  const [hidden, setHidden] = useState(() => new Set())
+  const audience = useContext(ChartAudience)
   const [ref, width] = useWidth()
   const [full, setFull] = useFullScreen()
   const uid = useId().replace(/:/g, '')
@@ -111,7 +73,11 @@ export function VitalsChart({ events, initial, onPickTime }) {
   const x = (t) => L + ((t - grid.start) / (grid.end - grid.start)) * plotW
   let top = HEAD
   const hasGcs = rows.some((r) => r.gcs != null)
-  const bandDefs = hasGcs ? [...TPR_BANDS, GCS_BAND] : TPR_BANDS
+  const allBands = hasGcs ? [...TPR_BANDS, GCS_BAND] : TPR_BANDS
+  const shownBands = allBands.filter((b) => !hidden.has(b.key))
+  const bandDefs = shownBands.length ? shownBands : allBands
+  const showBp = !hidden.has('bp')
+  const toggle = (key) => setHidden((h) => { const next = new Set(h); if (next.has(key)) next.delete(key); else next.add(key); return next })
   const rowDefs = hasGcs ? [...ROWS.slice(0, 1), { key: 'gcsEye', label: 'GCS eye /4' }, { key: 'gcsVerbal', label: 'verbal /5' }, { key: 'gcsMotor', label: 'motor /6' },
     { key: 'pupils', label: 'Pupils L·R mm' }, ...ROWS.slice(1)] : ROWS
   const bands = bandDefs.map((band) => { const b = { ...band, height: Math.round(band.height * k), top }; top += b.height; return b })
@@ -176,6 +142,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
         {due && <span className={overdue ? 'is-overdue' : ''}>{overdue ? 'Observations overdue since' : 'Next observations due'} <strong>{formatWAT(new Date(due.at).toISOString())}</strong>{due.score ? ` (${due.hours < 1 ? 'every 15 min' : due.hours === 1 ? 'hourly' : `${due.hours}-hourly`} for NEWS2 ${due.score.score})` : ''}</span>}
         {onPickTime && !table && <span className="chart-hint">Key in readings with the form below, or tap an empty slot on the chart to record for that time.</span>}
       </div>
+      {audience === 'doctor' && <ChartReading items={interpretVitals(rows)} legend={TPR_LEGEND} />}
       <dl className="tpr-tiles">
         <div className={`tpr-tile tpr-news${shownScore ? ` news-${shownScore.risk}` : ''}`}>
           <dt>NEWS2</dt>
@@ -195,7 +162,13 @@ export function VitalsChart({ events, initial, onPickTime }) {
             <td data-label="Resp">{r.respiratoryRate ?? '-'}</td><td data-label="BP">{r.systolic ? `${r.systolic}/${r.diastolic ?? '?'}` : '-'}</td>
             <td data-label="SpO₂ %">{r.oxygen ?? '-'}</td><td data-label="Pain">{r.pain ?? '-'}</td><td data-label="By">{r.by}</td></tr>)}</tbody>
         </table></div>
-      ) : <div className={`tpr-scroll${full ? ' is-full' : ''}`} ref={ref}>
+      ) : <>
+      <div className="chart-bands" role="group" aria-label="Show on chart">
+        <span>Show</span>
+        {[...allBands.map((b) => [b.key, b.key === 'gcs' ? 'GCS' : b.label, `tpr-${b.key}`]), ['bp', 'BP', 'tpr-bp']].map(([key, label, cls]) =>
+          <button key={key} type="button" className={`chart-band-chip ${cls}`} aria-pressed={!hidden.has(key)} onClick={() => toggle(key)}><span aria-hidden="true" />{label}</button>)}
+      </div>
+      <div className={`tpr-scroll${full ? ' is-full' : ''}`} ref={ref}>
         {full && <div className="chart-full-bar"><strong>Observations chart</strong><Button size="sm" variant="ghost" onClick={() => setFull(false)}>Close</Button></div>}
         <div className="tpr-stage">
         {width > 0 && <svg className="tpr" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img"
@@ -226,7 +199,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
           <line x1={L} x2={L + plotW} y1={HEAD} y2={HEAD} className="tpr-band-edge" />
           {/* BP scale on the right, across the whole plot */}
           <text x={L + plotW + R / 2} y={HEAD - 6} textAnchor="middle" className="tpr-band-label tpr-label-bp">BP</text>
-          {Array.from({ length: (TPR_BP.max - TPR_BP.min) / TPR_BP.major + 1 }, (_, k) => TPR_BP.min + k * TPR_BP.major).map((v) =>
+          {showBp && Array.from({ length: (TPR_BP.max - TPR_BP.min) / TPR_BP.major + 1 }, (_, k) => TPR_BP.min + k * TPR_BP.major).map((v) =>
             <text key={v} x={L + plotW + 6} y={yBp(v) + 4} className="tpr-scale tpr-scale-bp">{v}</text>)}
           {hover != null && <rect x={x(times[hover]) - slotW / 2} y={HEAD} width={slotW} height={H - HEAD - 6} className="tpr-hover" />}
           {empty != null && <g className="tpr-add">
@@ -238,7 +211,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
             <text x={x(due.at) + 4} y={HEAD + 12}>{overdue ? 'Overdue' : 'Due'}</text>
           </g>}
           {/* BP arrows: systolic (top) to diastolic (bottom) */}
-          {rows.map((r, i) => r.systolic != null && <g key={i} className={outOfRange(BP_PANEL, r) ? 'tpr-bp is-out' : 'tpr-bp'}>
+          {showBp && rows.map((r, i) => r.systolic != null && <g key={i} className={outOfRange(BP_PANEL, r) ? 'tpr-bp is-out' : 'tpr-bp'}>
             <line x1={x(times[i])} x2={x(times[i])} y1={yBp(r.systolic)} y2={yBp(r.diastolic ?? r.systolic - 1)} markerStart={`url(#${uid}-up)`} markerEnd={`url(#${uid}-up)`} />
           </g>)}
           {/* Temperature, pulse, respiration lines */}
@@ -277,8 +250,8 @@ export function VitalsChart({ events, initial, onPickTime }) {
           ['pupils', 'Pupils', rows[hover].pupilLeft || rows[hover].pupilRight ? `L ${rows[hover].pupilLeft ?? '?'} ${rows[hover].pupilLeftReaction || ''} · R ${rows[hover].pupilRight ?? '?'} ${rows[hover].pupilRightReaction || ''}` : null, ''],
           ['gcs', 'GCS', rows[hover].gcs != null ? `${rows[hover].gcs} (E${rows[hover].gcsEye} V${rows[hover].gcsVerbal} M${rows[hover].gcsMotor})` : null, ''],
           ['news', 'NEWS2', scores[hover] ? `${scores[hover].score} ${RISK_LABEL[scores[hover].risk].toLowerCase()}` : null, '']]} />}
-      </div></div>}
-      <ChartReading items={interpretVitals(rows)} legend={TPR_LEGEND} />
+      </div></div></>}
+      {audience !== 'doctor' && <ChartReading items={interpretVitals(rows)} legend={TPR_LEGEND} />}
     </div>
   )
 }
@@ -415,9 +388,17 @@ export function Partograph({ chart, clock, disabled, save }) {
     {lines.crossedAction ? <p className="partograph-alarm" role="alert">▲ Cervical progress has crossed the ACTION line. Call the obstetrician now.</p>
       : lines.crossedAlert ? <p className="partograph-warn" role="alert">▲ Progress is to the right of the ALERT line. Review and consider referral or augmentation.</p> : null}
     {fhrConcern(last.fhr) && <p className="partograph-alarm" role="alert">▲ Fetal heart rate {last.fhr}/min is outside 110–160.</p>}
-    {entries.length > 0 && <PartographChart entries={entries} lines={lines} onPickTime={chart.current ? (at) => {
+    {entries.length > 0 && <PartographChart entries={entries} lines={lines} onPickTime={chart.current ? (at, values = {}) => {
       setPickAt(at)
-      if (formRef.current) { formRef.current.open = true; formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+      const form = formRef.current
+      if (!form) return
+      form.open = true
+      // A tap on the chart also fills the value it was tapped at (e.g. the 3rd contraction box = 3 per 10 min).
+      requestAnimationFrame(() => {
+        Object.entries(values).forEach(([name, value]) => { const input = form.querySelector(`[name="${name}"]`); if (input) input.value = value })
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        form.querySelector('[name="contractionSeconds"]')?.closest('label')?.classList.toggle('is-next', 'contractions' in values)
+      })
     } : null} />}
     {entries.length > 0 && <details className="ward-details"><summary>All readings as a table</summary><div className="table-wrap"><table className="data">
       <thead><tr><th>Time</th><th>Cervix cm</th><th>Descent /5</th><th>FHR</th><th>Contractions /10 min</th><th>Liquor · moulding</th><th>Pulse · BP</th><th>Temp</th><th>Urine</th><th>Oxytocin · drugs</th></tr></thead>
@@ -481,6 +462,7 @@ function PartographChart({ entries, lines, onPickTime }) {
   const [ref, width] = useWidth()
   const [full, setFull] = useFullScreen()
   const [hover, setHover] = useState(null)
+  const [ghost, setGhost] = useState(null)
   const uid = useId().replace(/:/g, '')
   const t0 = Date.parse(entries[0].actualAt)
   const hrs = (iso) => (Date.parse(iso) - t0) / HOUR
@@ -531,14 +513,29 @@ function PartographChart({ entries, lines, onPickTime }) {
   const pick = (event) => {
     const box = event.currentTarget.getBoundingClientRect()
     const px = ((event.clientX - box.left) / box.width) * W
+    const py = ((event.clientY - box.top) / box.height) * H
     const c = Math.floor((px - L) / colW)
     setHover(c >= 0 && c < cols ? c : null)
-    if (event.type === 'click' && onPickTime && c >= 0 && c < cols && !entries.some((e) => col(e.actualAt) === c)) {
+    const empty = c >= 0 && c < cols && !entries.some((e) => col(e.actualAt) === c)
+    const panel = panels.find((p) => py >= p.top && py < p.top + p.height)
+    setGhost(empty && onPickTime && panel?.key === 'contractions' ? { c, n: boxAt(py) } : null)
+    if (event.type === 'click' && onPickTime && empty) {
       const at = t0 + c * 30 * 60000
-      if (at <= Date.now()) onPickTime(at)
+      if (at <= Date.now()) onPickTime(at, valueAt(panel, py))
     }
   }
   const hovered = hover == null ? [] : entries.filter((e) => col(e.actualAt) === hover)
+  const boxH = (P.contractions.height - 10) / 5
+  const boxAt = (py) => Math.min(5, Math.max(1, 5 - Math.floor((py - P.contractions.top - 5) / boxH)))
+  const fromY = (panel, py) => panel.max - ((py - panel.top - 6) / (panel.height - 12)) * (panel.max - panel.min)
+  const valueAt = (panel, py) => {
+    if (!panel) return {}
+    if (panel.key === 'contractions') return { contractions: boxAt(py) }
+    if (panel.key === 'fhr') return { fhr: Math.round(fromY(panel, py) / 5) * 5 }
+    if (panel.key === 'cervix') return { cervix: Math.max(0, Math.min(10, Math.round(fromY(panel, py) * 2) / 2)) }
+    if (panel.key === 'maternal') return { pulse: Math.round(fromY(panel, py) / 2) * 2 }
+    return {}
+  }
   const lastFhr = fhr.at(-1), lastVe = cervix.at(-1)
   const fhrDue = lastFhr ? Date.parse(lastFhr.actualAt) + 30 * 60000 : null
   const veDue = lastVe ? Date.parse(lastVe.actualAt) + 4 * HOUR : null
@@ -550,7 +547,7 @@ function PartographChart({ entries, lines, onPickTime }) {
       {expected10 && expected10 > Date.now() && <span>On the alert line, full dilatation by <strong>{formatWAT(new Date(expected10).toISOString())}</strong></span>}
     </div>
     <div className="chart-actions-row">
-      {onPickTime ? <p className="chart-hint">Key readings into the form below, or tap an empty half-hour column on the chart to record for that time.</p> : <span />}
+      {onPickTime ? <p className="chart-hint">Key readings into the form below, or tap the chart: tap an empty column at a value (e.g. the 3rd contraction box, or 140 on the fetal heart) and the form opens with the time and that value filled in.</p> : <span />}
       <Button size="sm" variant="quiet" onClick={() => setFull(true)} aria-label="Expand partograph to full screen"><Icon name="expand" size={15} /> Full screen</Button>
     </div>
     <div className={`tpr-scroll${full ? ' is-full' : ''}`} ref={ref}>
@@ -564,7 +561,7 @@ function PartographChart({ entries, lines, onPickTime }) {
           <linearGradient id={`${uid}-fhr`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" className="pg-stop-fhr" stopOpacity=".26" /><stop offset="1" className="pg-stop-fhr" stopOpacity="0" /></linearGradient>
           <linearGradient id={`${uid}-pulse`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" className="pg-stop-pulse" stopOpacity=".22" /><stop offset="1" className="pg-stop-pulse" stopOpacity="0" /></linearGradient>
           <pattern id={`${uid}-hatch`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" className="pg-hatch" /></pattern>
-          <pattern id={`${uid}-dots`} width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1" className="pg-dot" /></pattern>
+          <pattern id={`${uid}-dots`} width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" className="pg-dot" /></pattern>
         </defs>
         {panels.map((panel) => <g key={panel.key}>
           {panel.step
@@ -605,7 +602,9 @@ function PartographChart({ entries, lines, onPickTime }) {
           <text x={L + h * 2 * colW + colW} y={P.hours.top + 14} textAnchor="middle" className="tpr-slot">{h + 1}</text>
           {h % 2 === 0 && <text x={L + h * 2 * colW} y={P.time.top + 14} textAnchor="start" className="tpr-slot">{watParts(t0 + h * HOUR, { hour: '2-digit', minute: '2-digit' })}</text>}
         </g>)}
-        {/* Contractions: boxes filled per 10 min; dots under 20 s, hatched 20–40 s, solid over 40 s */}
+        {/* Contractions: five empty boxes per half hour, as on the paper form */}
+        {Array.from({ length: 5 }, (_, k) => <line key={`cb${k}`} x1={L} x2={L + plotW} y1={P.contractions.top + 5 + k * boxH} y2={P.contractions.top + 5 + k * boxH} className="pg-box-line" />)}
+        {/* Filled boxes per 10 min; dots under 20 s, hatched 20–40 s, solid over 40 s */}
         {[...new Map(with_('contractions').map((e) => [col(e.actualAt), e.reading])).entries()].map(([c, r]) =>
           Array.from({ length: Math.min(5, Number(r.contractions)) }, (_, k) => {
             const s = Number(r.contractionSeconds || 0)
@@ -613,6 +612,8 @@ function PartographChart({ entries, lines, onPickTime }) {
             return <rect key={`${c}-${k}`} x={L + c * colW + 1.5} y={P.contractions.top + 5 + (4 - k) * h + 1} width={colW - 3} height={h - 2}
               fill={s > 40 ? undefined : s >= 20 ? `url(#${uid}-hatch)` : `url(#${uid}-dots)`} className={s > 40 ? 'pg-contraction is-solid' : 'pg-contraction'} />
           }))}
+        {ghost && Array.from({ length: ghost.n }, (_, k) => <rect key={`g${k}`} x={L + ghost.c * colW + 1.5} y={P.contractions.top + 5 + (4 - k) * boxH + 1}
+          width={colW - 3} height={boxH - 2} className="pg-contraction is-ghost" />)}
         {textRow('oxytocin')}
         {with_('drugs').map((e) => <text key={`d${e.id}`} x={L + col(e.actualAt) * colW + 2} y={P.drugs.top + 26} className="pg-note">{String(e.reading.drugs).slice(0, Math.max(6, Math.floor(colW * 6 / 7)))}</text>)}
         {/* Maternal pulse and BP */}
