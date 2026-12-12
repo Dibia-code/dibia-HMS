@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components'
 import { formatWAT, fromWAT, watInput } from './wardTiming'
 import { COVER_LABELS } from '../../../../backend/src/ward-chart.js'
@@ -22,8 +22,10 @@ export function WardForm({ title, children, blocked, onSave, submit }) {
   </form>
 }
 
-export function ActualTime({ clock }) {
+// `at` (ms) prefills the time, e.g. when a nurse or doctor taps an empty slot on a chart.
+export function ActualTime({ clock, at }) {
   const input = useRef(null)
+  useEffect(() => { if (at && input.current) input.current.value = new Date(at + 3600000).toISOString().slice(0, 19) }, [at])
   return <div>
     <WardField label="Actual time (WAT)">
       <input ref={input} name="actualAt" type="datetime-local" step="1" required />

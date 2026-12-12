@@ -598,7 +598,7 @@ export async function ensureShowcaseDemoSeed() {
   const ev = (id, kind, hoursBack, actor, body) => ({ id, kind, actorId: actor.id, author: actor.name, authorRole: actor.role, enteredAt: at(hoursBack), actualAt: at(hoursBack), ...body })
   const amina = { id: 'st_h_nurse', name: 'Nurse Amina Bello', role: 'Registered nurse' }
   const ifeoma = { id: 'st_h_nurse_relief', name: 'Nurse Ifeoma Eze', role: 'Registered nurse' }
-  const duty = (id, ward, staff) => ({ id, kind: 'duty', ward, author: 'Ward lead roster', staffId: staff.id, start: at(3), enteredAt: at(3), end: at(-21) })
+  const duty = (id, ward, staff) => ({ id, kind: 'duty', ward, author: 'Ward lead roster', staffId: staff.id, start: at(3), enteredAt: at(3), end: at(-24 * 30) })
   const vit = (id, hoursBack, actor, v) => ev(id, 'observation', hoursBack, actor, { values: `Temp ${v.temperature} °C · Pulse ${v.pulse}/min · Resp ${v.respiratoryRate}/min · BP ${v.systolic}/${v.diastolic} mmHg · SpO₂ ${v.oxygen}%${v.pain != null ? ` · Pain ${v.pain}/10` : ''}`, vitals: v })
   const admit = (id, p, ward, bed, hoursBack, doctorId, doctor, events, extra = {}) => ({
     id, hospitalId: P, branchId: B, patientId: p.id, patientName: p.fullName, dibiaId: p.dibiaId, visitNo: `V-DEMO-${id.slice(-4).toUpperCase()}`,
@@ -611,11 +611,17 @@ export async function ensureShowcaseDemoSeed() {
     duty('sc-duty-k', 'Surgical Ward', ifeoma),
     ev('sc-ass-k', 'assessment', 70, ifeoma, { sections: { arrival: 'Arrived from recovery by trolley, drowsy but rousable.', skin: 'Dressing over right iliac fossa dry and intact.', elimination: 'Passed urine 6 h post-op.', activity: 'Mobilising with help from day 1.', diagnoses: 'Acute pain related to surgical wound; risk of infection.' } }),
     ev('sc-cp-k', 'care-plan', 69, ifeoma, { diagnosis: 'Acute pain related to surgical incision', objectives: 'Pain score 3/10 or less within 48 hours', orders: 'Analgesia as charted; reposition 2-hourly; check wound each shift; encourage early walking.' }),
-    vit('sc-v-k1', 66, ifeoma, { temperature: 37.9, pulse: 104, respiratoryRate: 22, systolic: 128, diastolic: 82, oxygen: 96, pain: 7 }),
-    vit('sc-v-k2', 50, ifeoma, { temperature: 37.6, pulse: 96, respiratoryRate: 20, systolic: 124, diastolic: 80, oxygen: 97, pain: 5 }),
-    vit('sc-v-k3', 34, amina, { temperature: 37.2, pulse: 88, respiratoryRate: 18, systolic: 122, diastolic: 78, oxygen: 98, pain: 4 }),
-    vit('sc-v-k4', 18, amina, { temperature: 36.9, pulse: 82, respiratoryRate: 18, systolic: 120, diastolic: 76, oxygen: 98, pain: 3 }),
-    vit('sc-v-k5', 2, ifeoma, { temperature: 36.8, pulse: 78, respiratoryRate: 16, systolic: 118, diastolic: 74, oxygen: 99, pain: 2 }),
+    // 4-hourly post-op observations: fever and tachycardia settling, pain coming down.
+    ...[
+      [66, 37.9, 104, 22, 128, 82, 96, 7, 1, 0], [62, 37.8, 100, 22, 126, 80, 96, 7, null, null], [58, 37.6, 98, 20, 124, 82, 97, 6, 1, null],
+      [54, 37.7, 96, 20, 126, 80, 97, 6, null, null], [50, 37.6, 96, 20, 124, 80, 97, 5, 1, 0], [46, 37.4, 92, 20, 122, 78, 97, 5, null, null],
+      [42, 37.5, 94, 18, 124, 80, 98, 5, 1, null], [38, 37.2, 90, 18, 122, 78, 98, 4, null, null], [34, 37.2, 88, 18, 122, 78, 98, 4, 2, 0],
+      [30, 37.0, 86, 18, 120, 78, 98, 4, null, null], [26, 37.1, 86, 18, 120, 76, 98, 3, 1, null], [22, 36.9, 84, 18, 120, 76, 98, 3, null, null],
+      [18, 36.9, 82, 18, 120, 76, 98, 3, 1, 1], [14, 36.8, 80, 16, 118, 76, 99, 3, null, null], [10, 36.9, 80, 16, 118, 74, 99, 2, 1, null],
+      [6, 36.7, 78, 16, 118, 74, 99, 2, null, null], [2, 36.8, 78, 16, 118, 74, 99, 2, 1, 0],
+    ].map(([h, temperature, pulse, respiratoryRate, systolic, diastolic, oxygen, pain, urine, stool], i) =>
+      vit(`sc-v-k${i + 1}`, h, h > 30 && h < 50 ? amina : ifeoma, { temperature, pulse, respiratoryRate, systolic, diastolic, oxygen, pain,
+        ...(urine != null ? { urine: urine * 250 + 50 } : {}), consciousness: 'A', ...(stool != null ? { stool } : {}), ...(h === 66 || h === 18 ? { weight: 74 } : {}) })),
     ev('sc-n-k1', 'nursing-note', 20, amina, { category: 'Wound or dressing', note: 'Wound inspected, clean and dry, no discharge. Dressing left intact.' }),
     ev('sc-n-k2', 'nursing-note', 2, ifeoma, { category: 'Patient condition', note: 'Tolerating soft diet, walked to the toilet unaided. Pain controlled with oral analgesia.' }),
   ]
@@ -623,8 +629,12 @@ export async function ensureShowcaseDemoSeed() {
     duty('sc-duty-f', 'Maternity Ward', amina),
     ev('sc-ass-f', 'assessment', 7, amina, { sections: { arrival: 'Walked in with husband, contractions since early morning.', inspection: 'G2P1, term pregnancy, cephalic.', diagnoses: 'Labour in progress; anxiety about delivery.' } }),
     ev('sc-p-f1', 'partograph', 6, amina, { reading: { fhr: 140, cervix: 4, descent: 4, contractions: 2, contractionSeconds: 30, pulse: 84, systolic: 118, diastolic: 76, temperature: 36.8, liquor: 'I (intact)' }, start: { gravida: 2, para: 1, membranesRupturedAt: null } }),
+    // Half-hourly fetal heart and contractions between the 2-hourly examinations, as on the paper partograph.
+    ...[[5.5, 142, 2, 30, 84], [5, 138, 3, 35, 86], [4.5, 140, 3, 35, 86], [3.5, 134, 3, 40, 88], [3, 136, 3, 40, 88], [2.5, 130, 4, 40, 90],
+      [1.5, 132, 4, 45, 90], [1, 126, 4, 45, 92]].map(([h, fhr, contractions, contractionSeconds, pulse], i) =>
+      ev(`sc-p-fh${i}`, 'partograph', h, amina, { reading: { fhr, contractions, contractionSeconds, pulse, ...(h === 5 ? { urineVolume: 150, urineProtein: 'Nil', urineAcetone: 'Nil' } : {}), ...(h === 3 ? { temperature: 37 } : {}) } })),
     ev('sc-p-f2', 'partograph', 4, amina, { reading: { fhr: 136, cervix: 6, descent: 3, contractions: 3, contractionSeconds: 40, pulse: 88, liquor: 'C (clear)', moulding: '0' } }),
-    ev('sc-p-f3', 'partograph', 2, amina, { reading: { fhr: 132, cervix: 7, descent: 3, contractions: 4, contractionSeconds: 45, pulse: 90, systolic: 122, diastolic: 80 } }),
+    ev('sc-p-f3', 'partograph', 2, amina, { reading: { fhr: 132, cervix: 7, descent: 3, contractions: 4, contractionSeconds: 45, pulse: 90, systolic: 122, diastolic: 80, liquor: 'C (clear)', moulding: '+', urineVolume: 100, urineProtein: 'Trace', urineAcetone: 'Nil', drugs: 'IV Ringer\'s lactate 1 L', oxytocin: 0 } }),
     ev('sc-p-f4', 'partograph', 0.5, amina, { reading: { fhr: 128, cervix: 8, descent: 2, contractions: 4, contractionSeconds: 50, pulse: 92 } }),
   ]
   const halimaEvents = [
@@ -635,9 +645,15 @@ export async function ensureShowcaseDemoSeed() {
   ]
   const ngoziEvents = [
     duty('sc-duty-n', 'Medical Ward', amina),
-    vit('sc-v-n1', 40, amina, { temperature: 36.9, pulse: 92, respiratoryRate: 20, systolic: 178, diastolic: 104, oxygen: 97 }),
-    vit('sc-v-n2', 24, amina, { temperature: 36.7, pulse: 86, respiratoryRate: 18, systolic: 156, diastolic: 96, oxygen: 98 }),
-    vit('sc-v-n3', 6, amina, { temperature: 36.8, pulse: 80, respiratoryRate: 18, systolic: 142, diastolic: 88, oxygen: 98 }),
+    // Hypertensive emergency with drowsiness on admission: BP and GCS improve together.
+    vit('sc-v-n1', 40, amina, { temperature: 36.9, pulse: 92, respiratoryRate: 20, systolic: 178, diastolic: 104, oxygen: 97, gcsEye: 3, gcsVerbal: 4, gcsMotor: 6, pupilLeft: 3, pupilRight: 3, pupilLeftReaction: 'brisk', pupilRightReaction: 'brisk' }),
+    vit('sc-v-n1b', 36, amina, { temperature: 36.8, pulse: 90, respiratoryRate: 20, systolic: 170, diastolic: 100, oxygen: 97, gcsEye: 3, gcsVerbal: 4, gcsMotor: 6, pupilLeft: 3, pupilRight: 3, pupilLeftReaction: 'brisk', pupilRightReaction: 'brisk' }),
+    vit('sc-v-n1c', 32, amina, { temperature: 36.8, pulse: 88, respiratoryRate: 18, systolic: 164, diastolic: 98, oxygen: 98, gcsEye: 4, gcsVerbal: 4, gcsMotor: 6, pupilLeft: 3, pupilRight: 3, pupilLeftReaction: 'brisk', pupilRightReaction: 'brisk' }),
+    vit('sc-v-n1d', 28, amina, { temperature: 36.7, pulse: 88, respiratoryRate: 18, systolic: 160, diastolic: 98, oxygen: 98, gcsEye: 4, gcsVerbal: 5, gcsMotor: 6, pupilLeft: 3, pupilRight: 3, pupilLeftReaction: 'brisk', pupilRightReaction: 'brisk' }),
+    vit('sc-v-n2', 24, amina, { temperature: 36.7, pulse: 86, respiratoryRate: 18, systolic: 156, diastolic: 96, oxygen: 98, gcsEye: 4, gcsVerbal: 5, gcsMotor: 6, pupilLeft: 3, pupilRight: 3, pupilLeftReaction: 'brisk', pupilRightReaction: 'brisk' }),
+    vit('sc-v-n2b', 16, amina, { temperature: 36.8, pulse: 84, respiratoryRate: 18, systolic: 150, diastolic: 92, oxygen: 98, gcsEye: 4, gcsVerbal: 5, gcsMotor: 6 }),
+    vit('sc-v-n2c', 10, amina, { temperature: 36.7, pulse: 82, respiratoryRate: 18, systolic: 146, diastolic: 90, oxygen: 98, gcsEye: 4, gcsVerbal: 5, gcsMotor: 6 }),
+    vit('sc-v-n3', 6, amina, { temperature: 36.8, pulse: 80, respiratoryRate: 18, systolic: 142, diastolic: 88, oxygen: 98, gcsEye: 4, gcsVerbal: 5, gcsMotor: 6 }),
     ev('sc-cp-n', 'care-plan', 38, amina, { diagnosis: 'Risk of injury related to high blood pressure', objectives: 'BP below 150/90 within 72 hours', orders: 'BP 4-hourly; give antihypertensives as charted; low-salt diet; report headache or blurred vision.' }),
   ]
   for (const v of [

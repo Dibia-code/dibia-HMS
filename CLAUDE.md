@@ -110,6 +110,17 @@ History of presenting complaint and treatment plan stay private to the facility.
 - **Surgery** (nav label, route still `theatre`): separate tabs Booked and pre-op · In theatre · Recovery · Past · Cancelled (`?tab=`).
 - Lab request slips fit narrow containers (clerking screen, phones).
 
+### Charts (12 Dec 2026)
+
+- **TPR / observations chart** (`VitalsChart` in `features/ward/NursingProcess.jsx`, helpers in `lib/vitalsChart.js`): one grid like the ward's paper chart: day columns with 4-hourly slots (6 10 2 6 10 2 WAT), temperature (blue), pulse (red), respiration (green) and, when recorded, Glasgow Coma Scale (brown) in bands with their own left scales; BP as a systolic→diastolic arrow on a 0–280 right-hand scale; rows for NEWS2, GCS E/V/M, pupils, SpO₂, pain, urine, stool, weight. Range 24 h / 3 days / 7 days / all (24 h by default on phones), hover card, full-screen view, table view.
+- **NEWS2** (`news2()`, RCP SpO₂ scale 1) per complete set; ACVPU and *on oxygen* are recorded on the observation form (a GCS below 15 counts as reduced consciousness when ACVPU is blank). Banner when the latest score needs escalation; next observations due from the NEWS2 frequency (`nextObsDue`).
+- **GCS and pupils** on the observation form (*Neurological observations*); backend validation in `ward-chart.js` (`gcsEye/gcsVerbal/gcsMotor`, `pupilLeft/Right` + reaction).
+- **Partograph** (`PartographChart`): modified WHO layout on one half-hour axis (FHR, liquor, moulding, cervix X with alert/action lines and descent O, contractions boxes by duration, oxytocin, drugs, maternal pulse/BP, temperature, urine); FHR (30 min) and VE (4-hourly) due times.
+- **Plain-language reading** under each chart (`interpretVitals`, `interpretPartograph`): fixed rules, no AI, with a *How to read this chart* key. A deeper AI reading would be a paid per-doctor feature.
+- Readings are keyed into the forms; tapping an empty slot/column on a chart opens the form with that time filled in (`ActualTime at`).
+- Doctors see the same chart and partograph in the ward round (*Observations chart, partograph…* panel, open by default on maternity/labour wards).
+- **Growth charts are not built**: they need the WHO Child Growth Standards LMS tables, which must be downloaded from WHO (not drawn from memory).
+
 Note: https://dibia-hms.vercel.app is built from `main` and does **not** have this work. Review on https://dibia-hms-demo.vercel.app/demo.
 
 ## Conventions

@@ -7,7 +7,9 @@ export const outcomes = ['given', 'held', 'refused', 'omitted']
 const VITAL_LIMITS = {
   temperature: [30, 45], pulse: [20, 250], respiratoryRate: [4, 80], systolic: [40, 300], diastolic: [20, 200],
   oxygen: [40, 100], weight: [0.3, 400], urine: [0, 10000], pain: [0, 10], glucose: [0.5, 50],
+  gcsEye: [1, 4], gcsVerbal: [1, 5], gcsMotor: [1, 6], pupilLeft: [1, 9], pupilRight: [1, 9],
 }
+const PUPIL_REACTIONS = ['brisk', 'sluggish', 'fixed']
 function vitalSigns(input) {
   if (!input || typeof input !== 'object') return null
   const out = {}
@@ -19,6 +21,17 @@ function vitalSigns(input) {
     out[key] = n
   }
   if (input.stool !== undefined && input.stool !== '') out.stool = content(String(input.stool), 'stool', 100)
+  // ACVPU and supplemental oxygen, for the NEWS2 early warning score.
+  if (input.consciousness !== undefined && input.consciousness !== '') {
+    requireValue(['A', 'C', 'V', 'P', 'U'].includes(input.consciousness), 'Consciousness must be A, C, V, P or U.')
+    out.consciousness = input.consciousness
+  }
+  if (input.onOxygen === true) out.onOxygen = true
+  for (const key of ['pupilLeftReaction', 'pupilRightReaction']) {
+    if (input[key] === undefined || input[key] === '') continue
+    requireValue(PUPIL_REACTIONS.includes(input[key]), 'Pupil reaction must be brisk, sluggish or fixed.')
+    out[key] = input[key]
+  }
   return Object.keys(out).length ? out : null
 }
 function describeVitals(v) {
@@ -28,6 +41,9 @@ function describeVitals(v) {
     v.respiratoryRate != null && `Resp ${v.respiratoryRate}/min`, v.systolic != null && `BP ${v.systolic}/${v.diastolic ?? '?'} mmHg`,
     v.oxygen != null && `SpO₂ ${v.oxygen}%`, v.pain != null && `Pain ${v.pain}/10`, v.glucose != null && `Glucose ${v.glucose} mmol/L`,
     v.weight != null && `Weight ${v.weight} kg`, v.urine != null && `Urine ${v.urine} ml`, v.stool && `Stool ${v.stool}`,
+    v.consciousness && v.consciousness !== 'A' && `ACVPU ${v.consciousness}`, v.onOxygen && 'On oxygen',
+    v.gcsEye && v.gcsVerbal && v.gcsMotor && `GCS ${v.gcsEye + v.gcsVerbal + v.gcsMotor}/15 (E${v.gcsEye} V${v.gcsVerbal} M${v.gcsMotor})`,
+    (v.pupilLeft || v.pupilRight) && `Pupils L ${v.pupilLeft ?? '?'} mm ${v.pupilLeftReaction || ''} R ${v.pupilRight ?? '?'} mm ${v.pupilRightReaction || ''}`.replace(/\s+/g, ' ').trim(),
   ].filter(Boolean).join(' · ')
 }
 // Nursing admission assessment (Parklane Nursing Process Form, functional health patterns).

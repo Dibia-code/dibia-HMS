@@ -260,8 +260,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       <VitalsForm visit={visit} action="clinical.vitals_recorded" submitLabel="Save vitals"
         record={(action, change) => save(action, change, 'Vitals saved.')} onDone={() => setRecordingVitals(false)} />
     </Card>}
-    {round && <details className="ward-panel">
-      <summary>Shared ward chart and medication administration</summary>
+    {round && <details className="ward-panel" open={/matern|labour|labor/i.test(visit.admission?.ward || '') || undefined}>
+      <summary>{patient.sex === 'male' ? 'Observations chart, nursing record and medicines' : 'Observations chart, partograph, nursing record and medicines'}</summary>
       <DoctorWardChart visitId={visit.id} />
     </details>}
     <div className={`clinical-layout${showBackground ? '' : ' wide'}`}>

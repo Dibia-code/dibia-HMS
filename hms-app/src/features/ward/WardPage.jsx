@@ -100,10 +100,15 @@ function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled })
   const observations = chart.events.filter((entry) => entry.kind === 'observation').sort((a, b) => b.actualAt.localeCompare(a.actualAt))
   const home = chart.events.filter((entry) => entry.kind === 'reconciliation').reverse()
   const initial = chart.initialObservation
+  const [pickAt, setPickAt] = useState(null)
+  const formRef = useRef(null)
   return <div className="ward-secondary">
     <section className="ward-panel ward-panel-wide">
       <h3>Observations</h3>
-      <VitalsChart events={chart.events} initial={initial} />
+      <VitalsChart events={chart.events} initial={initial} onPickTime={chart.current ? (at) => {
+        setPickAt(at)
+        if (formRef.current) { formRef.current.open = true; formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+      } : null} />
       {initial && <div className="ward-record">
         <strong>Admission observations</strong>
         <p>{[
@@ -117,9 +122,9 @@ function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled })
       {observations.map((entry) => <div className="ward-record" key={entry.id}>
         <strong>{formatWAT(entry.actualAt)}</strong><p>{entry.values}</p><small>{authorAt(entry)}</small>
       </div>)}
-      {chart.current && <details className="ward-details">
+      {chart.current && <details className="ward-details" ref={formRef}>
         <summary>Record observation</summary>
-        <ObservationForm clock={clock} disabled={disabled} save={save} />
+        <ObservationForm clock={clock} disabled={disabled} save={save} at={pickAt} />
       </details>}
     </section>
     <section className="ward-panel">
