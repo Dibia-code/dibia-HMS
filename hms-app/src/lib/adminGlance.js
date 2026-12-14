@@ -1,5 +1,5 @@
 // Figures for the admin's at-a-glance dashboard. Plain functions so they can be tested.
-import { isUnsettledPayment } from './billing.js'
+import { receipts } from './collections.js'
 import { occupiedSpaces } from './wards.js'
 
 const DAY = 86400000
@@ -27,12 +27,8 @@ export function patientsPerDay(visits = [], days = 14, now = Date.now()) {
 }
 
 // Money actually collected (HMO portions and unconfirmed transfers excluded, refunds subtracted) plus shop sales.
-export function revenuePerDay(payments = [], sales = [], days = 14, now = Date.now()) {
-  const money = payments.filter((p) => !isUnsettledPayment(p)).map((p) => ({
-    at: p.createdAt,
-    amount: p.type === 'refund' ? -(p.amount || 0) : (p.methods || []).filter((m) => m.method !== 'hmo').reduce((s, m) => s + (m.amount || 0), 0),
-  }))
-  for (const s of sales) money.push({ at: s.createdAt, amount: s.total || 0 })
+export function revenuePerDay(payments = [], sales = [], days = 14, now = Date.now(), refunds = []) {
+  const money = receipts(payments, sales, refunds)
   return perDay(money, days, now, (m) => m.at, (m) => m.amount)
 }
 

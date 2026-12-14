@@ -1,5 +1,5 @@
 import { appendSyncChange, getBranch, getDomainRecord, getProfile, getStaff, listDomainRecordsAfter, query, saveDomainRecord, transaction } from './supabase-store.js'
-import { canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
+import { canReadRecord, canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
 
 const tenantEntities = ['hospitals', 'branches', 'staff', 'staff_roles', 'patients', 'visits', 'appointments', 'payments', 'sales', 'products', 'batches', 'stock_movements', 'prescriptions', 'dispensings', 'refunds', 'expenses', 'customers', 'suppliers', 'purchase_orders', 'transfers', 'stock_counts', 'hmo_claims', 'devices', 'shift_reports', 'audit_log', 'complaints', 'hr_actions', 'staff_payments', 'settings']
 const stableValue = (value) => Array.isArray(value) ? value.map(stableValue) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableValue(value[key])])) : value
@@ -43,7 +43,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   const saleProductIds = new Set(ops.filter((operation) => operation?.entity === 'sales').flatMap((operation) => (operation.payload?.items || []).map((item) => String(item.productId || ''))))
   const adminOnly = new Set(['hospitals'])
   const elevatedRoles = new Set(['facility_admin', 'ceo_owner', 'super_admin'])
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support'])
+  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   const acked = []
   const rejected = []
 
@@ -91,6 +91,24 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
       rejected.push({ opId, code: 'forbidden', message: 'Your role does not have permission to change this record', retryable: false })
       continue
     }
+    const can = permission => hasPermission({permission, roles, grants, denies})
+    if (entity === 'visits' && can('admissions.record') && !can('queue.manage') && !can('patients.manage')) {
+      const current = await getDomainRecord(tenantId,'visits',recordId)
+      const next = operation.payload
+      const admission = next.admission
+      const protectedFields = new Set([...Object.keys(current || {}), ...Object.keys(next)])
+      const changed = [...protectedFields].some(key => !['admission','type','updatedAt'].includes(key) &&
+        JSON.stringify(stableValue(current?.[key] ?? null)) !== JSON.stringify(stableValue(next[key] ?? null)))
+      if (changed || action !== 'update' || !current || current.status === 'closed' || !can('queue.view') ||
+          next.type !== 'inpatient' || !admission?.decisionBy?.trim() || admission.placementUpdatedBy !== actorId ||
+          admission.recordedBy !== (current.admission?.recordedBy || actorId) ||
+          (current.admission?.admittedAt && admission.admittedAt !== current.admission.admittedAt) ||
+          Object.keys(admission).some(key => !['ward','bed','recordedBy','admittedAt','decisionBy','placementUpdatedBy','placementUpdatedAt'].includes(key)
+            && admission[key] !== current.admission?.[key])) {
+        rejected.push({opId,code:'forbidden',message:'Only clinician-authorised admission and placement are permitted',retryable:false})
+        continue
+      }
+    }
     const cashierOnlyFrontDesk = roles.includes('cashier') && !roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin', 'branch_manager', 'receptionist', 'doctor', 'nurse'].includes(role))
     const billingOnlyVisitEdit = entity === 'visits' && action === 'update' &&
       hasPermission({ permission: 'billing.edit', roles, grants, denies }) &&
@@ -115,6 +133,26 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
     }
     if (operation.payload.actorId && operation.payload.actorId !== actorId) {
       rejected.push({ opId, code: 'forbidden', message: 'Record actor does not match the signed-in staff member', retryable: false })
+      continue
+    }
+    if (!admin && roles.includes('pharmacy_cashier') && ['sales','refunds','shift_reports'].includes(entity)) {
+      const sourceId = entity === 'refunds' ? operation.payload.saleId : recordId
+      const source = entity === 'refunds' || action === 'update'
+        ? await getDomainRecord(tenantId, entity === 'refunds' ? 'sales' : entity,sourceId) : null
+      if (operation.payload.cashierId !== actorId || ((entity === 'refunds' || action === 'update') &&
+          (!source || source.cashierId !== actorId || source.branchId !== operation.payload.branchId))) {
+        rejected.push({opId,code:'forbidden',message:'Only your own counter transactions are available',retryable:false})
+        continue
+      }
+    }
+    if (!admin && entity === 'payments' && operation.payload.type === 'refund' && !can('billing.refund')) {
+      rejected.push({opId,code:'forbidden',message:'Refund permission required',retryable:false})
+      continue
+    }
+    if (!admin && ['sales','refunds','shift_reports','payments'].includes(entity) &&
+        ((actor.branchId && actor.branchId !== operation.payload.branchId) ||
+        (action === 'create' && operation.payload.cashierId !== actorId))) {
+      rejected.push({ opId, code: 'forbidden', message: 'Wrong branch or cashier', retryable:false })
       continue
     }
     const branchId = operation.payload.branchId
@@ -187,6 +225,12 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
             'select attributes from public.visits where hospital_id = $1 and id = $2 for update',
             [tenantId, recordId],
           )
+          const previous = current.rows[0]?.attributes || {}
+          const changed = key => JSON.stringify(stableValue(previous[key] ?? null)) !== JSON.stringify(stableValue(payload[key] ?? null))
+          if ((changed('clinical') && (!roles.some(role => ['doctor','laboratory_technician'].includes(role)) || denies.includes('clinical.workspace'))) ||
+              (changed('admission') && !can('queue.manage') && !can('admissions.record') && !roles.includes('doctor'))) {
+            return {rejected:{code:'forbidden',message:'Clinical or admission access required',retryable:false}}
+          }
           const route = payload.route
           const oldRoute = current.rows[0]?.attributes?.route
           if (route?.doctorId && (route.doctorId !== oldRoute?.doctorId ||
@@ -259,7 +303,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
 
 export async function readSupabaseChanges({ tenantId, cursor = 0, auth }) {
   const result = await query('select sequence,entity,record_id,operation,payload,created_at from public.sync_changes where hospital_id = $1 and sequence > $2 order by sequence asc limit 500', [tenantId, Number(cursor || 0)])
-  const changes = result.rows.filter((row) => canReadSyncEntity(row.entity, auth)).map((row) => ({ cursor: Number(row.sequence), entity: row.entity, recordId: row.record_id, op: row.operation, payload: row.payload, at: row.created_at }))
+  const changes = result.rows.filter((row) => canReadRecord(row.entity, auth, row.payload)).map((row) => ({ cursor: Number(row.sequence), entity: row.entity, recordId: row.record_id, op: row.operation, payload: row.payload, at: row.created_at }))
   return { changes, cursor: result.rows.length ? Number(result.rows.at(-1).sequence) : Number(cursor || 0) }
 }
 
@@ -291,5 +335,5 @@ export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSiz
   }
   const last = page.at(-1)
   const nextState = hasMore && last ? { after: `${last.entity}|${last.recordId}`, highWater } : null
-  return { records: page, nextState, deltaCursor: highWater }
+  return { records: page.filter(item => canReadRecord(item.entity, auth, item.payload)), nextState, deltaCursor: highWater }
 }

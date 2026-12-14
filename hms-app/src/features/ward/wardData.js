@@ -1,5 +1,5 @@
 import { getDB } from '@/data/db'
-import { buildCoverKinds, chartEvent, isCurrentAdmission, wardAccess, wardChart } from '../../../../backend/src/ward-chart.js'
+import { assignedWard, nursingRoster, chartEvent, isCurrentAdmission, wardAccess, wardChart } from '../../../../backend/src/ward-chart.js'
 
 const demoNurse = 'st_h_nurse'
 const demoVisit = 'vi_clinical_ward'
@@ -16,17 +16,9 @@ const demoStaff = [
 
 // Demo Hospital runs the same ward-chart rules as the backend (backend/src/ward-chart.js), on
 // every current admission in this browser. Zainab Sule's seeded chart keeps its sample orders.
-// Other admissions start with the ward lead from Ward settings on duty for 24 hours; a ward with
-// no lead starts with a coverage gap, which the duty desk, doctor or admin must escalate.
-function seedEvents(visit, wards) {
-  const enteredAt = visit.admission?.admittedAt || visit.openedAt
-  const seedAt = Date.parse(enteredAt)
-  if (visit.id !== demoVisit) {
-    const ward = wards.find((item) => item.name?.toLowerCase() === String(visit.admission?.ward || '').trim().toLowerCase())
-    const lead = demoStaff.find((person) => person.id === ward?.leadId)
-    return lead ? [{ id: 'demo-duty-' + visit.id, kind: 'duty', ward: visit.admission.ward, author: 'Ward lead roster',
-      staffId: lead.id, start: enteredAt, enteredAt, end: new Date(seedAt + demoDay).toISOString() }] : []
-  }
+// Lead assignment alone never implies patient duty.
+function seedEvents(visit) {
+  if (visit.id !== demoVisit) return []
   return [
     { id: 'demo-duty', kind: 'duty', ward: 'Medical Ward', author: 'Demo duty lead', staffId: demoNurse,
       start: visit.openedAt, enteredAt: visit.openedAt, end: new Date(Date.parse(visit.openedAt) + demoDay).toISOString() },
@@ -40,11 +32,11 @@ function seedEvents(visit, wards) {
 
 function demoScope(visit, user, wards, policy) {
   const actor = {
-    id: user.userId, name: user.name, roles: user.roles, branchId: visit.branchId,
+    id: user.userId, name: user.name, roles: user.roles, branchId: user.branchId,
     manager: user.userId === 'st_h_admin', desk: user.permGrants?.includes('ward.support') && !user.permDenies?.includes('ward.support'),
   }
-  return { now: Date.now(), actor, visit, events: [...seedEvents(visit, wards), ...(visit.demoWardEvents || [])],
-    coverKinds: buildCoverKinds(demoStaff, policy), medicationEnabled: true }
+  return assignedWard({ wards, now: Date.now(), actor, events: [...seedEvents(visit), ...(visit.demoWardEvents || [])],
+    coverKinds: nursingRoster(demoStaff, policy), medicationEnabled: true }, visit)
 }
 
 async function demoRequest(user, path, body) {
@@ -52,8 +44,8 @@ async function demoRequest(user, path, body) {
   const tx = db.transaction(['visits', 'patients', 'hospitals'], body ? 'readwrite' : 'readonly')
   const hospital = await tx.objectStore('hospitals').get('hosp_demo')
   const wards = hospital?.wards || []
-  const policy = hospital?.wardCover === 'rn_only' ? 'rn_only' : 'flexible'
-  const cover = buildCoverKinds(demoStaff, policy)
+  const policy = hospital?.wardCover === 'no_rn' ? 'no_rn' : 'rn_only'
+  const cover = nursingRoster(demoStaff, policy)
   // Responsible doctor: the routed doctor, else the doctor who signed the admitting consultation.
   const withAllergies = async (visit) => {
     const patient = await tx.objectStore('patients').get(visit.patientId)

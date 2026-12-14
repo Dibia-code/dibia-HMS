@@ -139,6 +139,19 @@ export function buildCoverKinds(staff, policy = 'flexible') {
   return kinds
 }
 
+// Neither an auxiliary designation nor a missing RN grants nursing duty.
+export function nursingRoster(staff, staffing) {
+  return staffing === 'no_rn' ? new Map() : buildCoverKinds(staff, 'rn_only')
+}
+
+export function assignedWard(scope, visit) {
+  const ward = scope.wards.find(w => w.name.trim().toLowerCase() === visit.admission?.ward?.trim().toLowerCase())
+  const members = new Set([ward?.leadId, ...(ward?.memberIds || [])])
+  const actor = { ...scope.actor, desk: scope.actor.desk && members.has(scope.actor.id) }
+  const coverKinds = new Map([...scope.coverKinds].filter(([id]) => members.has(id)))
+  return { ...scope, actor, coverKinds, visit }
+}
+
 export function coverKinds({ eligibleIds, coverKinds: kinds }) {
   return kinds || new Map([...(eligibleIds || [])].map((id) => [id, 'rn']))
 }

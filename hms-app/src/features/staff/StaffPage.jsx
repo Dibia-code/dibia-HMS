@@ -1,3 +1,4 @@
+import { useHospital } from '@/hooks/useHospital'
 import { useMemo, useState } from 'react'
 import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { useAuth } from '@/auth/AuthContext'
@@ -15,6 +16,7 @@ import {
 } from '@/components'
 
 const STAFF_TITLES = [
+  'Chief Cashier', 'Central Cashier', 'Pharmacy Cashier',
   'House Officer', 'Medical Officer', 'Senior Medical Officer', 'Resident Doctor',
   'Registrar', 'Senior Registrar', 'Consultant',
   'Registered Nurse (RN)', 'Registered Midwife (RM)', 'Nursing Officer II', 'Nursing Officer I',
@@ -31,14 +33,27 @@ const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const backendAuthEnabled = hmsBackendAuthEnabled
 const ADMIN_ONLY_PERMS = new Set([
   PERM.DASHBOARD_ADMIN, PERM.STAFF_MANAGE, PERM.SETTINGS_MANAGE,
-  PERM.SUBSCRIPTION_MANAGE, PERM.CEO_VIEW, PERM.WARD_SUPPORT,
+  PERM.SUBSCRIPTION_MANAGE, PERM.CEO_VIEW, PERM.ADMISSIONS_RECORD, PERM.REVIEW_COLLECTIONS, PERM.WARD_SUPPORT,
 ])
 
 // Staff — the many-to-many role model in the UI (§4). Each person can hold
 // several roles (staff_roles join); the chip picker edits that set and
 // repo.saveStaff reconciles the join rows atomically. Access downstream is the
 // UNION of permissions across every role shown here.
+function Access({member}) {
+  if (member.active === false) return 'Suspended'
+  const rights = new Set([...permissionsFor(member.roleSlugs || member.roles), ...(member.permGrants || [])])
+  for (const p of member.permDenies || []) rights.delete(p)
+  if (!rights.has(PERM.BILLING_VIEW) || !(member.roleSlugs || member.roles || []).includes(ROLE.CASHIER)) rights.delete(PERM.REVIEW_COLLECTIONS)
+  if (!rights.has(PERM.QUEUE_VIEW)) rights.delete(PERM.ADMISSIONS_RECORD)
+  const labels = new Map(PERM_GROUPS.flatMap(group => group.items))
+  return <details><summary style={{cursor:'pointer'}}>{rights.size} permissions</summary>
+    {[...rights].map(p => <div key={p}>{labels.get(p) || p}</div>)}
+  </details>
+}
+
 export default function StaffPage() {
+  const {config} = useHospital()
   const repo = useRepo()
   const sync = useSyncEngine()
   const toast = useToast()
@@ -288,7 +303,8 @@ export default function StaffPage() {
                   <Input id="s-pin" type="password" inputMode="numeric" autoComplete="off" value={draft.pin} onChange={(e) => set('pin', e.target.value.replace(/\D/g, '').slice(0, 6))} />
                 </Field>
               )}
-              <Field label="Fine-tune access" span2 hint="Give this person extra actions, or take away actions their roles would normally allow.">
+              <Field label="Access after saving" span2 hint="Clinical actions also require appropriate credentials and duty."><Access member={draft}/></Field>
+              <Field label="Fine-tune access"  span2 hint="Give this person extra actions, or take away actions their roles would normally allow.">
                 <div className="perm-grid">
                   {PERM_GROUPS.map((g) => {
                     const items = canAssignAdminRoles ? g.items : g.items.filter(([perm]) => !ADMIN_ONLY_PERMS.has(perm))
@@ -297,10 +313,10 @@ export default function StaffPage() {
                       <div className="pg-title">{g.group}</div>
                       {items.map(([perm, label]) => {
                         const fromRole = roleUnion.has(perm)
-                        const on = fromRole ? !draft.permDenies.includes(perm) : draft.permGrants.includes(perm)
+                        const on = (fromRole || draft.permGrants.includes(perm)) && !draft.permDenies.includes(perm)
                         return (
                           <label key={perm} className={`perm-row ${on ? 'on' : ''}`}>
-                            <input type="checkbox" checked={on} onChange={() => toggle(fromRole ? 'permDenies' : 'permGrants', perm)} />
+                            <input type="checkbox" checked={on} onChange={() => toggle(fromRole || draft.permDenies.includes(perm) ? 'permDenies' : 'permGrants', perm)} />
                             <span>{label}</span>
                             {fromRole ? <em>from role</em> : on ? <em>extra</em> : null}
                           </label>
@@ -339,7 +355,11 @@ export default function StaffPage() {
                 </span>
               ),
             },
-            { key: 'phone', header: 'Phone', render: (r) => r.phone || '—' },
+            { key: 'ward', header: 'Ward', render: r => config.wards.flatMap(w => {
+              const id = r.authUserId || r.id
+              return w.leadId === id ? [w.name+' (lead)'] : w.memberIds?.includes(id) ? [w.name] : []
+            }).join(', ') || '—' },
+            { key: 'access', header: 'Effective access', render: r => <Access member={r}/> },
             { key: 'branchId', header: 'Branch', render: (r) => branchName(r.branchId) },
             { key: 'profession', header: 'Professional title', render: (r) => r.profession || '—' },
             { key: 'roles', header: 'Workspace roles', render: (r) => <RoleBadges roles={r.roles} /> },

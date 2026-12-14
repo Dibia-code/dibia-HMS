@@ -70,7 +70,7 @@ function Coverage({ chart, disabled, save, clock, eligible }) {
       {duty.supervisor && <> · supervised by {duty.supervisor}</>}</p>}
     {current && !access.covered && <p>{access.canTakeDuty
       ? 'No one is on ward duty for this patient. You can take duty below, or contact the facility duty lead.'
-      : 'No one is on ward duty for this patient. Contact the facility duty lead; a doctor or nursing-support staff can take duty if the facility allows it.'}</p>}
+      : 'No one is on ward duty for this patient. Escalate to the duty lead. Nursing intake remains pending until a verified RN accepts duty.'}</p>}
     {access.canTakeDuty && <TakeDutyForm disabled={disabled} onSave={save} clock={clock} coverKind={access.actorCover} />}
     {accepted && (access.nurse || access.doctor) && <p>Accepted handover: {accepted.note} · {authorAt(accepted)}</p>}
     {nextOffer && <p>Handover offered by {offer.author} · acceptance from {formatWAT(offer.start)}{access.incoming && <> · {offer.note}</>}</p>}
@@ -249,7 +249,8 @@ export default function WardPage() {
   const chosen = charts.find((chart) => chart.id === selected) || charts[0]
 
   return <div className="ward-workspace">
-    <OutpatientTriage />
+    {user.roles.includes('nurse') && !user.permDenies?.includes('clinical.workspace') && <OutpatientTriage />}
+    {user.permGrants?.includes('ward.support') && <p>{user.name} · Ward support · Operational notes and escalation</p>}
     <Status service={service} writer={writer} />
     {user.hospitalId === 'hosp_demo' && <a className="btn btn-quiet btn-sm"
       href="/ward-handoff-demo.html?staffing=shift-gap&view=nursing">Open fictional nursing walkthrough</a>}
@@ -259,6 +260,7 @@ export default function WardPage() {
       </Button>}
       {notifications.feedback && <small role="status">{notifications.feedback}</small>}
     </div>}
+    {service.data?.wardCover === 'no_rn' && <p className="ward-panel">No RN on staff · Escalate to the clinical lead for safe cover or transfer. Support notes do not complete nursing intake.</p>}
     {service.data?.manager && <details className="ward-panel">
       <summary>Verify nursing credentials</summary>
       <WardForm title="Facility verification record" blocked={writer.disabled} submit="Record licence check"

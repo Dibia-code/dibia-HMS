@@ -22,7 +22,7 @@ export const HOSPITAL_ID = 'hosp_demo'
 export const HOSPITAL_SLUG = 'demohospital'
 const HOSP_BRANCH = 'br_demo_hosp'
 const HOSP_BRANCH_OUTREACH = 'br_demo_hosp_outreach'
-const DEMO_STAFF_IDS = new Set(['st_h_admin', 'st_h_recep', 'st_h_duty', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_nurse_relief', 'st_h_chew', 'st_h_lab'])
+const DEMO_STAFF_IDS = new Set(['st_h_pos','st_h_aux','st_h_admin', 'st_h_recep', 'st_h_duty', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_nurse_relief', 'st_h_chew', 'st_h_lab'])
 
 // Remove only the known synthetic Demo Hospital tenant when switching a local
 // browser from the demo repository to the real backend-backed workspace.
@@ -97,7 +97,7 @@ function buildHospital() {
   const staff = [
     { id: 'st_h_admin', hospitalId: P, branchId: B, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true },
     { id: 'st_h_recep', hospitalId: P, branchId: B, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true },
-    { id: 'st_h_cash', hospitalId: P, branchId: B, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true },
+    { id: 'st_h_cash', hospitalId: P, branchId: B, name: 'Bola Adeyemi', profession:'Chief Cashier', permGrants:['collections.review'], email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true },
     { id: 'st_h_pharm', hospitalId: P, branchId: B, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true },
     { id: 'st_h_doctor', hospitalId: P, branchId: B, name: 'Dr. Okafor', email: 'doctor@demohospital.ng', phone: '+234 803 555 0105', profession: 'doctor', active: true },
     { id: 'st_h_doctor_bassey', hospitalId: P, branchId: B, name: 'Dr. Bassey', email: 'doctor.bassey@demohospital.ng', phone: '+234 803 555 0106', profession: 'doctor', active: true },
@@ -185,12 +185,14 @@ export async function ensureHospitalDemoStaff() {
     { staff: { id: 'st_h_nurse_relief', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Nurse Ifeoma Eze', email: 'relief@demohospital.ng', active: true }, role: ROLE.NURSE },
     // Community health extension worker: a nurse account with no verified RN licence, so the ward
     // chart treats her as nursing support (covers only under a named supervisor).
-    { staff: { id: 'st_h_chew', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chinyere Okonkwo (CHEW)', email: 'chew@demohospital.ng', active: true }, role: ROLE.NURSE },
+    { staff: { id: 'st_h_chew', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chinyere Okonkwo (CHEW)', permGrants:['ward.support'], email: 'chew@demohospital.ng', active: true }, role: ROLE.NURSE },
     { staff: { id: 'st_h_lab', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tari Adebayo', email: 'lab@demohospital.ng', active: true }, role: ROLE.LABORATORY_TECHNICIAN },
     { staff: { id: 'st_h_admin', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true }, role: ROLE.FACILITY_ADMIN },
     { staff: { id: 'st_h_recep', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true }, role: ROLE.RECEPTIONIST },
-    { staff: { id: 'st_h_duty', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tunde Adeyemi', email: 'dutydesk@demohospital.ng', active: true, permGrants: ['ward.support'] }, role: ROLE.RECEPTIONIST },
-    { staff: { id: 'st_h_cash', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Bola Adeyemi', email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true }, role: ROLE.CASHIER },
+    { staff: { id:'st_h_aux', hospitalId:HOSPITAL_ID, branchId:HOSP_BRANCH, name:'Efe Lawal', profession:'Healthcare Assistant (Auxiliary)', email:'aux@demohospital.ng', active:true, permGrants:['ward.support'] }, role:ROLE.WARD_ASSISTANT },
+    { staff: { id:'st_h_pos', hospitalId:HOSPITAL_ID, branchId:HOSP_BRANCH, name:'Ada Ojo', profession:'Pharmacy Cashier', email:'counter@demohospital.ng', active:true }, role:ROLE.PHARMACY_CASHIER },
+    { staff: { id: 'st_h_duty', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tunde Adeyemi', email: 'dutydesk@demohospital.ng', active: true, permGrants: ['ward.support','queue.view','admissions.record'] }, role: ROLE.WARD_ASSISTANT },
+    { staff: { id: 'st_h_cash', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Bola Adeyemi', profession:'Chief Cashier', permGrants:['collections.review'], email: 'cashier@demohospital.ng', phone: '+234 803 555 0103', active: true }, role: ROLE.CASHIER },
     { staff: { id: 'st_h_pharm', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Chuka Eze', email: 'pharmacy@demohospital.ng', phone: '+234 803 555 0104', active: true }, role: ROLE.PHARMACIST },
     // The demo pharmacist is also the superintendent pharmacist, so the PIN (1234) can approve
     // overrides. A plain pharmacist role cannot approve its own overrides.
@@ -319,7 +321,12 @@ export async function ensureHospitalOperationsSeed() {
       { id: 'po_h_1', hospitalId: P, branchId: B, reference: 'PO-1001', supplierId: 'su_h_1', status: 'pending', total: 14400, items: [{ productId: 'pd_h_amox', qty: 60, cost: 240 }], createdAt: daysFromNow(-2), updatedAt: now },
       { id: 'po_h_2', hospitalId: P, branchId: B, reference: 'PO-1000', supplierId: 'su_h_2', status: 'received', total: 8400, items: [{ productId: 'pd_h_ors', qty: 120, cost: 70 }], createdAt: daysFromNow(-15), updatedAt: daysFromNow(-12) },
     ],
+    refunds: [
+      {id:'refund_demo_1', branchId:B, saleId:'sale_pos_2', reference:'SALE-P02', amount:350, reason:'Duplicate sale', cashierId:'st_h_pos', cashierName:'Ada Ojo', createdAt:now},
+    ],
     sales: [
+      ...[1,2].map(n => ({id:'sale_pos_'+n, branchId:B, reference:'SALE-P0'+n, items:[{productId:'pd_h_ors',name:'ORS Sachets',qty:5,price:70,lineTotal:350}],total:350, subtotal:350, payment:n===1?'pos':'cash', cashierId:'st_h_pos',cashierName:'Ada Ojo',status:n===1?'completed':'refunded',createdAt:now})),
+
       { id: 'sale_h_1', hospitalId: P, branchId: B, reference: 'SALE-DEMO-001', items: [{ productId: 'pd_h_para', name: 'Paracetamol 500mg', qty: 2, price: 90, lineTotal: 180 }], subtotal: 180, total: 180, payment: 'cash', customerId: null, customerName: null, cashierId: 'st_h_pharm', cashierName: 'Chuka Eze', status: 'completed', createdAt: hoursAgo(2), updatedAt: hoursAgo(2) },
       { id: 'sale_h_2', hospitalId: P, branchId: B, reference: 'SALE-DEMO-002', items: [{ productId: 'pd_h_ors', name: 'ORS Sachets', qty: 3, price: 70, lineTotal: 210 }], subtotal: 210, total: 210, payment: 'credit', customerId: 'cu_h_1', customerName: 'Ikechukwu Eze', cashierId: 'st_h_pharm', cashierName: 'Chuka Eze', status: 'completed', createdAt: hoursAgo(5), updatedAt: hoursAgo(5) },
     ],
@@ -370,7 +377,7 @@ export async function ensureHospitalOperationsSeed() {
 // admitting from Queue). Zainab Sule's seeded admission uses Medical Ward / Bed 04.
 const beds = (prefix, count) => Array.from({ length: count }, (_, index) => `${prefix}${String(index + 1).padStart(2, '0')}`)
 export const DEMO_WARDS = [
-  { id: 'wd_demo_medical', name: 'Medical Ward', spaces: beds('Bed ', 12), leadId: 'st_h_nurse' },
+  { id: 'wd_demo_medical', name: 'Medical Ward', memberIds:['st_h_nurse_relief','st_h_aux','st_h_duty','st_h_chew'], spaces: beds('Bed ', 12), leadId: 'st_h_nurse' },
   { id: 'wd_demo_surgical', name: 'Surgical Ward', spaces: beds('Bed ', 10), leadId: 'st_h_nurse_relief' },
   { id: 'wd_demo_maternity', name: 'Maternity Ward', spaces: [...beds('Bed ', 8), 'Labour Room 1', 'Labour Room 2'], leadId: 'st_h_nurse' },
   { id: 'wd_demo_children', name: "Children's Ward", spaces: beds('Cot ', 6), leadId: null },

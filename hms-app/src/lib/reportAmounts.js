@@ -49,7 +49,7 @@ export function summarizePatientBilling(visits, payments, since, { prescriptions
     services: [...services],
     diagnosticServices: [...diagnosticServices],
     doctors: [...doctors.values()].sort((a, b) => (b.fees + b.prescriptions + b.diagnostics) - (a.fees + a.prescriptions + a.diagnostics)),
-    netPatientPayments: [...methods].reduce((sum, [method, amount]) => method === 'hmo' ? sum : sum + amount, 0),
+    netPatientPayments: [...methods].reduce((sum, [method, amount]) => ['cash','pos','transfer'].includes(method) ? sum + amount : sum, 0),
     hmo: methods.get('hmo') || 0,
   }
 }

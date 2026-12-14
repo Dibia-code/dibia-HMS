@@ -1,0 +1,43 @@
+import { isUnsettledPayment } from './billing.js'
+
+export const watDate = at => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })
+
+function sourceOf(payment) {
+  if (payment.department) return payment.department
+  const sources = new Set((payment.lines || []).map(line => line.department || ({
+    consultation:'Consultation', pharmacy:'Pharmacy', diagnostics:'Diagnostics', bed:'Inpatient'
+  })[line.type] || 'Central'))
+  return sources.size === 1 ? [...sources][0] : 'Central'
+}
+
+export function receipts(payments = [], sales = [], refunds = []) {
+  const rows = []
+  const byId = new Map([...payments, ...sales].map(r => [r.id, r]))
+  function add(record, method, value, department, originalId) {
+    const at = record.createdAt || record.refundedAt
+    const original = byId.get(originalId)
+    const debit = record.type === 'refund' || record.reversal || record.saleId
+    if (!['cash', 'transfer', 'pos'].includes(method) || !Number.isFinite(Date.parse(at)) ||
+        ['pending','failed','void','cancelled'].includes(record.status) || isUnsettledPayment(record) || !Number.isFinite(+value) || +value <= 0) return
+    rows.push({
+      at, date: watDate(at), department, method, branch: record.branchId || original?.branchId,
+      cashier: record.cashierId || record.cashierName, name: record.cashierName,
+      amount: (debit ? -1 : 1) * Math.round(value * 100) / 100,
+      receipt: record.saleId ? record.id : record.receiptNo || record.reference || record.id,
+      action: record.reversal ? 'Reversal' : debit ? 'Refund' : 'Received',
+      original: debit && (original?.receiptNo || original?.reference || record.refundOfNo || originalId || 'Missing reference'),
+      reason: record.reason,
+    })
+  }
+  for (const p of payments) {
+    for (const m of p.methods || []) add(p, m.method, m.amount, sourceOf(byId.get(p.refundOf) || p), p.refundOf)
+  }
+  for (const s of sales) {
+    if (['completed', 'refunded'].includes(s.status)) add(s, s.payment, s.total, 'Pharmacy')
+  }
+  for (const r of refunds) {
+    const sale = byId.get(r.saleId)
+    if (sale && !isUnsettledPayment(sale)) add(r, r.method || sale.payment, r.amount, 'Pharmacy', r.saleId)
+  }
+  return rows.sort((a,b) => Date.parse(b.at) - Date.parse(a.at))
+}

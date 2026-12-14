@@ -1,3 +1,4 @@
+import { occupiedSpaces } from '@/lib/wards'
 import { useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { ROLE } from '@/auth/roles'
@@ -14,6 +15,9 @@ export default function WardSettings() {
   const { config } = useHospital()
   const toast = useToast()
   const [draft, setDraft] = useState(null)
+  const {data: visits} = useLiveQuery(() => repo.list('visits'), [repo])
+  const [room, setRoom] = useState('')
+  const [bed, setBed] = useState('')
   const [busy, setBusy] = useState(false)
   const roles = user.roles || []
   const admin = roles.some((role) => [ROLE.CEO_OWNER, ROLE.FACILITY_ADMIN, ROLE.SUPER_ADMIN].includes(role))
@@ -21,7 +25,7 @@ export default function WardSettings() {
   const { data: staff } = useLiveQuery(() => admin ? repo.withScope({ branchId: null }).list('staff') : [], [repo, admin])
   const { data: links } = useLiveQuery(() => admin ? repo.withScope({ branchId: null }).list('staff_roles') : [], [repo, admin])
   const nurseIds = new Set((links || []).filter((link) => link.role === ROLE.NURSE).map((link) => link.staffId))
-  const leads = (staff || []).filter((member) => nurseIds.has(member.id) && member.active !== false && (!sync.remote.configured || member.authUserId))
+  const leads = (staff || []).filter((member) => nurseIds.has(member.id) && member.active !== false && member.id !== 'st_h_chew' && (!sync.remote.configured || member.authUserId))
   const wards = config.wards.filter((ward) => admin || (nursing && ward.leadId === user.userId))
 
   usePageHeader({ title: 'Ward settings', subtitle: 'Set up rooms and beds and assign ward leads' }, [])
@@ -36,9 +40,17 @@ export default function WardSettings() {
       toast.error('Enter a ward name and unique room or bed labels')
       return
     }
+    const previous = wards.find(w => w.id === draft.id)
+    if (previous) {
+      const occupied = occupiedSpaces(visits,previous.name)
+      if (occupied.size && (previous.name !== name || [...occupied.keys()].some(key => !spaces.some(s => s.toLowerCase() === key)))) {
+        toast.error('Transfer patients before renaming an occupied ward or removing an occupied bed.')
+        return
+      }
+    }
     setBusy(true)
     try {
-      const ward = { id: draft.id, name, spaces, leadId: draft.leadId || null }
+      const ward = { memberIds: draft.memberIds || [], id: draft.id, name, spaces, leadId: draft.leadId || null }
       if (sync.remote.configured) {
         const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/wards/${ward.id}`, {
           method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ward),
@@ -86,16 +98,13 @@ export default function WardSettings() {
       <CardHead title="Ward cover when no registered nurse is on duty" />
       <fieldset className="ward-cover-options" disabled={busy}>
         <legend className="sr-only">Ward cover policy</legend>
-        <label className="ward-cover-option">
-          <input type="radio" name="ward-cover" checked={config.wardCover !== 'rn_only'} onChange={() => saveCover('flexible')} />
-          <span><strong>Doctors and nursing support can cover (recommended)</strong>
-            <span className="r-sub">For facilities that often have no RN on a shift. A doctor, or a nursing-support staff member (auxiliary nurse, CHEW) working under a named supervisor, can take ward duty, record observations and give medicines. Every entry shows who covered.</span></span>
-        </label>
-        <label className="ward-cover-option">
-          <input type="radio" name="ward-cover" checked={config.wardCover === 'rn_only'} onChange={() => saveCover('rn_only')} />
-          <span><strong>Registered nurses only</strong>
-            <span className="r-sub">Only nurses with a verified NMCN licence can hold ward duty and give medicines. Without one, the ward shows a coverage gap.</span></span>
-        </label>
+        {[
+          ['rn_only','RN roster in place','During a gap, escalate to the duty lead. The incoming verified RN must take duty before signing nursing entries.'],
+          ['no_rn','No registered nurse on staff','Pause nursing sign-off. Escalate for qualified cover or transfer and check facility licensing requirements. Authorised staff can record placement and operational notes.']
+        ].map(([value,title,hint]) => <label className="ward-cover-option" key={value}>
+          <input type="radio" name="ward-cover" checked={config.wardCover === value} onChange={() => saveCover(value)}/>
+          <span><strong>{title}</strong><span className="r-sub">{hint}</span></span>
+        </label>)}
       </fieldset>
     </Card>}
     <Card>
@@ -103,7 +112,7 @@ export default function WardSettings() {
         {admin && <Button variant="primary" disabled={busy} onClick={() => setDraft({ id: crypto.randomUUID(), name: '', spaces: '', leadId: '' })}>Add ward</Button>}
       </CardHead>
       {wards.length ? wards.map((ward) => <div className="row-line" key={ward.id}>
-        <span className="grow"><strong>{ward.name}</strong><span className="r-sub">{ward.spaces.length} configured spaces · {ward.leadId ? 'Ward lead assigned' : 'No ward lead assigned'}</span></span>
+        <span className="grow"><strong>{ward.name}</strong><span className="r-sub">{occupiedSpaces(visits,ward.name).size} occupied / {ward.spaces.length} spaces · {ward.leadId ? leads.find(m => (m.authUserId || m.id) === ward.leadId)?.name || 'Lead assigned' : 'No lead'}</span></span>
         <Button variant="quiet" disabled={busy} onClick={() => setDraft({ ...ward, spaces: ward.spaces.join('\n') })}>Edit {ward.name}</Button>
       </div>) : <p className="text-muted">{admin ? 'Add the first ward or patient room.' : 'No ward has been assigned to you.'}</p>}
     </Card>
@@ -111,7 +120,15 @@ export default function WardSettings() {
       <CardHead title="Ward details" />
       <form onSubmit={save}>
         <Field label="Ward name" htmlFor="ward-name"><Input id="ward-name" required maxLength={80} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
-        <Field label="Rooms and beds" htmlFor="ward-spaces" hint="Enter one label per line, for example Room 2 · Bed A."><textarea className="input" id="ward-spaces" rows={5} value={draft.spaces} onChange={(event) => setDraft({ ...draft, spaces: event.target.value })} /></Field>
+        <div className="row">
+          <Field label="Room"><Input placeholder="Room 2" value={room} onChange={e => setRoom(e.target.value)}/></Field>
+          <Field label="Bed"><Input placeholder="Bed A" value={bed} onChange={e => setBed(e.target.value)}/></Field>
+          <Button type="button" disabled={!room.trim() || !bed.trim()} onClick={() => {
+            setDraft({...draft,spaces:[draft.spaces.trim(),room.trim()+' · '+bed.trim()].filter(Boolean).join('\n')})
+            setBed('')
+          }}>Add bed</Button>
+        </div>
+        <Field label="Rooms and beds"  htmlFor="ward-spaces" hint="Enter one label per line, for example Room 2 · Bed A."><textarea className="input" id="ward-spaces" rows={5} value={draft.spaces} onChange={(event) => setDraft({ ...draft, spaces: event.target.value })} /></Field>
         {admin && <Field label="Ward lead" htmlFor="ward-lead" hint="Assign a registered nursing staff member responsible for this ward.">
           <Select id="ward-lead" value={draft.leadId || ''} onChange={(event) => setDraft({ ...draft, leadId: event.target.value })}>
             <option value="">No ward lead assigned</option>
@@ -119,6 +136,18 @@ export default function WardSettings() {
             {leads.map((member) => <option key={member.id} value={member.authUserId || member.id}>{member.name}</option>)}
           </Select>
         </Field>}
+        {admin && <fieldset className="ward-cover-options">
+          <legend>Ward team · assignment alone does not grant sign-off</legend>
+          {(staff || []).filter(m => m.active !== false && (nurseIds.has(m.id) || m.permGrants?.includes('ward.support'))).map(m => {
+            const id = m.authUserId || m.id
+            const members = draft.memberIds || []
+            return <label className="ward-cover-option" key={id}>
+              <input type="checkbox" checked={members.includes(id)} onChange={e => setDraft({...draft,
+                memberIds: e.target.checked ? [...members,id] : members.filter(item => item !== id)})}/>
+              {m.name} · {m.profession || (nurseIds.has(m.id) ? 'Nursing' : 'Ward support')}
+            </label>
+          })}
+        </fieldset>}
         <div className="row"><Button disabled={busy} onClick={() => setDraft(null)}>Cancel</Button><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save ward'}</Button></div>
       </form>
     </Card>}

@@ -18,6 +18,7 @@ export const ROLE = {
   ACCOUNTANT: 'accountant',
   WAREHOUSE_OFFICER: 'warehouse_officer',
   DOCTOR: 'doctor',
+  WARD_ASSISTANT: 'ward_assistant',
   NURSE: 'nurse',
   LABORATORY_TECHNICIAN: 'laboratory_technician',
 }
@@ -39,6 +40,7 @@ export const ROLES = [
   { slug: ROLE.ACCOUNTANT, label: 'Accountant' },
   { slug: ROLE.WAREHOUSE_OFFICER, label: 'Warehouse Officer' },
   { slug: ROLE.DOCTOR, label: 'Doctor' },
+  { slug: ROLE.WARD_ASSISTANT, label: 'Ward support' },
   { slug: ROLE.NURSE, label: 'Nurse' },
   { slug: ROLE.LABORATORY_TECHNICIAN, label: 'Laboratory Scientist' },
 ]

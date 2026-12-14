@@ -201,7 +201,7 @@ function hospitalSettingsResponse(settings) {
     pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
     doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
     wards: Object.values(settings.wards || {}),
-    wardCover: settings.wardCover === 'rn_only' ? 'rn_only' : 'flexible',
+    wardCover: settings.wardCover === 'no_rn' ? 'no_rn' : 'rn_only',
     ...(Array.isArray(settings.departments) ? { departments: settings.departments } : {}),
   }
 }
@@ -279,14 +279,18 @@ app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
     const previous = wards[id]
     if (!admin && previous?.leadId !== sub) return { status: 403, error: 'Only the assigned ward lead can edit this ward' }
     const nextLead = admin ? leadId || null : previous.leadId
-    if (admin && nextLead) {
-      const eligible = await client.query("select 1 from public.profiles where hospital_id=$1 and id::text=$2 and active and 'nurse'=any(roles)", [tenantId, nextLead])
-      if (!eligible.rowCount) return { status: 400, error: 'Choose an active nursing account in this hospital' }
+    if (nextLead) {
+      const eligible = await client.query("select 1 from public.profiles p join public.ward_credentials c on p.id=c.staff_id and p.hospital_id=c.hospital_id where p.hospital_id=$1 and p.id::text=$2 and p.active and 'nurse'=any(p.roles) and c.expires_at > now() and not ('clinical.workspace'=any(coalesce(p.perm_denies,'{}')))", [tenantId, nextLead])
+      if (!eligible.rowCount) return { status: 400, error: 'Choose an active nurse with current verified credentials' }
     }
     if (Object.values(wards).some((ward) => ward.id !== id && ward.name.toLowerCase() === cleanName.toLowerCase())) {
       return { status: 409, error: 'A ward already uses this name' }
     }
-    const ward = { id, name: cleanName, spaces: cleanSpaces, leadId: nextLead }
+    const memberIds = admin ? req.body.memberIds ?? previous?.memberIds ?? [] : previous.memberIds || []
+    if (!Array.isArray(memberIds) || memberIds.length > 500 || memberIds.some(id => typeof id !== 'string' || id.length > 100)) {
+      return {status:400, error:'Invalid ward membership'}
+    }
+    const ward = { id, name: cleanName, spaces: cleanSpaces, leadId: nextLead, memberIds: [...new Set(memberIds)] }
     const nextWards = { ...wards, [id]: ward }
     await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify({ ...value, wards: nextWards })])
     return { ward, settings: { ...value, wards: Object.values(nextWards) } }
@@ -295,13 +299,12 @@ app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
   await recordAudit(tenantId, sub, 'settings.ward.updated', 'hospital_settings', id, { ward: result.ward.name, leadId: result.ward.leadId })
   res.json({ settings: hospitalSettingsResponse(result.settings) })
 }))
-// Ward cover policy: 'flexible' (default; doctors and nursing support may cover when no RN is on
-// duty, as in many Nigerian facilities) or 'rn_only'. Admins only; audited.
+// Staffing context never confers clinical rights.
 app.put('/settings/ward-cover', auth, asyncRoute(async (req, res) => {
   const { tenantId, sub, roles } = req.auth
   if (!roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))) return apiError(res, 'Ward settings access required', 403)
   const policy = req.body?.wardCover
-  if (!['flexible', 'rn_only'].includes(policy)) return apiError(res, 'Choose flexible or RN-only ward cover', 400)
+  if (!['no_rn', 'rn_only'].includes(policy)) return apiError(res, 'Choose a staffing scenario', 400)
   const settings = await transaction(async (client) => {
     await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
     const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
@@ -531,7 +534,7 @@ app.post('/staff/:staffId/access-code', auth, requireRole('facility_admin','ceo_
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
   const createDeviceLink = req.body?.createDeviceLink === true
   const deviceName = String(req.body?.deviceName || '').trim().slice(0, 100)
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!staffId || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || accessCode.length < minPasswordLength || !roles.length || roles.some((row) => !row?.id || !supported.has(row.role)) || createDeviceLink && !deviceName) return apiError(res, `Staff name, email, supported roles, and an access code of at least ${minPasswordLength} characters are required`, 400)
   const branchId = staff.branchId || null
   if (branchId && !await getBranch(req.auth.tenantId, branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)
@@ -586,7 +589,7 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (!staff) return apiError(res, 'Staff member not found in this hospital', 404)
   if (!staff.authUserId) return apiError(res, 'Create a staff sign-in account before changing access', 409)
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!roles.length || roles.some((row) => !row?.id || !supported.has(row.role))) return apiError(res, 'Choose at least one supported staff role', 400)
   const elevated = new Set(['facility_admin','ceo_owner','super_admin'])
   if (roles.some((row) => elevated.has(row.role)) && !req.auth.roles.some((role) => elevated.has(role))) return apiError(res, 'Only hospital administrators can assign administrator roles', 403)
@@ -594,7 +597,7 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (roleNames.length !== roles.length) return apiError(res, 'Each staff role can only be assigned once', 400)
   const permGrants = Array.isArray(req.body?.permGrants) ? req.body.permGrants.filter((value) => typeof value === 'string').slice(0, 100) : []
   const permDenies = Array.isArray(req.body?.permDenies) ? req.body.permDenies.filter((value) => typeof value === 'string').slice(0, 100) : []
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support'])
+  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   if (!req.auth.roles.some((role) => elevated.has(role)) && permGrants.some((permission) => adminOnlyPermissions.has(permission))) return apiError(res, 'Only hospital administrators can grant administrator permissions', 403)
   const previous = await query('select id,role from public.staff_roles where hospital_id=$1 and staff_id=$2', [req.auth.tenantId, staffId])
   const nextStaff = { ...staff, roles: roleNames, permGrants, permDenies, updatedAt: now() }
@@ -679,7 +682,7 @@ app.post('/platform/tenants/:tenantId/users', platformAuth, asyncRoute(async (re
   const tenant = await getTenant(req.params.tenantId)
   if (!tenant) return apiError(res, 'Hospital tenant not found', 404)
   const name = String(req.body?.name || '').trim(), email = String(req.body?.email || '').trim().toLowerCase(), password = String(req.body?.password || ''), role = String(req.body?.role || 'facility_admin')
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!name || !email || password.length < minPasswordLength || !supported.has(role)) return apiError(res, 'Name, valid email, supported role, and a sufficiently long password are required', 400)
   const branches = await listBranches(tenant.id), branchId = req.body?.branchId || branches[0]?.id || null
   if (req.body?.branchId && !branches.some((branch) => branch.id === branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)

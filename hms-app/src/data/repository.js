@@ -1,3 +1,4 @@
+import { canReadRecord } from '../../../backend/src/policy.js'
 import { advanceDiagnostic, diagnosticServices } from '@/lib/diagnostics'
 import { missingRequestDetails } from '@/lib/labForms'
 import { getDB } from './db'
@@ -50,7 +51,8 @@ export function readyToLeaveAfterPayment(visit) {
 }
 
 export class LocalRepository {
-  constructor({ hospitalId = null, branchId = null } = {}) {
+  constructor({ reader = null, hospitalId = null, branchId = null } = {}) {
+    this.reader = reader
     this.hospitalId = hospitalId
     this.branchId = branchId
   }
@@ -102,14 +104,15 @@ export class LocalRepository {
   }
 
   // Return a copy scoped to a tenant/branch without mutating this instance.
-  withScope({ hospitalId = this.hospitalId, branchId = this.branchId }) {
-    return new LocalRepository({ hospitalId, branchId })
+  withScope({ reader = this.reader, hospitalId = this.hospitalId, branchId = this.branchId }) {
+    return new LocalRepository({ hospitalId, branchId, reader })
   }
 
   // ------------------------------------------------------------------ reads
   async get(entity, id) {
     const db = await getDB()
     const row = await db.get(entity, id)
+    if (this.reader && !canReadRecord(entity, this.reader, row)) return undefined
     if (row && hasHospitalIndex(entity) && this.hospitalId != null && row.hospitalId !== this.hospitalId) return undefined
     return row
   }
@@ -127,6 +130,7 @@ export class LocalRepository {
       rows = await db.getAll(entity)
     }
 
+    if (this.reader) rows = rows.filter(row => canReadRecord(entity, this.reader, row))
     const branchId = opts.branchId ?? this.branchId
     if (branchId != null && hasBranchIndex(entity)) {
       rows = rows.filter((r) => r.branchId == null || r.branchId === branchId)
@@ -139,13 +143,15 @@ export class LocalRepository {
 
   async listByIndex(entity, index, key) {
     const db = await getDB()
-    const rows = await db.getAllFromIndex(entity, index, key)
+    let rows = await db.getAllFromIndex(entity, index, key)
+    if (this.reader) rows = rows.filter(row => canReadRecord(entity, this.reader, row))
     return hasHospitalIndex(entity) && this.hospitalId != null ? rows.filter((row) => row.hospitalId === this.hospitalId) : rows
   }
 
   async findByIndex(entity, index, key) {
     const db = await getDB()
     const row = await db.getFromIndex(entity, index, key)
+    if (this.reader && !canReadRecord(entity, this.reader, row)) return undefined
     if (row && hasHospitalIndex(entity) && this.hospitalId != null && row.hospitalId !== this.hospitalId) return undefined
     return row
   }
