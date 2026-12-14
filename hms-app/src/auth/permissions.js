@@ -39,6 +39,7 @@ export const PERM = {
   SUBSCRIPTION_MANAGE: 'subscription.manage',
   CEO_VIEW: 'ceo.view',
   ADMISSIONS_RECORD: 'admissions.record',
+  OPERATIONS_REVIEW: 'operations.review',
   REVIEW_COLLECTIONS: 'collections.review',
   WARD_SUPPORT: 'ward.support',
   CLINICAL_WORKSPACE: 'clinical.workspace',
@@ -54,6 +55,7 @@ export const ROLE_PERMISSIONS = {
   [ROLE.SUPER_ADMIN]: [...ALL_PERMS],
   [ROLE.FACILITY_ADMIN]: [...ALL_PERMS],
 
+  [ROLE.GENERAL_MANAGER]: [PERM.DASHBOARD_VIEW, PERM.OPERATIONS_REVIEW],
   [ROLE.BRANCH_MANAGER]: [
     PERM.DISPENSE, PERM.AUDIT_VIEW, PERM.HMO_MANAGE,
     PERM.DASHBOARD_VIEW,

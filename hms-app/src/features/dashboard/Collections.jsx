@@ -15,7 +15,7 @@ export default function Collections({ repo, pharmacy = false }) {
     .reduce((n,s) => n + Number(s.total || 0),0)
   const labels = {
     branch: new Map(data[3].map(b => [b.id,b.name])),
-    cashier: new Map(data[4].map(s => [s.id,s.name])),
+    cashier: new Map(data[4].flatMap(s => [[s.id,s.name],[s.authUserId || s.id,s.name]])),
     method: new Map([['pos','Card / POS'],['cash','Cash'],['transfer','Transfer']]),
   }
   const label = (r,key) => labels[key]?.get(r[key]) || (key === 'cashier' && r.name) || r[key] || 'Unknown'
@@ -34,7 +34,7 @@ export default function Collections({ repo, pharmacy = false }) {
     <CardHead title={pharmacy ? 'Pharmacy collections' : 'Collections by department'} />
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10,marginBottom:16}}>
       <label>Date · WAT<input className="input" type="date" value={filters.date} onChange={change('date')}/></label>
-      {Object.entries({branch:'Branch',department:'Department',cashier:'Cashier',method:'Method'}).map(([key,title]) =>
+      {Object.entries({branch:'Branch',department:'Department',cashier:'Cashier or self-pay',method:'Method'}).map(([key,title]) =>
         <label key={key}>{title}<select aria-label={title} className="input" value={filters[key] || ''} onChange={change(key)}>
           <option value="">All</option>
           {[...new Map(rows.map(r => [r[key] || 'Unknown',label(r,key)]))].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
@@ -55,7 +55,7 @@ export default function Collections({ repo, pharmacy = false }) {
       {matches.map((r,i) => <div className="row-line" key={i}>
         <span className="grow"><strong>{r.department} · {label(r,'cashier')}</strong>
           <span className="r-sub">{label(r,'branch')} · {r.date} · {label(r,'method')}</span>
-          <span className="r-sub">{r.action} {r.receipt} {r.original && <>against {r.original} · {r.reason}</>}</span>
+          <span className="r-sub">{r.action} {r.receipt} {r.providerReference && <>· {r.providerReference} </>} {r.original && <>against {r.original} · {r.reason}</>}</span>
         </span><strong>{naira(r.amount)}</strong>
       </div>)}
     </details>

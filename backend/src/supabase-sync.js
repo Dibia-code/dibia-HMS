@@ -42,7 +42,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   const pharmacyCollectPayments = settingsResult.rows[0]?.value?.pharmacyCollectPayments !== false
   const saleProductIds = new Set(ops.filter((operation) => operation?.entity === 'sales').flatMap((operation) => (operation.payload?.items || []).map((item) => String(item.productId || ''))))
   const adminOnly = new Set(['hospitals'])
-  const elevatedRoles = new Set(['facility_admin', 'ceo_owner', 'super_admin'])
+  const elevatedRoles = new Set(['general_manager','facility_admin', 'ceo_owner', 'super_admin'])
   const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   const acked = []
   const rejected = []
@@ -89,6 +89,10 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
       operation.payload.source === 'dibia' && roles.includes('doctor')
     if (!doctorPrescription && !adminOnly.has(entity) && !canWriteEntity({ entity, operation: action, roles, grants, denies, pharmacyCollectPayments })) {
       rejected.push({ opId, code: 'forbidden', message: 'Your role does not have permission to change this record', retryable: false })
+      continue
+    }
+    if (entity === 'payments' && (operation.payload.channel === 'patient_self_service' || operation.payload.providerReference)) {
+      rejected.push({opId, code:'forbidden', message:'Provider receipts require server confirmation', retryable:false})
       continue
     }
     const can = permission => hasPermission({permission, roles, grants, denies})
@@ -258,6 +262,15 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
           }
         }
         const staffId = entity === 'staff' ? recordId : entity === 'staff_roles' ? String(payload.staffId || '') : null
+        if (!admin && (entity === 'staff' || entity === 'staff_roles')) {
+          const manager = await client.query(
+            "select 1 from public.staff_roles where hospital_id=$1 and (staff_id=$2 or id=$3) and role='general_manager' limit 1",
+            [tenantId, staffId || null, entity === 'staff_roles' ? recordId : null],
+          )
+          if (manager.rowCount) {
+            return { rejected: { code: 'forbidden', message: 'Only hospital administrators can change a manager account' } }
+          }
+        }
         let deletedStaffAuthUserId = null
         if (entity === 'staff' && action === 'delete') {
           const existing = await client.query('select auth_user_id from public.staff where hospital_id=$1 and id=$2', [tenantId, recordId])

@@ -1,3 +1,5 @@
+import ManagerBriefing from './ManagerBriefing'
+import ManagerOverview from './ManagerOverview'
 import Collections from './Collections'
 import { revenuePerDay } from '@/lib/adminGlance'
 import { useMemo, useState } from 'react'
@@ -491,13 +493,15 @@ export default function DashboardPage() {
 
   usePageHeader(
     { title: dashboardTitle, subtitle: user?.hospitalName ? `${user.hospitalName} · your work at a glance` : 'Your work at a glance' },
-    [user?.hospitalName],
+    [user?.hospitalName, dashboardTitle],
   )
 
   return (
     <>
+      {!admin && roles.includes(ROLE.GENERAL_MANAGER) && can(PERM.OPERATIONS_REVIEW) && <ManagerOverview key={user.userId} />}
       {admin && (
         <>
+          <ManagerBriefing key={user.userId}/>
           <Collections repo={ownerRepo} />
           <AdminGrid ownerRepo={ownerRepo} />
           <LowStockAlert />

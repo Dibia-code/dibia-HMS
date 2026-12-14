@@ -49,7 +49,9 @@ export function computeBill(visit, config) {
 }
 
 export const isPendingPayment = (payment) => payment.type === 'pending'
-export const isUnsettledPayment = (payment) => isPendingPayment(payment) || payment.syncConflict === true
+export const isUnsettledPayment = (payment) => isPendingPayment(payment) || payment.syncConflict === true ||
+  ['pending','failed','void','cancelled'].includes(payment.status) ||
+  (payment.channel === 'patient_self_service' && (payment.status !== 'completed' || !payment.providerReference || !payment.methods?.length || payment.methods.some(m => m.confirmed === false)))
 
 export function settlement(visit, payments, config) {
   const bill = computeBill(visit, config)

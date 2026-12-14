@@ -16,7 +16,7 @@ import {
 } from '@/components'
 
 const STAFF_TITLES = [
-  'Chief Cashier', 'Central Cashier', 'Pharmacy Cashier',
+  'General Manager', 'Chief Cashier', 'Central Cashier', 'Pharmacy Cashier',
   'House Officer', 'Medical Officer', 'Senior Medical Officer', 'Resident Doctor',
   'Registrar', 'Senior Registrar', 'Consultant',
   'Registered Nurse (RN)', 'Registered Midwife (RM)', 'Nursing Officer II', 'Nursing Officer I',
@@ -44,9 +44,11 @@ function Access({member}) {
   if (member.active === false) return 'Suspended'
   const rights = new Set([...permissionsFor(member.roleSlugs || member.roles), ...(member.permGrants || [])])
   for (const p of member.permDenies || []) rights.delete(p)
+  if (!(member.roleSlugs || member.roles || []).includes(ROLE.GENERAL_MANAGER)) rights.delete(PERM.OPERATIONS_REVIEW)
   if (!rights.has(PERM.BILLING_VIEW) || !(member.roleSlugs || member.roles || []).includes(ROLE.CASHIER)) rights.delete(PERM.REVIEW_COLLECTIONS)
   if (!rights.has(PERM.QUEUE_VIEW)) rights.delete(PERM.ADMISSIONS_RECORD)
   const labels = new Map(PERM_GROUPS.flatMap(group => group.items))
+  labels.set(PERM.OPERATIONS_REVIEW, 'Review all branches, receipts, staffing, wards and stock')
   return <details><summary style={{cursor:'pointer'}}>{rights.size} permissions</summary>
     {[...rights].map(p => <div key={p}>{labels.get(p) || p}</div>)}
   </details>
@@ -60,8 +62,8 @@ export default function StaffPage() {
   const { user } = useAuth()
   const canAssignAdminRoles = (user?.roles || []).some((role) => [ROLE.SUPER_ADMIN, ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER].includes(role))
   const assignableRoles = canAssignAdminRoles
-    ? ROLES
-    : ROLES.filter((role) => ![ROLE.SUPER_ADMIN, ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER].includes(role.slug))
+    ? ROLES.filter(role => role.slug !== ROLE.GENERAL_MANAGER)
+    : ROLES.filter((role) => ![ROLE.SUPER_ADMIN, ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.GENERAL_MANAGER].includes(role.slug))
   const [history, setHistory] = useState(null)
   const [newDeviceLink, setNewDeviceLink] = useState('')
   const [suspending, setSuspending] = useState(null)
@@ -278,6 +280,10 @@ export default function StaffPage() {
               <Field label="Roles" span2 error={errors.roles} hint="Staff can hold several roles — access is the union of all of them.">
                 <RoleChipPicker value={draft.roleSlugs} roles={assignableRoles} onChange={(slugs) => set('roleSlugs', slugs)} />
               </Field>
+              {canAssignAdminRoles && <Field label="General Manager · all branches" span2 hint="Reviews every branch, including patient payments and discrepancies. Other selected roles and grants remain active. Remove General Manager to revoke oversight.">
+                <Switch label="Hospital-wide oversight" checked={draft.roleSlugs.includes(ROLE.GENERAL_MANAGER)} onChange={on => set('roleSlugs', on
+                  ? [...draft.roleSlugs, ROLE.GENERAL_MANAGER] : draft.roleSlugs.filter(r => r !== ROLE.GENERAL_MANAGER))} />
+              </Field>}
               {draft.roleSlugs.length > 0 && (
                 <Field label="Responsibilities for each role" span2 hint="These duties come from each role. Add another role above when a staff member needs to cover another team.">
                   <div className="perm-grid">

@@ -12,7 +12,7 @@ const short = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB'
 const compact = (n) => (n >= 1e6 ? `₦${(n / 1e6).toFixed(1)}m` : n >= 1e3 ? `₦${Math.round(n / 1e3)}k` : `₦${n}`)
 
 // One series, one colour: daily bars with a hover readout and a table view.
-function DailyBars({ title, rows, format, axisFormat = format }) {
+export function DailyBars({ title, rows, format, axisFormat = format }) {
   const [hover, setHover] = useState(null)
   const [table, setTable] = useState(false)
   const max = Math.max(1, ...rows.map((r) => r.value))

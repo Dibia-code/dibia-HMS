@@ -11,6 +11,7 @@ const ROLE_PERMISSIONS = {
   facility_admin: ALL,
   ceo_owner: ALL,
   super_admin: ALL,
+  general_manager: new Set(['dashboard.view','operations.review']),
   branch_manager: new Set(['pharmacy.dispense', 'audit.view', 'hmo.manage', 'dashboard.view', 'patients.manage', 'queue.view', 'queue.manage', 'billing.view', 'billing.collect', 'billing.edit', 'billing.refund', 'pos.sell', 'pos.refund', 'inventory.view', 'inventory.manage', 'purchasing.manage', 'stocktaking.manage', 'stocktaking.approve', 'expenses.manage', 'customers.view', 'customers.manage', 'reports.view', 'staff.manage', 'settings.devices']),
   superintendent_pharmacist: new Set(['pharmacy.dispense', 'pharmacy.approve', 'pos.sell', 'dashboard.view', 'inventory.view', 'inventory.manage', 'settings.devices']),
   pharmacist: new Set(['pharmacy.dispense', 'pos.sell', 'dashboard.view', 'inventory.view', 'inventory.manage', 'settings.devices']),
@@ -102,6 +103,8 @@ export function canReadSyncEntity(entity, auth) {
   const can = (permission) => hasPermission({
     permission, roles: auth.roles, grants: auth.permGrants, denies: auth.permDenies,
   })
+  if (auth.roles?.length === 1 && auth.roles.includes('general_manager') && !auth.permGrants?.length)
+    return ['hospitals','branches'].includes(entity)
   const review = auth.roles?.includes('cashier') && can('billing.view') && can('collections.review')
   if (entity === 'payments') return can('billing.view')
   if (entity === 'visits') return can('billing.view') || can('queue.view') || can('patients.manage') || can('pharmacy.dispense') || can('reports.view')

@@ -15,3 +15,14 @@ test('WAT receipts exclude credit, HMO and pending amounts and retain both origi
   assert.equal(rows.find(r=>r.action==='Reversal').original,'A')
   assert.equal(rows.find(r=>r.action==='Refund').original,'S')
 })
+
+test('patient checkout requires confirmation and a reference, without crediting a cashier', () => {
+  const p = {id:'ps',channel:'patient_self_service',status:'completed',providerReference:'demo-ps',
+    createdAt:'2026-12-14T12:00:00Z',methods:[{method:'transfer',amount:1500}],cashierId:'staff'}
+  const rows = receipts([p,{...p,id:'missing',providerReference:null},{...p,id:'failed',status:'failed'},
+    {...p,id:'pending',status:'pending'},{...p,id:'unconfirmed',methods:[{method:'transfer',amount:500,confirmed:false}]}])
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].name,'Patient self-pay')
+  assert.equal(rows[0].providerReference,'demo-ps')
+  assert.equal(rows[0].cashier,'patient_self_service')
+})

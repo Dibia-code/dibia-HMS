@@ -1,3 +1,4 @@
+import { canOversee, oversight } from './oversight.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
 import cookieParser from 'cookie-parser'
@@ -534,7 +535,7 @@ app.post('/staff/:staffId/access-code', auth, requireRole('facility_admin','ceo_
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
   const createDeviceLink = req.body?.createDeviceLink === true
   const deviceName = String(req.body?.deviceName || '').trim().slice(0, 100)
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!staffId || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || accessCode.length < minPasswordLength || !roles.length || roles.some((row) => !row?.id || !supported.has(row.role)) || createDeviceLink && !deviceName) return apiError(res, `Staff name, email, supported roles, and an access code of at least ${minPasswordLength} characters are required`, 400)
   const branchId = staff.branchId || null
   if (branchId && !await getBranch(req.auth.tenantId, branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)
@@ -589,11 +590,15 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (!staff) return apiError(res, 'Staff member not found in this hospital', 404)
   if (!staff.authUserId) return apiError(res, 'Create a staff sign-in account before changing access', 409)
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!roles.length || roles.some((row) => !row?.id || !supported.has(row.role))) return apiError(res, 'Choose at least one supported staff role', 400)
   const elevated = new Set(['facility_admin','ceo_owner','super_admin'])
   if (roles.some((row) => elevated.has(row.role)) && !req.auth.roles.some((role) => elevated.has(role))) return apiError(res, 'Only hospital administrators can assign administrator roles', 403)
   const roleNames = [...new Set(roles.map((row) => row.role))]
+  if (!req.auth.roles.some(role => elevated.has(role)) &&
+      (roleNames.includes('general_manager') || (await getProfile(staff.authUserId))?.roles?.includes('general_manager'))) {
+    return apiError(res, 'Only hospital administrators can change general manager appointments', 403)
+  }
   if (roleNames.length !== roles.length) return apiError(res, 'Each staff role can only be assigned once', 400)
   const permGrants = Array.isArray(req.body?.permGrants) ? req.body.permGrants.filter((value) => typeof value === 'string').slice(0, 100) : []
   const permDenies = Array.isArray(req.body?.permDenies) ? req.body.permDenies.filter((value) => typeof value === 'string').slice(0, 100) : []
@@ -677,6 +682,35 @@ app.patch('/platform/tenants/:tenantId', platformAuth, asyncRoute(async (req, re
   await platformAudit(req.auth.sub, `tenant.${status}`, 'tenant', tenant.id, { before: { status: tenant.status }, after: { status } })
   res.json({ tenant: { ...updated, ...(plan ? { plan: plan.name } : {}) } })
 }))
+app.get('/operations/briefings', auth, asyncRoute(async (req,res) => {
+  if (!canOversee(req.auth) && !req.auth.roles.some(role => ['facility_admin','ceo_owner','super_admin'].includes(role))) {
+    return apiError(res, 'Management access required', 403)
+  }
+  const {rows} = await query(
+    'select id,author,attention,note,created_at as "createdAt" from public.manager_briefings where hospital_id=$1 order by created_at desc limit 10',
+    [req.auth.tenantId])
+  res.set('Cache-Control','no-store').json(rows)
+}))
+
+app.post('/operations/briefings', auth, asyncRoute(async (req,res) => {
+  if (!canOversee(req.auth)) return apiError(res, 'General manager appointment required', 403)
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : ''
+  if (!note || note.length > 600 || typeof req.body.attention !== 'boolean') return apiError(res,'Check your handover note',400)
+  await query(`insert into public.manager_briefings (id,hospital_id,actor_id,author,attention,note)
+    select $1,hospital_id,id,name,$4,$5 from public.profiles where hospital_id=$2 and id=$3 and active`,
+    [crypto.randomUUID(), req.auth.tenantId, req.auth.sub, req.body.attention, note])
+  res.status(201).json({ok:true})
+}))
+
+app.get('/operations/overview', auth, asyncRoute(async (req, res) => {
+  if (!canOversee(req.auth)) return apiError(res, 'General manager appointment required', 403)
+  const data = await transaction(async client => {
+    await client.query('set transaction isolation level repeatable read, read only')
+    return oversight(entity => listDomainRecords(req.auth.tenantId, entity, {}, client))
+  })
+  res.set('Cache-Control','no-store').json(data)
+}))
+
 app.get('/platform/tenants/:tenantId/users', platformAuth, asyncRoute(async (req, res) => { const tenant = await getTenant(req.params.tenantId); if (!tenant) return apiError(res, 'Hospital tenant not found', 404); const staff = await listStaff(tenant.id); res.json({ users: staff.map((person) => ({ ...person, hospitalId: tenant.id, hospitalName: tenant.name })) }) }))
 app.post('/platform/tenants/:tenantId/users', platformAuth, asyncRoute(async (req, res) => {
   const tenant = await getTenant(req.params.tenantId)

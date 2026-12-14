@@ -23,3 +23,15 @@ Reviewed 14 December 2026. These public sources do not establish a particular ho
 Use /demo with synthetic records in a fresh browser. Test Hospital Admin, Chief cashier, Pharmacy cashier, Nurse (Medical and Maternity lead), Auxiliary staff and Ward duty desk. Check both staffing settings, receipt filters and original references, revoke cross-department review and switch accounts. Run node --test backend/test/*.test.js and node --test hms-app/tests/*.test.js from the repository root, then npm run build in hms-app.
 
 This is a review branch. The ward assistant role migration and authenticated PostgreSQL workflows require staging validation. Existing direct database policies, offline data retained on shared devices, simultaneous allocation on different workstations and revocation while offline require separate checks before live use. The API filters snapshots and incremental records. Rehydrate after changing scope to obtain historical records that were previously filtered. Older standalone walkthroughs have independent fictional data. No facility approval or production deployment is implied.
+
+## Delegating day-to-day oversight
+
+In Staff & Permissions, the owner or hospital administrator enables Hospital-wide oversight on a staff account. Review existing roles first. The General Manager appointment covers every branch and adds operational review and owner handovers. It confers no authority to grant access, issue refunds or sign clinical decisions. Existing roles remain effective. Disable oversight to revoke it. For a manager-only account, assign a replacement role or suspend the account.
+
+Use fictional Nneka Obi to review collections, outstanding balances, shift differences, bed use, staffing and stock. Flag a short operational handover for owner attention and refresh the owner dashboard. Keep patient details out of notes. The latest ten entries appear in the app. No external notifications are sent. Keep the dashboard walkthrough first, then demonstrate appointment and removal during staff review before ward settings.
+
+## Patient self-pay
+
+Filter collections by Patient self-pay. The fictional ₦5,500 transfer DEMO-PS-001 belongs to Umuahia Outreach and has no cashier. A trusted payment integration must persist channel patient_self_service, completed status and providerReference after verifying settlement, tenant, amount and invoice and deduplicating callbacks. Unconfirmed transfers must remain outside receipts. Ordinary client sync cannot create provider receipts. Checkout and provider callbacks were unavailable on this branch and remain to be connected.
+
+Apply 202612140002_general_manager.sql in an isolated review database before authenticated testing. Verify a manager-only account, revocation on the next request, hospital isolation, handover visibility and duplicate payment callbacks before rollout. Browser review used fictional local data only.

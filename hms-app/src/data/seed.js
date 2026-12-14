@@ -22,7 +22,7 @@ export const HOSPITAL_ID = 'hosp_demo'
 export const HOSPITAL_SLUG = 'demohospital'
 const HOSP_BRANCH = 'br_demo_hosp'
 const HOSP_BRANCH_OUTREACH = 'br_demo_hosp_outreach'
-const DEMO_STAFF_IDS = new Set(['st_h_pos','st_h_aux','st_h_admin', 'st_h_recep', 'st_h_duty', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_nurse_relief', 'st_h_chew', 'st_h_lab'])
+const DEMO_STAFF_IDS = new Set(['st_h_gm','st_h_pos','st_h_aux','st_h_admin', 'st_h_recep', 'st_h_duty', 'st_h_cash', 'st_h_pharm', 'st_h_doctor', 'st_h_doctor_bassey', 'st_h_nurse', 'st_h_nurse_relief', 'st_h_chew', 'st_h_lab'])
 
 // Remove only the known synthetic Demo Hospital tenant when switching a local
 // browser from the demo repository to the real backend-backed workspace.
@@ -189,6 +189,7 @@ export async function ensureHospitalDemoStaff() {
     { staff: { id: 'st_h_lab', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tari Adebayo', email: 'lab@demohospital.ng', active: true }, role: ROLE.LABORATORY_TECHNICIAN },
     { staff: { id: 'st_h_admin', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Ifeoma Nwachukwu', email: 'admin@demohospital.ng', phone: '+234 803 555 0101', active: true }, role: ROLE.FACILITY_ADMIN },
     { staff: { id: 'st_h_recep', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Amaka Obi', email: 'reception@demohospital.ng', phone: '+234 803 555 0102', active: true }, role: ROLE.RECEPTIONIST },
+    { staff: { id:'st_h_gm', hospitalId:HOSPITAL_ID, branchId:HOSP_BRANCH, name:'Nneka Obi', profession:'General Manager', email:'manager@demohospital.ng', active:true }, role:ROLE.GENERAL_MANAGER },
     { staff: { id:'st_h_aux', hospitalId:HOSPITAL_ID, branchId:HOSP_BRANCH, name:'Efe Lawal', profession:'Healthcare Assistant (Auxiliary)', email:'aux@demohospital.ng', active:true, permGrants:['ward.support'] }, role:ROLE.WARD_ASSISTANT },
     { staff: { id:'st_h_pos', hospitalId:HOSPITAL_ID, branchId:HOSP_BRANCH, name:'Ada Ojo', profession:'Pharmacy Cashier', email:'counter@demohospital.ng', active:true }, role:ROLE.PHARMACY_CASHIER },
     { staff: { id: 'st_h_duty', hospitalId: HOSPITAL_ID, branchId: HOSP_BRANCH, name: 'Tunde Adeyemi', email: 'dutydesk@demohospital.ng', active: true, permGrants: ['ward.support','queue.view','admissions.record'] }, role: ROLE.WARD_ASSISTANT },
@@ -203,6 +204,7 @@ export async function ensureHospitalDemoStaff() {
   const missingStaff = []
   const missingRoles = []
   for (const account of accounts) {
+    if (account.role === ROLE.GENERAL_MANAGER && await db.get('staff', account.staff.id)) continue
     if (!(await db.get('staff', account.staff.id))) missingStaff.push(account.staff)
     const roleId = `${account.staff.id}__${account.role}`
     if (!(await db.get('staff_roles', roleId))) missingRoles.push({ id: roleId, staffId: account.staff.id, role: account.role })
@@ -514,6 +516,23 @@ export async function ensureShowcaseDemoSeed() {
   const tx = db.transaction(stores, 'readwrite')
   const hospitals = tx.objectStore('hospitals')
   const hospital = await hospitals.get(HOSPITAL_ID)
+  // Add a distinct fictional checkout without attributing existing staff receipts to patients.
+  if (hospital && !(await tx.objectStore('payments').get('pay_self_demo'))) {
+    const patient = await tx.objectStore('patients').get('pt_1')
+    if (patient?.hospitalId === HOSPITAL_ID) {
+      const createdAt = new Date().toISOString()
+      const common = {hospitalId:HOSPITAL_ID,branchId:HOSP_BRANCH_OUTREACH,patientId:patient.id,
+        patientName:patient.fullName,dibiaId:patient.dibiaId,visitNo:'V-SELF-DEMO',createdAt,updatedAt:createdAt}
+      const visit = {...common,id:'visit_self_demo',status:'closed',closedReason:'discharged',type:'outpatient',
+        openedAt:createdAt,charges:[{id:'c_self',type:'consultation',label:'Consultation',qty:1,unitPrice:5000,at:createdAt}]}
+      const bill = computeBill(visit,hospitalConfig(hospital))
+      await tx.objectStore('visits').add(visit)
+      await tx.objectStore('payments').add({...common,id:'pay_self_demo',receiptNo:'RCP-SELF-DEMO',visitId:visit.id,
+        type:'payment',channel:'patient_self_service',status:'completed',providerReference:'DEMO-PS-001',
+        methods:[{method:'transfer',amount:bill.total,confirmed:true,confirmedAt:createdAt}],amount:bill.total,
+        lines:bill.lines,totals:{subtotal:bill.subtotal,vat:bill.vat,total:bill.total}})
+    }
+  }
   if (!hospital || hospital.demoShowcaseSeeded) { await tx.done; return }
   const P = HOSPITAL_ID
   const B = HOSP_BRANCH

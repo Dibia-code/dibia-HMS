@@ -1,5 +1,6 @@
 export const DEMO_ROLES = [
   { id: 'st_h_admin', label: 'Hospital Admin', email: 'admin@demohospital.ng', note: 'Set up the hospital, manage staff and review operations', route: 'dashboard' },
+  { id:'st_h_gm', label:'General Manager', email:'manager@demohospital.ng', note:'Review daily operations across all branches', route:'dashboard' },
   { id: 'st_h_recep', label: 'Receptionist', email: 'reception@demohospital.ng', note: 'Register patients and manage appointments and queue', route: 'reception' },
   { id: 'st_h_duty', label: 'Ward duty desk', email: 'dutydesk@demohospital.ng', note: 'Record operational updates and escalate nursing coverage gaps', route: 'nursing' },
   { id: 'st_h_aux', label: 'Auxiliary staff', email: 'aux@demohospital.ng', note: 'Record support notes and escalate on Medical Ward', route: 'nursing' },
