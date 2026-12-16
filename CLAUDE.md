@@ -131,9 +131,9 @@ Decided:
 - **Partograph: add the WHO Labour Care Guide (2020) as an option**, chosen per hospital in Ward settings; the modified WHO partograph (alert/action lines) stays the default. Not built yet.
 - **AI scribe: wire it, switched off by default** (`backend/src/ai-scribe.js`, committed but not mounted in `server.js`; migration `202612120001_clinician_ai_scribe.sql` **not applied**). Needs: `registerAiScribeRoutes(app, auth, asyncRoute, { query })` in `server.js`, backend tests with a fake client, a *Tidy with AI* step in the voice scribe dock that shows the doctor's plan status and consent wording, and suggestions the doctor reviews before anything is written. In the demo it must say plainly that it is not available. Env: `AI_SCRIBE_ENABLED`, `ANTHROPIC_API_KEY`, `AI_SCRIBE_MODEL` (default `claude-opus-5-5`), `AI_SCRIBE_HOURLY_LIMIT`. Testing it from devices costs Anthropic API usage (pay per token) on the owner's key, so keep it off until the owner turns it on.
 - Supabase migrations stay unapplied while this is a demo.
+- **Lab results to patients**: routine results (malaria, Widal, FBC…) go out on release; sensitive ones (HIV, hepatitis, histology…) are held for the requesting doctor (notified; send or call back for counselling), and in labs with no doctor the scientist's *Send to patient* asks for counselling first (or a skip reason). Every patient screen has a *next action*; medicine home delivery is noted for later. Details in `docs/patient-app.md`.
 
 Still open (ask the owner):
-- Patient app: whether released lab results go to the patient automatically, only after the doctor, or by the doctor's choice per result (see `docs/patient-app.md`).
 - Growth chart tabs: show the trend charts (weight, length/height, head) first and the computed ones (weight-for-length, BMI) as a class with the chart on tap.
 - PWA *Update* button reported stuck; Google Drive question.
 

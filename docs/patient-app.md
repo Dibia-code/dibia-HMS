@@ -28,6 +28,27 @@ Read `CLAUDE.md` first (stack, data layer, data-sharing rule).
 | Surgery | Theatre (`features/theatre/`, `lib/surgery.js`) | Booking date, pre-op instructions (fasting), discharge instructions; not the op note itself unless the doctor shares it |
 | AI features | Doctor-paid AI scribe (`backend/src/ai-scribe.js`, not wired yet) | Patients must be told when an AI tool was used on their record (consent wording). Never send identifiers to the AI (`maskIdentifiers`) |
 
+## Lab results: who releases them to the patient (owner decision, 16 Dec 2026)
+
+The system has to fit how Nigerian facilities actually work: many labs hand results straight to the patient (for example a quick screen before blood donation), while in hospitals the doctor often wants to see a result first.
+
+- **Routine results go to the patient as soon as the lab releases them**: e.g. malaria parasite/RDT, Widal (typhoid), FBC/PCV, urinalysis, blood sugar, blood group, stool microscopy. Each facility can edit this list.
+- **Sensitive results need counselling first**: e.g. HIV, hepatitis B/C, VDRL/syphilis, histology/cytology, tumour markers, genetic tests. Each facility can edit this list.
+  - **Requested by a doctor at the facility**: withheld from the patient. The doctor gets a notification when it is ready and chooses **Send to patient** or **Call patient back for counselling** (then sends after counselling).
+  - **Lab walk-in or outside referral (no doctor here)**: the lab scientist gets a **Send to patient** button that first asks them to counsel the patient. They can confirm counselling was done or skip it with a reason. Both are recorded in the audit log.
+- **Critical values** (e.g. very high potassium, very low haemoglobin): the requesting doctor (or the lab's duty contact) is alerted urgently whatever the release rule.
+- Every release (automatic or manual), hold and counselling step is audit-logged with who and when.
+- Links to the staff side: lab release is `repo.updateDiagnostic` / Diagnostics worklist (`features/diagnostics/`); walk-ins are `repo.registerLabWalkIn`. Not built yet.
+
+## Next action, always (owner decision, 16 Dec 2026)
+
+Every patient screen ends with **what to do next**, in plain words, so the patient is never left wondering:
+- Where to go now (cashier, pharmacy, lab, ward, home) and why (the same facts as the queue `statusNote`).
+- Medicines to collect: where, and the price where known; if out of stock at this facility, which nearby facility has it and at what price (needs a pharmacy network; later).
+- Tests or referrals: which facility can do it and the price where known.
+- Reminders once they have it: medicine times and refills, follow-up appointments, a child's next weigh-in or immunisation.
+- **Later, noted so it is not forgotten: home delivery of medicines** (ordered from the app to the patient's address). Needs agreements with pharmacies/facilities and delivery partners; do not build until those exist.
+
 ## Design notes for the patient app
 
 - Offline-first like the staff app (patients in Nigeria often have patchy data); low-end Android first; works at 360px.
@@ -39,5 +60,4 @@ Read `CLAUDE.md` first (stack, data layer, data-sharing rule).
 ## Open questions for the owner
 
 - Guardian access for children and for adults who need a carer.
-- Which results are released to the patient automatically, and which wait for the doctor.
 - Whether the patient can download or share their summary with another facility themselves.
