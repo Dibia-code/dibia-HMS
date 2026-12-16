@@ -61,6 +61,8 @@ function textFields(input, keys, label) {
 // Partograph (modified WHO): one reading per entry; every value optional but at least one.
 const PARTOGRAPH_LIMITS = { fhr: [50, 220], cervix: [0, 10], descent: [0, 5], contractions: [0, 6], contractionSeconds: [0, 120],
   pulse: [30, 200], systolic: [50, 260], diastolic: [30, 180], temperature: [33, 43], oxytocin: [0, 100], urineVolume: [0, 3000] }
+const LCG_CODES = { companion: ['Y', 'N', 'D'], painRelief: ['Y', 'N', 'D'], oralFluid: ['Y', 'N', 'D'], posture: ['SP', 'MO'],
+  fhrDecel: ['N', 'E', 'L', 'V'], fetalPosition: ['A', 'P', 'T'], caput: ['0', '+', '++', '+++'] }
 function partographReading(input) {
   const out = {}
   for (const [key, [min, max]] of Object.entries(PARTOGRAPH_LIMITS)) {
@@ -70,14 +72,22 @@ function partographReading(input) {
     requireValue(Number.isFinite(n) && n >= min && n <= max, `Check the ${key} value (${min}–${max}).`)
     out[key] = n
   }
-  for (const key of ['liquor', 'moulding', 'urineProtein', 'urineAcetone', 'drugs']) {
-    if (typeof input?.[key] === 'string' && input[key].trim()) out[key] = content(input[key], key, 500)
+  for (const key of ['liquor', 'moulding', 'urineProtein', 'urineAcetone', 'drugs', 'assessment', 'plan']) {
+    if (typeof input?.[key] === 'string' && input[key].trim()) out[key] = content(input[key], key, key === 'assessment' || key === 'plan' ? 2000 : 500)
+  }
+  // WHO Labour Care Guide codes (Y yes, N no, D declined; posture SP supine, MO mobile; deceleration N/E/L/V; position A/P/T).
+  for (const [key, allowed] of Object.entries(LCG_CODES)) {
+    const raw = input?.[key]
+    if (raw === undefined || raw === null || raw === '') continue
+    requireValue(allowed.includes(raw), `Check the ${key} value.`)
+    out[key] = raw
   }
   requireValue(Object.keys(out).length, 'Enter at least one partograph value.')
   return out
 }
 function labourStart(start) {
   return { gravida: Number(start.gravida) || null, para: Number(start.para) || 0,
+    ...(start.method === 'lcg' || start.method === 'who' ? { method: start.method } : {}),
     membranesRupturedAt: start.membranesRupturedAt ? timestamp(start.membranesRupturedAt) : null }
 }
 

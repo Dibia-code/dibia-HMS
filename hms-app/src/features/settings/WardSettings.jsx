@@ -1,4 +1,5 @@
 import { occupiedSpaces } from '@/lib/wards'
+import { LABOUR_CHARTS } from '@/lib/labourCareGuide'
 import { useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { ROLE } from '@/auth/roles'
@@ -50,7 +51,7 @@ export default function WardSettings() {
     }
     setBusy(true)
     try {
-      const ward = { memberIds: draft.memberIds || [], id: draft.id, name, spaces, leadId: draft.leadId || null }
+      const ward = { memberIds: draft.memberIds || [], id: draft.id, name, spaces, leadId: draft.leadId || null, labourChart: draft.labourChart || null }
       if (sync.remote.configured) {
         const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/wards/${ward.id}`, {
           method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ward),
@@ -66,6 +67,28 @@ export default function WardSettings() {
       setDraft(null)
     } catch (error) {
       toast.error(error.message || 'Could not save the ward')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveLabourChart(labourChart) {
+    if (!admin || busy || labourChart === config.labourChart) return
+    setBusy(true)
+    try {
+      if (sync.remote.configured) {
+        const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/labour-chart`, {
+          method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ labourChart }),
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.message || 'Could not save the labour chart')
+        window.dispatchEvent(new CustomEvent('dibia:hospital-settings-updated', { detail: data.settings }))
+      } else {
+        await repo.update('hospitals', user.hospitalId, { labourChart })
+      }
+      toast.success('Labour chart saved')
+    } catch (error) {
+      toast.error(error.message || 'Could not save the labour chart')
     } finally {
       setBusy(false)
     }
@@ -107,6 +130,20 @@ export default function WardSettings() {
         </label>)}
       </fieldset>
     </Card>}
+    {admin && <Card>
+      <CardHead title="Labour chart" />
+      <p className="text-muted">Which chart midwives and doctors use for women in labour. A ward can choose differently below. A labour already started keeps the chart it started on.</p>
+      <fieldset className="ward-cover-options" disabled={busy}>
+        <legend className="sr-only">Hospital labour chart</legend>
+        {[
+          ['who', 'WHO partograph', 'Modified WHO partograph with alert and action lines. What most Nigerian midwives are trained on.'],
+          ['lcg', 'WHO Labour Care Guide (2020)', 'No alert or action lines: each observation has an alert threshold, and progress is judged by time at each dilatation from 5 cm. Includes supportive care and a shared assessment and plan.'],
+        ].map(([value, title, hint]) => <label className="ward-cover-option" key={value}>
+          <input type="radio" name="labour-chart" checked={config.labourChart === value} onChange={() => saveLabourChart(value)} />
+          <span><strong>{title}</strong><span className="r-sub">{hint}</span></span>
+        </label>)}
+      </fieldset>
+    </Card>}
     <Card>
       <CardHead title={admin ? 'Hospital wards' : 'Your assigned wards'}>
         {admin && <Button variant="primary" disabled={busy} onClick={() => setDraft({ id: crypto.randomUUID(), name: '', spaces: '', leadId: '' })}>Add ward</Button>}
@@ -128,6 +165,12 @@ export default function WardSettings() {
             setBed('')
           }}>Add bed</Button>
         </div>
+        {admin && <Field label="Labour chart for this ward" htmlFor="ward-labour" hint="Leave on the hospital default unless this ward works differently.">
+          <Select id="ward-labour" value={draft.labourChart || ''} onChange={(event) => setDraft({ ...draft, labourChart: event.target.value || null })}>
+            <option value="">Hospital default ({LABOUR_CHARTS.find(([k]) => k === config.labourChart)?.[1]})</option>
+            {LABOUR_CHARTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </Field>}
         <Field label="Rooms and beds"  htmlFor="ward-spaces" hint="Enter one label per line, for example Room 2 · Bed A."><textarea className="input" id="ward-spaces" rows={5} value={draft.spaces} onChange={(event) => setDraft({ ...draft, spaces: event.target.value })} /></Field>
         {admin && <Field label="Ward lead" htmlFor="ward-lead" hint="Assign a registered nursing staff member responsible for this ward.">
           <Select id="ward-lead" value={draft.leadId || ''} onChange={(event) => setDraft({ ...draft, leadId: event.target.value })}>

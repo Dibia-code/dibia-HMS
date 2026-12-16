@@ -5,6 +5,9 @@ import { Button, Icon } from '@/components'
 import { BP_BAND, GCS_BAND, TPR_BANDS, TPR_BP, TPR_SLOT_HOURS, VITAL_PANELS, fhrConcern, gcsTotal, interpretPartograph, interpretVitals, news2, nextObsDue, outOfRange, partographLines, tprGrid, vitalsSeries } from '@/lib/vitalsChart'
 import { formatWAT, fromWAT } from './wardTiming'
 import { ActualTime, Note, WardField, WardForm } from './WardForms'
+import { LabourCareGuide } from './LabourCareGuide'
+import { useHospital } from '@/hooks/useHospital'
+import { labourChartFor } from '@/lib/labourCareGuide'
 
 const HOUR = 3600000
 const watParts = (t, opts) => new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', ...opts })
@@ -399,10 +402,15 @@ export function Partograph({ chart, clock, disabled, save }) {
   const entries = chart.events.filter((e) => e.kind === 'partograph').sort((a, b) => a.actualAt.localeCompare(b.actualAt))
   const lines = partographLines(entries)
   const [open, setOpen] = useState(entries.length > 0)
-  if (!open) return <section className="ward-panel"><h3>Labour (partograph)</h3>
-    <p className="text-muted">For a woman in labour. Start when she is in active labour.</p>
-    {chart.current && <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Start partograph</Button>}
+  const { config } = useHospital()
+  // Partograph by default; the WHO Labour Care Guide when the ward or hospital chose it (Ward settings).
+  const method = labourChartFor({ entries, ward: chart.admission?.ward, wards: config.wards, hospitalDefault: config.labourChart })
+  const name = method === 'lcg' ? 'Labour Care Guide' : 'partograph'
+  if (!open) return <section className="ward-panel"><h3>Labour ({name})</h3>
+    <p className="text-muted">For a woman in labour. {method === 'lcg' ? 'The WHO Labour Care Guide starts in the active first stage (5 cm).' : 'Start when she is in active labour.'}</p>
+    {chart.current && <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Start {name}</Button>}
   </section>
+  if (method === 'lcg') return <LabourCareGuide chart={chart} entries={entries} clock={clock} disabled={disabled} save={save} />
   const last = entries.at(-1)?.reading || {}
   return <section className="ward-panel ward-panel-wide">
     <h3>Labour (partograph)</h3>
@@ -439,6 +447,8 @@ export function Partograph({ chart, clock, disabled, save }) {
       <WardForm title="Partograph reading" blocked={disabled} submit="Sign reading" onSave={(values) => save({
         kind: 'partograph', actualAt: fromWAT(values.actualAt),
         reading: Object.fromEntries(Object.entries(values).filter(([k, v]) => k !== 'actualAt' && v !== '')),
+        // The first reading fixes the method, so a later settings change never switches a labour half-way.
+        ...(!entries.length ? { start: { method: 'who' } } : {}),
       })}>
         <ActualTime clock={clock} at={pickAt} />
         <div className="ward-vitals-grid">

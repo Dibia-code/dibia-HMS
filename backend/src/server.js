@@ -203,6 +203,7 @@ function hospitalSettingsResponse(settings) {
     doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
     wards: Object.values(settings.wards || {}),
     wardCover: settings.wardCover === 'no_rn' ? 'no_rn' : 'rn_only',
+    labourChart: settings.labourChart === 'lcg' ? 'lcg' : 'who',
     ...(Array.isArray(settings.departments) ? { departments: settings.departments } : {}),
   }
 }
@@ -260,7 +261,7 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
 }))
 app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
   const { id } = req.params
-  const { name, spaces, leadId } = req.body || {}
+  const { name, spaces, leadId, labourChart } = req.body || {}
   const { tenantId, sub, roles } = req.auth
   const admin = roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))
   if (!admin && !roles.includes('nurse')) return apiError(res, 'Ward settings access required', 403)
@@ -269,7 +270,8 @@ app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !cleanName || cleanName.length > 80 || !cleanSpaces || cleanSpaces.length > 200 ||
       cleanSpaces.some((space) => !space || space.length > 80) ||
       new Set(cleanSpaces.map((space) => space.toLowerCase())).size !== cleanSpaces.length ||
-      (leadId != null && (typeof leadId !== 'string' || leadId.length > 100))) {
+      (leadId != null && (typeof leadId !== 'string' || leadId.length > 100)) ||
+      (labourChart != null && !['who', 'lcg'].includes(labourChart))) {
     return apiError(res, 'Enter a ward name and unique room or bed labels', 400)
   }
   const result = await transaction(async (client) => {
@@ -291,7 +293,9 @@ app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
     if (!Array.isArray(memberIds) || memberIds.length > 500 || memberIds.some(id => typeof id !== 'string' || id.length > 100)) {
       return {status:400, error:'Invalid ward membership'}
     }
-    const ward = { id, name: cleanName, spaces: cleanSpaces, leadId: nextLead, memberIds: [...new Set(memberIds)] }
+    const ward = { id, name: cleanName, spaces: cleanSpaces, leadId: nextLead, memberIds: [...new Set(memberIds)],
+      // Labour chart for this ward; null follows the hospital default. Only admins change it.
+      labourChart: admin ? (labourChart ?? null) : previous?.labourChart ?? null }
     const nextWards = { ...wards, [id]: ward }
     await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify({ ...value, wards: nextWards })])
     return { ward, settings: { ...value, wards: Object.values(nextWards) } }
@@ -299,6 +303,22 @@ app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
   if (result.error) return apiError(res, result.error, result.status)
   await recordAudit(tenantId, sub, 'settings.ward.updated', 'hospital_settings', id, { ward: result.ward.name, leadId: result.ward.leadId })
   res.json({ settings: hospitalSettingsResponse(result.settings) })
+}))
+// Which labour chart the hospital uses by default: modified WHO partograph or WHO Labour Care Guide.
+app.put('/settings/labour-chart', auth, asyncRoute(async (req, res) => {
+  const { tenantId, sub, roles } = req.auth
+  if (!roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))) return apiError(res, 'Ward settings access required', 403)
+  const labourChart = req.body?.labourChart
+  if (!['who', 'lcg'].includes(labourChart)) return apiError(res, 'Choose a labour chart', 400)
+  const settings = await transaction(async (client) => {
+    await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
+    const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
+    const value = { ...(rows[0]?.value || {}), labourChart }
+    await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify(value)])
+    return value
+  })
+  await recordAudit(tenantId, sub, 'settings.labour_chart.updated', 'hospital_settings', tenantId, { labourChart })
+  res.json({ settings: hospitalSettingsResponse(settings) })
 }))
 // Staffing context never confers clinical rights.
 app.put('/settings/ward-cover', auth, asyncRoute(async (req, res) => {

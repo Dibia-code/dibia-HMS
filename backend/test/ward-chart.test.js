@@ -142,4 +142,9 @@ test('structured vitals, assessment, care plan and partograph entries are valida
   assert.ok(write(nurse, { kind: 'care-plan', diagnosis: 'Impaired tissue perfusion', objectives: 'BP below 160/100 in 48 h', orders: 'Check BP 4-hourly', actualAt: at(9) }, 10))
   assert.equal(write(doctor, { kind: 'partograph', reading: { cervix: 5, fhr: 140 }, actualAt: at(9) }, 10).reading.cervix, 5)
   assert.throws(() => write(nurse, { kind: 'partograph', reading: { cervix: 12 }, actualAt: at(9) }, 10), /cervix/)
+  // WHO Labour Care Guide codes and the method fixed at the start of labour.
+  const lcg = write(doctor, { kind: 'partograph', reading: { cervix: 6, companion: 'Y', posture: 'SP', fhrDecel: 'L', plan: 'Left lateral, review' }, start: { method: 'lcg', gravida: 2, para: 1 }, actualAt: at(9) }, 10)
+  assert.equal(lcg.start.method, 'lcg')
+  assert.equal(lcg.reading.posture, 'SP')
+  assert.throws(() => write(nurse, { kind: 'partograph', reading: { companion: 'maybe' }, actualAt: at(9) }, 10), /companion/)
 })

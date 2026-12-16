@@ -67,6 +67,7 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     doctorTeamLink: source.doctorTeamLink || '',
     wards: Array.isArray(source.wards) ? source.wards : [],
     wardCover: source.wardCover === 'no_rn' ? 'no_rn' : 'rn_only',
+    labourChart: source.labourChart === 'lcg' ? 'lcg' : 'who',
     directWalkIns: source.directWalkIns ?? true,
     // Tribe and religion are sensitive personal data (NDPA 2023). Off unless the hospital needs them.
     sensitiveDemographics: source.sensitiveDemographics ?? false,
