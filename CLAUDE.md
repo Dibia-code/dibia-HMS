@@ -124,6 +124,19 @@ History of presenting complaint and treatment plan stay private to the facility.
 - **Digital vs paper view** (12–16 Dec 2026, owner: "don't just replicate paper"): the observations chart and partograph default to a *Digital* view; *Paper chart* switches to the paper layout (preference in localStorage `dibia.chart.view`, shared by both). Digital: BP in its own lane (`BP_BAND`) as systolic–diastolic bars with the value written on top, GCS as number rows (total + E/V/M) instead of a band, with a fall of 2+ points flagged (`interpretVitals`); partograph contractions as "number per 10 min" (amber under 3, red over 5) and maternal BP as bars. Paper: BP arrows on the right-hand scale, GCS band, contraction boxes (dotted/hatched/solid). Principle: the system computes the answer (NEWS2, GCS fall, WHO class, alert line) and shows it first; graphs stay only where the trend is the point (TPR/BP over days, weight/height over months, cervix over hours). Open decision for the team: WHO Labour Care Guide (2020, time limits instead of alert/action lines) as an option.
 - Partograph contractions (paper view): five empty boxes per half hour; tapping a box (or a value on the FHR/cervix/pulse panels) in an empty column opens the form with time and value filled in.
 
+### Owner decisions and open work (16 Dec 2026), read before continuing
+
+Decided:
+- **Charts open in the Digital view**; *Paper chart* stays one tap away (already built; keep it).
+- **Partograph: add the WHO Labour Care Guide (2020) as an option**, chosen per hospital in Ward settings; the modified WHO partograph (alert/action lines) stays the default. Not built yet.
+- **AI scribe: wire it, switched off by default** (`backend/src/ai-scribe.js`, committed but not mounted in `server.js`; migration `202612120001_clinician_ai_scribe.sql` **not applied**). Needs: `registerAiScribeRoutes(app, auth, asyncRoute, { query })` in `server.js`, backend tests with a fake client, a *Tidy with AI* step in the voice scribe dock that shows the doctor's plan status and consent wording, and suggestions the doctor reviews before anything is written. In the demo it must say plainly that it is not available. Env: `AI_SCRIBE_ENABLED`, `ANTHROPIC_API_KEY`, `AI_SCRIBE_MODEL` (default `claude-opus-5-5`), `AI_SCRIBE_HOURLY_LIMIT`. Testing it from devices costs Anthropic API usage (pay per token) on the owner's key, so keep it off until the owner turns it on.
+- Supabase migrations stay unapplied while this is a demo.
+
+Still open (ask the owner):
+- Patient app: whether released lab results go to the patient automatically, only after the doctor, or by the doctor's choice per result (see `docs/patient-app.md`).
+- Growth chart tabs: show the trend charts (weight, length/height, head) first and the computed ones (weight-for-length, BMI) as a class with the chart on tap.
+- PWA *Update* button reported stuck; Google Drive question.
+
 **Patient app (not built)**: everything decided so far that must appear on the patient side is in `docs/patient-app.md`. Read it before building any patient-facing feature, and add to it when a staff feature has a patient-facing side.
 
 Note: https://dibia-hms.vercel.app is built from `main` and does **not** have this work. Review on https://dibia-hms-demo.vercel.app/demo.
