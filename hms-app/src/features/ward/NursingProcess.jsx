@@ -2,7 +2,7 @@ import { useContext, useId, useMemo, useRef, useState } from 'react'
 import { ChartAudience, useChartWidth as useWidth, useFullScreen } from '@/hooks/useChartView'
 import { ChartReading } from './ChartReading'
 import { Button, Icon } from '@/components'
-import { GCS_BAND, TPR_BANDS, TPR_BP, TPR_SLOT_HOURS, VITAL_PANELS, fhrConcern, gcsTotal, interpretPartograph, interpretVitals, news2, nextObsDue, outOfRange, partographLines, tprGrid, vitalsSeries } from '@/lib/vitalsChart'
+import { BP_BAND, GCS_BAND, TPR_BANDS, TPR_BP, TPR_SLOT_HOURS, VITAL_PANELS, fhrConcern, gcsTotal, interpretPartograph, interpretVitals, news2, nextObsDue, outOfRange, partographLines, tprGrid, vitalsSeries } from '@/lib/vitalsChart'
 import { formatWAT, fromWAT } from './wardTiming'
 import { ActualTime, Note, WardField, WardForm } from './WardForms'
 
@@ -25,6 +25,14 @@ const TPR_LEGEND = <ul>
   <li>A hollow red dot is a reading outside normal. The ringed dot is the latest reading.</li>
   <li>NEWS2 (National Early Warning Score 2): 0–4 low, a single 3 or 5–6 needs urgent review, 7 or more needs emergency assessment. It needs respiration, SpO₂, systolic BP, pulse and temperature in the same set.</li>
   <li>The dotted vertical line shows when the next observations are due, from the NEWS2 frequency.</li>
+</ul>
+
+const TPR_LEGEND_DIGITAL = <ul>
+  <li>Each lane has its own scale on the left: <b className="lg-temp">temperature</b>, <b className="lg-pulse">pulse</b>, <b className="lg-resp">respiration</b>, then <b>blood pressure</b>. The shaded strip is the normal range.</li>
+  <li>Blood pressure is a bar from the systolic (top) to the diastolic (bottom), with the reading written above it. A red bar is outside 90–160 systolic or over 100 diastolic.</li>
+  <li>Glasgow Coma Scale is written as numbers (total and E/V/M) under the chart. A fall of 2 points or more is flagged for urgent review.</li>
+  <li>A hollow red dot is outside normal; the ringed dot is the latest reading. NEWS2: 0–4 low, a single 3 or 5–6 urgent review, 7 or more emergency. The dotted line shows when the next observations are due.</li>
+  <li><i>Paper chart</i> switches to the ward&apos;s paper layout (BP as arrows on the right-hand scale).</li>
 </ul>
 
 const PG_LEGEND = <ul>
@@ -50,6 +58,10 @@ export function VitalsChart({ events, initial, onPickTime }) {
   const [table, setTable] = useState(false)
   const [range, setRange] = useState(() => (window.innerWidth < 600 ? '1' : '3'))
   const [hidden, setHidden] = useState(() => new Set())
+  // Digital view (default): BP in its own lane, GCS as rows. Paper view: the ward's paper chart layout.
+  const [view, setViewState] = useState(() => (typeof localStorage !== 'undefined' && localStorage.getItem('dibia.chart.view')) || 'digital')
+  const setView = (v) => { setViewState(v); try { localStorage.setItem('dibia.chart.view', v) } catch { /* private mode */ } }
+  const paper = view === 'paper'
   const audience = useContext(ChartAudience)
   const [ref, width] = useWidth()
   const [full, setFull] = useFullScreen()
@@ -73,12 +85,12 @@ export function VitalsChart({ events, initial, onPickTime }) {
   const x = (t) => L + ((t - grid.start) / (grid.end - grid.start)) * plotW
   let top = HEAD
   const hasGcs = rows.some((r) => r.gcs != null)
-  const allBands = hasGcs ? [...TPR_BANDS, GCS_BAND] : TPR_BANDS
+  const allBands = paper ? (hasGcs ? [...TPR_BANDS, GCS_BAND] : TPR_BANDS) : [...TPR_BANDS, BP_BAND]
   const shownBands = allBands.filter((b) => !hidden.has(b.key))
   const bandDefs = shownBands.length ? shownBands : allBands
-  const showBp = !hidden.has('bp')
+  const showBp = !hidden.has('bp') && paper
   const toggle = (key) => setHidden((h) => { const next = new Set(h); if (next.has(key)) next.delete(key); else next.add(key); return next })
-  const rowDefs = hasGcs ? [...ROWS.slice(0, 1), { key: 'gcsEye', label: 'GCS eye /4' }, { key: 'gcsVerbal', label: 'verbal /5' }, { key: 'gcsMotor', label: 'motor /6' },
+  const rowDefs = hasGcs ? [...ROWS.slice(0, 1), ...(paper ? [] : [{ key: 'gcs', label: 'GCS /15' }]), { key: 'gcsEye', label: 'GCS eye /4' }, { key: 'gcsVerbal', label: 'verbal /5' }, { key: 'gcsMotor', label: 'motor /6' },
     { key: 'pupils', label: 'Pupils L·R mm' }, ...ROWS.slice(1)] : ROWS
   const bands = bandDefs.map((band) => { const b = { ...band, height: Math.round(band.height * k), top }; top += b.height; return b })
   const plotBottom = top
@@ -130,6 +142,8 @@ export function VitalsChart({ events, initial, onPickTime }) {
       <div className="vitals-chart-head">
         <span>{hover != null ? 'Reading at' : 'Latest'} <strong>{formatWAT(current.at)}</strong> · {current.by}</span>
         <span className="chart-actions">
+          <span className="chart-range" role="group" aria-label="Chart style">{[['digital', 'Digital'], ['paper', 'Paper chart']].map(([value, label]) =>
+            <button key={value} type="button" className={view === value ? 'is-on' : ''} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}</span>
           <span className="chart-range" role="group" aria-label="Time range">{RANGES.map(([value, label]) =>
             <button key={value} type="button" className={range === value ? 'is-on' : ''} aria-pressed={range === value} onClick={() => setRange(value)}>{label}</button>)}</span>
           {!table && <Button size="sm" variant="quiet" onClick={() => setFull(true)} aria-label="Expand chart to full screen"><Icon name="expand" size={15} /> Full screen</Button>}
@@ -142,7 +156,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
         {due && <span className={overdue ? 'is-overdue' : ''}>{overdue ? 'Observations overdue since' : 'Next observations due'} <strong>{formatWAT(new Date(due.at).toISOString())}</strong>{due.score ? ` (${due.hours < 1 ? 'every 15 min' : due.hours === 1 ? 'hourly' : `${due.hours}-hourly`} for NEWS2 ${due.score.score})` : ''}</span>}
         {onPickTime && !table && <span className="chart-hint">Key in readings with the form below, or tap an empty slot on the chart to record for that time.</span>}
       </div>
-      {audience === 'doctor' && <ChartReading items={interpretVitals(rows)} legend={TPR_LEGEND} />}
+      {audience === 'doctor' && <ChartReading items={interpretVitals(rows)} legend={paper ? TPR_LEGEND : TPR_LEGEND_DIGITAL} />}
       <dl className="tpr-tiles">
         <div className={`tpr-tile tpr-news${shownScore ? ` news-${shownScore.risk}` : ''}`}>
           <dt>NEWS2</dt>
@@ -165,7 +179,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
       ) : <>
       <div className="chart-bands" role="group" aria-label="Show on chart">
         <span>Show</span>
-        {[...allBands.map((b) => [b.key, b.key === 'gcs' ? 'GCS' : b.label, `tpr-${b.key}`]), ['bp', 'BP', 'tpr-bp']].map(([key, label, cls]) =>
+        {[...allBands.map((b) => [b.key, b.key === 'gcs' ? 'GCS' : b.key === 'bp' ? 'BP' : b.label, `tpr-${b.key}`]), ...(paper ? [['bp', 'BP', 'tpr-bp']] : [])].map(([key, label, cls]) =>
           <button key={key} type="button" className={`chart-band-chip ${cls}`} aria-pressed={!hidden.has(key)} onClick={() => toggle(key)}><span aria-hidden="true" />{label}</button>)}
       </div>
       <div className={`tpr-scroll${full ? ' is-full' : ''}`} ref={ref}>
@@ -198,7 +212,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
           <line x1={L} x2={L + plotW} y1={20} y2={20} className="tpr-grid" />
           <line x1={L} x2={L + plotW} y1={HEAD} y2={HEAD} className="tpr-band-edge" />
           {/* BP scale on the right, across the whole plot */}
-          <text x={L + plotW + R / 2} y={HEAD - 6} textAnchor="middle" className="tpr-band-label tpr-label-bp">BP</text>
+          {showBp && <text x={L + plotW + R / 2} y={HEAD - 6} textAnchor="middle" className="tpr-band-label tpr-label-bp">BP</text>}
           {showBp && Array.from({ length: (TPR_BP.max - TPR_BP.min) / TPR_BP.major + 1 }, (_, k) => TPR_BP.min + k * TPR_BP.major).map((v) =>
             <text key={v} x={L + plotW + 6} y={yBp(v) + 4} className="tpr-scale tpr-scale-bp">{v}</text>)}
           {hover != null && <rect x={x(times[hover]) - slotW / 2} y={HEAD} width={slotW} height={H - HEAD - 6} className="tpr-hover" />}
@@ -215,7 +229,14 @@ export function VitalsChart({ events, initial, onPickTime }) {
             <line x1={x(times[i])} x2={x(times[i])} y1={yBp(r.systolic)} y2={yBp(r.diastolic ?? r.systolic - 1)} markerStart={`url(#${uid}-up)`} markerEnd={`url(#${uid}-up)`} />
           </g>)}
           {/* Temperature, pulse, respiration lines */}
-          {bands.map((band) => {
+          {/* Digital view: BP lane, a bar from systolic (top) to diastolic (bottom) with the numbers */}
+          {bands.filter((band) => band.key === 'bp').map((band) => <g key="bp" className="tpr-bpbar">
+            {rows.map((r, i) => r.systolic != null && <g key={i} className={outOfRange(BP_PANEL, r) ? 'is-out' : ''}>
+              <rect x={x(times[i]) - 4} y={yIn(band, r.systolic)} width="8" height={Math.max(4, yIn(band, r.diastolic ?? r.systolic) - yIn(band, r.systolic))} rx="4" />
+              {(slotW >= 34 || hover === i || i === rows.length - 1) && <text x={x(times[i])} y={yIn(band, r.systolic) - 6} textAnchor="middle" className="tpr-point">{r.systolic}/{r.diastolic ?? '?'}</text>}
+            </g>)}
+          </g>)}
+          {bands.filter((band) => band.key !== 'bp').map((band) => {
             const panel = VITAL_PANELS.find((p) => p.key === band.key) || { key: 'gcs', normal: [15, 15] }
             const pts = rows.map((r, i) => ({ r, i, t: times[i] })).filter(({ r }) => r[band.key] != null)
             const mid = (band.normal[0] + band.normal[1]) / 2
@@ -240,7 +261,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
               <rect x={L + slot * slotW + 2} y={plotBottom + k * ROW + 3} width={slotW - 4} height={ROW - 6} rx="4" />
               <text x={L + slot * slotW + slotW / 2} y={plotBottom + k * ROW + 15} textAnchor="middle">{score.score}</text>
             </g>) : [...byRowSlot[k]].map(([slot, value]) => <text key={slot} x={L + slot * slotW + slotW / 2} y={plotBottom + k * ROW + 15} textAnchor="middle"
-              className={`tpr-cell${row.key === 'oxygen' && Number(value) < 95 ? ' is-out' : ''}${row.key.startsWith('gcs') && Number(value) < { gcsEye: 4, gcsVerbal: 5, gcsMotor: 6 }[row.key] ? ' is-out' : ''}`}>{String(value).slice(0, row.key === 'pupils' ? 9 : 4)}</text>)}
+              className={`tpr-cell${row.key === 'oxygen' && Number(value) < 95 ? ' is-out' : ''}${row.key.startsWith('gcs') && Number(value) < { gcs: 15, gcsEye: 4, gcsVerbal: 5, gcsMotor: 6 }[row.key] ? ' is-out' : ''}`}>{String(value).slice(0, row.key === 'pupils' ? 9 : 4)}</text>)}
           </g>)}
         </svg>}
         {hover != null && <ChartTip x={x(times[hover])} width={W} title={formatWAT(rows[hover].at)} by={rows[hover].by} items={[
@@ -251,7 +272,7 @@ export function VitalsChart({ events, initial, onPickTime }) {
           ['gcs', 'GCS', rows[hover].gcs != null ? `${rows[hover].gcs} (E${rows[hover].gcsEye} V${rows[hover].gcsVerbal} M${rows[hover].gcsMotor})` : null, ''],
           ['news', 'NEWS2', scores[hover] ? `${scores[hover].score} ${RISK_LABEL[scores[hover].risk].toLowerCase()}` : null, '']]} />}
       </div></div></>}
-      {audience !== 'doctor' && <ChartReading items={interpretVitals(rows)} legend={TPR_LEGEND} />}
+      {audience !== 'doctor' && <ChartReading items={interpretVitals(rows)} legend={paper ? TPR_LEGEND : TPR_LEGEND_DIGITAL} />}
     </div>
   )
 }
@@ -459,6 +480,9 @@ function ChartTip({ x, width, title, by, items }) {
 // action lines and descent of the head (O), contractions per 10 minutes, oxytocin, drugs,
 // maternal pulse (dots) and BP (arrows), temperature, and urine.
 function PartographChart({ entries, lines, onPickTime }) {
+  const [view, setViewState] = useState(() => (typeof localStorage !== 'undefined' && localStorage.getItem('dibia.chart.view')) || 'digital')
+  const setView = (v) => { setViewState(v); try { localStorage.setItem('dibia.chart.view', v) } catch { /* private mode */ } }
+  const paper = view === 'paper'
   const [ref, width] = useWidth()
   const [full, setFull] = useFullScreen()
   const [hover, setHover] = useState(null)
@@ -485,7 +509,7 @@ function PartographChart({ entries, lines, onPickTime }) {
   add('cervix', 210, { label: 'Cervix cm', min: 0, max: 10, step: 1, labelEvery: 1 })
   add('hours', 20, { label: 'Hours' })
   add('time', 20, { label: 'Time' })
-  add('contractions', 70, { label: 'Contractions', min: 0, max: 5 })
+  add('contractions', paper ? 70 : 34, { label: 'Contractions', min: 0, max: 5 })
   add('oxytocin', 20, { label: 'Oxytocin drops/min' })
   add('drugs', 34, { label: 'Drugs and IV fluids' })
   add('maternal', 132, { label: 'Pulse · BP', min: 60, max: 180, step: 10, labelEvery: 20 })
@@ -530,7 +554,7 @@ function PartographChart({ entries, lines, onPickTime }) {
   const fromY = (panel, py) => panel.max - ((py - panel.top - 6) / (panel.height - 12)) * (panel.max - panel.min)
   const valueAt = (panel, py) => {
     if (!panel) return {}
-    if (panel.key === 'contractions') return { contractions: boxAt(py) }
+    if (panel.key === 'contractions') return paper ? { contractions: boxAt(py) } : {}
     if (panel.key === 'fhr') return { fhr: Math.round(fromY(panel, py) / 5) * 5 }
     if (panel.key === 'cervix') return { cervix: Math.max(0, Math.min(10, Math.round(fromY(panel, py) * 2) / 2)) }
     if (panel.key === 'maternal') return { pulse: Math.round(fromY(panel, py) / 2) * 2 }
@@ -547,8 +571,12 @@ function PartographChart({ entries, lines, onPickTime }) {
       {expected10 && expected10 > Date.now() && <span>On the alert line, full dilatation by <strong>{formatWAT(new Date(expected10).toISOString())}</strong></span>}
     </div>
     <div className="chart-actions-row">
-      {onPickTime ? <p className="chart-hint">Key readings into the form below, or tap the chart: tap an empty column at a value (e.g. the 3rd contraction box, or 140 on the fetal heart) and the form opens with the time and that value filled in.</p> : <span />}
-      <Button size="sm" variant="quiet" onClick={() => setFull(true)} aria-label="Expand partograph to full screen"><Icon name="expand" size={15} /> Full screen</Button>
+      {onPickTime ? <p className="chart-hint">Key readings into the form below, or tap the chart: tap an empty column at a value (e.g. 140 on the fetal heart, or the 3rd contraction box in the paper view) and the form opens with the time and that value filled in.</p> : <span />}
+      <span className="chart-actions">
+        <span className="chart-range" role="group" aria-label="Chart style">{[['digital', 'Digital'], ['paper', 'Paper chart']].map(([value, label]) =>
+          <button key={value} type="button" className={view === value ? 'is-on' : ''} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}</span>
+        <Button size="sm" variant="quiet" onClick={() => setFull(true)} aria-label="Expand partograph to full screen"><Icon name="expand" size={15} /> Full screen</Button>
+      </span>
     </div>
     <div className={`tpr-scroll${full ? ' is-full' : ''}`} ref={ref}>
       {full && <div className="chart-full-bar"><strong>Partograph</strong><Button size="sm" variant="ghost" onClick={() => setFull(false)}>Close</Button></div>}
@@ -566,7 +594,7 @@ function PartographChart({ entries, lines, onPickTime }) {
         {panels.map((panel) => <g key={panel.key}>
           {panel.step
             ? <text x={16} y={panel.top + panel.height / 2} textAnchor="middle" transform={`rotate(-90 16 ${panel.top + panel.height / 2})`} className={`tpr-band-label pg-band-${panel.key}`}>{panel.label.toUpperCase()}</text>
-            : <text x={8} y={panel.top + (panel.min != null ? 16 : panel.height / 2 + 4)} className={`pg-label${panel.min != null ? ' is-strong' : ''}`}>{panel.label}{panel.key === 'contractions' ? ' /10 min' : ''}</text>}
+            : <text x={8} y={panel.top + (panel.min != null ? 16 : panel.height / 2 + 4)} className={`pg-label${panel.min != null ? ' is-strong' : ''}`}>{panel.label}{panel.key === 'contractions' && <tspan x={8} dy="12" className="pg-label-sub">per 10 min</tspan>}</text>}
           <line x1={L} x2={L + plotW} y1={panel.top + panel.height} y2={panel.top + panel.height} className="tpr-band-edge" />
           {panel.step && Array.from({ length: Math.round((panel.max - panel.min) / panel.step) + 1 }, (_, k) => panel.min + k * panel.step).map((v) => <g key={v}>
             <line x1={L} x2={L + plotW} y1={y(panel, v)} y2={y(panel, v)} className={(v - panel.min) % panel.labelEvery === 0 ? 'tpr-grid-major' : 'tpr-grid'} />
@@ -602,17 +630,24 @@ function PartographChart({ entries, lines, onPickTime }) {
           <text x={L + h * 2 * colW + colW} y={P.hours.top + 14} textAnchor="middle" className="tpr-slot">{h + 1}</text>
           {h % 2 === 0 && <text x={L + h * 2 * colW} y={P.time.top + 14} textAnchor="start" className="tpr-slot">{watParts(t0 + h * HOUR, { hour: '2-digit', minute: '2-digit' })}</text>}
         </g>)}
-        {/* Contractions: five empty boxes per half hour, as on the paper form */}
-        {Array.from({ length: 5 }, (_, k) => <line key={`cb${k}`} x1={L} x2={L + plotW} y1={P.contractions.top + 5 + k * boxH} y2={P.contractions.top + 5 + k * boxH} className="pg-box-line" />)}
+        {/* Digital view: contractions written as number × seconds, coloured when too few or too many */}
+        {!paper && [...new Map(with_('contractions').map((e) => [col(e.actualAt), e.reading])).entries()].map(([c, r]) => {
+          const n = Number(r.contractions), s = Number(r.contractionSeconds || 0)
+          return <text key={`ct${c}`} x={L + c * colW + colW / 2} y={P.contractions.top + 15} textAnchor="middle" className={`pg-cell pg-ct${n > 5 ? ' is-alert' : n < 3 ? ' is-warn' : ''}`}>
+            <title>{`${n} contractions in 10 min${s ? `, each ${s} s` : ''}`}</title>{n}
+            {s > 0 && colW >= 28 && <tspan x={L + c * colW + colW / 2} dy="12" className="pg-ct-s">{s}s</tspan>}</text>
+        })}
+        {/* Paper view: five empty boxes per half hour, as on the paper form */}
+        {paper && Array.from({ length: 5 }, (_, k) => <line key={`cb${k}`} x1={L} x2={L + plotW} y1={P.contractions.top + 5 + k * boxH} y2={P.contractions.top + 5 + k * boxH} className="pg-box-line" />)}
         {/* Filled boxes per 10 min; dots under 20 s, hatched 20–40 s, solid over 40 s */}
-        {[...new Map(with_('contractions').map((e) => [col(e.actualAt), e.reading])).entries()].map(([c, r]) =>
+        {paper && [...new Map(with_('contractions').map((e) => [col(e.actualAt), e.reading])).entries()].map(([c, r]) =>
           Array.from({ length: Math.min(5, Number(r.contractions)) }, (_, k) => {
             const s = Number(r.contractionSeconds || 0)
             const h = (P.contractions.height - 10) / 5
             return <rect key={`${c}-${k}`} x={L + c * colW + 1.5} y={P.contractions.top + 5 + (4 - k) * h + 1} width={colW - 3} height={h - 2}
               fill={s > 40 ? undefined : s >= 20 ? `url(#${uid}-hatch)` : `url(#${uid}-dots)`} className={s > 40 ? 'pg-contraction is-solid' : 'pg-contraction'} />
           }))}
-        {ghost && Array.from({ length: ghost.n }, (_, k) => <rect key={`g${k}`} x={L + ghost.c * colW + 1.5} y={P.contractions.top + 5 + (4 - k) * boxH + 1}
+        {paper && ghost && Array.from({ length: ghost.n }, (_, k) => <rect key={`g${k}`} x={L + ghost.c * colW + 1.5} y={P.contractions.top + 5 + (4 - k) * boxH + 1}
           width={colW - 3} height={boxH - 2} className="pg-contraction is-ghost" />)}
         {textRow('oxytocin')}
         {with_('drugs').map((e) => <text key={`d${e.id}`} x={L + col(e.actualAt) * colW + 2} y={P.drugs.top + 26} className="pg-note">{String(e.reading.drugs).slice(0, Math.max(6, Math.floor(colW * 6 / 7)))}</text>)}
@@ -620,7 +655,12 @@ function PartographChart({ entries, lines, onPickTime }) {
         {pulse.length > 1 && <path d={`M${x(hrs(pulse[0].actualAt))},${P.maternal.top + P.maternal.height} ${pulse.map((e) => `L${x(hrs(e.actualAt))},${y(P.maternal, e.reading.pulse)}`).join(' ')} L${x(hrs(pulse.at(-1).actualAt))},${P.maternal.top + P.maternal.height} Z`} fill={`url(#${uid}-pulse)`} />}
         <polyline points={pulse.map((e) => `${x(hrs(e.actualAt))},${y(P.maternal, e.reading.pulse)}`).join(' ')} pathLength="1" className="pg-line pg-pulse pg-draw" />
         {pulse.map((e) => <circle key={e.id} cx={x(hrs(e.actualAt))} cy={y(P.maternal, e.reading.pulse)} r="3.5" className="pg-pulse" />)}
-        {bp.map((e) => <line key={e.id} x1={x(hrs(e.actualAt))} x2={x(hrs(e.actualAt))} y1={y(P.maternal, e.reading.systolic)} y2={y(P.maternal, e.reading.diastolic ?? e.reading.systolic - 1)}
+        {!paper && bp.map((e, i) => { const out = e.reading.systolic >= 140 || e.reading.diastolic >= 90; const top = y(P.maternal, e.reading.systolic)
+          return <g key={e.id} className={`pg-bpbar${out ? ' is-out' : ''}`}>
+            <rect x={x(hrs(e.actualAt)) - 3.5} y={top} width="7" height={Math.max(4, y(P.maternal, e.reading.diastolic ?? e.reading.systolic) - top)} rx="3.5" />
+            {(colW >= 30 || i === bp.length - 1) && <text x={x(hrs(e.actualAt))} y={top - 5} textAnchor="middle" className="tpr-point">{e.reading.systolic}/{e.reading.diastolic ?? '?'}</text>}
+          </g> })}
+        {paper && bp.map((e) => <line key={e.id} x1={x(hrs(e.actualAt))} x2={x(hrs(e.actualAt))} y1={y(P.maternal, e.reading.systolic)} y2={y(P.maternal, e.reading.diastolic ?? e.reading.systolic - 1)}
           markerStart={`url(#${uid}-arrow)`} markerEnd={`url(#${uid}-arrow)`} className={`pg-bp${e.reading.systolic >= 140 || e.reading.diastolic >= 90 ? ' is-out' : ''}`} />)}
         {textRow('temperature')}
         {textRow('urineProtein')}
@@ -631,7 +671,7 @@ function PartographChart({ entries, lines, onPickTime }) {
         items={Object.entries(Object.assign({}, ...hovered.map((e) => e.reading))).filter(([k]) => PG_NAMES[k]).map(([k, v]) => [k, PG_NAMES[k], v, PG_UNITS[k] || ''])} />}
     </div></div>
     <ChartReading items={interpretPartograph(entries, lines)} legend={PG_LEGEND} />
-    <p className="pg-key"><span className="pg-key-x">X</span> cervix · <span className="pg-key-o">O</span> descent of head (fifths palpable) · contractions: <span className="pg-sw pg-sw-dots" /> under 20 s <span className="pg-sw pg-sw-hatch" /> 20–40 s <span className="pg-sw pg-sw-solid" /> over 40 s</p>
+    <p className="pg-key"><span className="pg-key-x">X</span> cervix · <span className="pg-key-o">O</span> descent of head (fifths palpable) · {paper ? <>contractions: <span className="pg-sw pg-sw-dots" /> under 20 s <span className="pg-sw pg-sw-hatch" /> 20–40 s <span className="pg-sw pg-sw-solid" /> over 40 s</> : <>contractions: number in 10 min, seconds each; amber under 3, red over 5 · BP: bar from systolic to diastolic</>}</p>
   </>
 }
 const PG_UNITS = { fhr: '/min', cervix: 'cm', descent: '/5', contractions: '/10 min', contractionSeconds: 's', pulse: '/min', temperature: '°C', urineVolume: 'ml', oxytocin: 'drops/min' }

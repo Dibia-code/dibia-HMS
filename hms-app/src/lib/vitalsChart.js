@@ -97,6 +97,8 @@ export const TPR_BANDS = [
   { key: 'respiratoryRate', label: 'Respiration', unit: '/min', min: 0, max: 50, major: 10, minor: 5, normal: [12, 20], height: 110 },
 ]
 export const TPR_BP = { min: 0, max: 280, major: 40 }
+// Digital view: blood pressure in its own lane (systolic–diastolic bar), instead of the paper chart's overlaid arrows.
+export const BP_BAND = { key: 'bp', label: 'Blood pressure', unit: 'mmHg', min: 40, max: 220, major: 40, minor: 20, normal: [90, 140], height: 140 }
 export const GCS_BAND = { key: 'gcs', label: 'GCS', unit: '/15', min: 3, max: 15, major: 3, minor: 1, normal: [15, 15], height: 120 }
 
 // Glasgow Coma Scale total, only when eye, verbal and motor are all recorded.
@@ -193,6 +195,13 @@ export function interpretVitals(rows = []) {
     const now = scores.at(-1), worst = scores.reduce((a, b) => (b.s.score > a.s.score ? b : a))
     items.unshift({ key: 'news', label: 'NEWS2', level: now.s.risk === 'low' ? 'ok' : now.s.risk === 'high' ? 'alert' : 'warn',
       text: `${now.s.score} now (${now.s.risk.replace('-', '–')} risk)${worst.s.score > now.s.score ? `, highest ${worst.s.score} on ${when(worst.t)}` : ''}. ${now.s.response}` })
+  }
+  // A fall of 2 or more GCS points is a neurological emergency, whatever the absolute value.
+  const g = items.find((i) => i.key === 'gcs')
+  const gcsRows = rows.map((r) => r.gcs ?? gcsTotal(r)).filter((v) => v != null)
+  if (g && gcsRows.length > 1) {
+    const best = Math.max(...gcsRows.slice(0, -1)), last = gcsRows.at(-1)
+    if (best - last >= 2) { g.level = 'alert'; g.text += ` Fell ${best - last} points from ${best}: urgent medical review.` }
   }
   return items
 }
