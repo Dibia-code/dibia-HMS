@@ -89,7 +89,7 @@ export function useRepo() {
   const { baseRepo, scope } = useRepositoryCtx()
   return useMemo(
     () => baseRepo.withScope(scope),
-    [baseRepo, scope.hospitalId, scope.branchId], // eslint-disable-line react-hooks/exhaustive-deps
+    [baseRepo, scope.hospitalId, scope.branchId, scope.reader], // eslint-disable-line react-hooks/exhaustive-deps
   )
 }
 

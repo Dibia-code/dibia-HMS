@@ -11,6 +11,7 @@ const ROLE_PERMISSIONS = {
   facility_admin: ALL,
   ceo_owner: ALL,
   super_admin: ALL,
+  general_manager: new Set(['dashboard.view','operations.review']),
   branch_manager: new Set(['pharmacy.dispense', 'audit.view', 'hmo.manage', 'dashboard.view', 'patients.manage', 'queue.view', 'queue.manage', 'billing.view', 'billing.collect', 'billing.edit', 'billing.refund', 'pos.sell', 'pos.refund', 'inventory.view', 'inventory.manage', 'purchasing.manage', 'stocktaking.manage', 'stocktaking.approve', 'expenses.manage', 'customers.view', 'customers.manage', 'reports.view', 'staff.manage', 'settings.devices']),
   superintendent_pharmacist: new Set(['pharmacy.dispense', 'pharmacy.approve', 'pos.sell', 'dashboard.view', 'inventory.view', 'inventory.manage', 'settings.devices']),
   pharmacist: new Set(['pharmacy.dispense', 'pos.sell', 'dashboard.view', 'inventory.view', 'inventory.manage', 'settings.devices']),
@@ -18,6 +19,7 @@ const ROLE_PERMISSIONS = {
   warehouse_officer: new Set(['dashboard.view', 'warehouse.manage', 'inventory.view', 'stocktaking.manage', 'settings.devices']),
   accountant: new Set(['audit.view', 'hmo.manage', 'dashboard.view', 'billing.view', 'expenses.manage', 'reports.view', 'customers.view', 'customers.manage', 'settings.devices']),
   sales_staff: new Set(['dashboard.view', 'pos.sell', 'inventory.view', 'customers.view', 'settings.devices']),
+  ward_assistant: new Set(['dashboard.view']),
   receptionist: new Set(['dashboard.view', 'patients.manage', 'queue.view', 'queue.manage', 'settings.devices']),
   pharmacy_cashier: new Set(['dashboard.view', 'pos.sell', 'pos.refund', 'inventory.view', 'report.submit', 'settings.devices']),
   dispenser: new Set(['pharmacy.dispense', 'dashboard.view', 'inventory.view', 'settings.devices']),
@@ -32,7 +34,7 @@ const REQUIRED_BY_ENTITY = {
   staff: ['staff.manage'],
   staff_roles: ['staff.manage'],
   patients: ['patients.manage'],
-  visits: ['patients.manage', 'queue.manage', 'billing.edit', 'pharmacy.dispense'],
+  visits: ['admissions.record', 'patients.manage', 'queue.manage', 'billing.edit', 'pharmacy.dispense'],
   appointments: ['patients.manage', 'queue.manage'],
   payments: ['billing.collect'],
   sales: ['pos.sell'],
@@ -41,7 +43,7 @@ const REQUIRED_BY_ENTITY = {
   stock_movements: ['inventory.manage', 'pos.sell', 'pharmacy.dispense'],
   prescriptions: ['pharmacy.dispense'],
   dispensings: ['pharmacy.dispense'],
-  refunds: ['billing.refund', 'pos.refund'],
+  refunds: ['pos.refund'],
   expenses: ['expenses.manage'],
   customers: ['customers.manage'],
   suppliers: ['purchasing.manage'],
@@ -101,8 +103,35 @@ export function canReadSyncEntity(entity, auth) {
   const can = (permission) => hasPermission({
     permission, roles: auth.roles, grants: auth.permGrants, denies: auth.permDenies,
   })
+  if (auth.roles?.length === 1 && auth.roles.includes('general_manager') && !auth.permGrants?.length)
+    return ['hospitals','branches'].includes(entity)
+  const review = auth.roles?.includes('cashier') && can('billing.view') && can('collections.review')
   if (entity === 'payments') return can('billing.view')
-  if (entity === 'sales' || entity === 'refunds') return can('pos.sell') || can('pos.refund') || can('reports.view') || can('ceo.view')
+  if (entity === 'visits') return can('billing.view') || can('queue.view') || can('patients.manage') || can('pharmacy.dispense') || can('reports.view')
+  if (['patients','appointments','complaints'].includes(entity)) return can('patients.manage') || can('billing.view') || can('pharmacy.dispense')
+  if (['prescriptions','dispensings'].includes(entity)) return can('pharmacy.dispense') || can('patients.manage') || can('reports.view')
+  if (entity === 'audit_log') return can('audit.view')
+  if (['staff_payments','hr_actions'].includes(entity)) return can('staff.manage')
+  if (entity === 'expenses') return can('expenses.manage')
+  if (entity === 'customers') return can('customers.view') || can('customers.manage')
+  if (entity === 'hmo_claims') return can('hmo.manage')
+  if (entity === 'sales' || entity === 'refunds') return review || can('pos.sell') || can('pos.refund') || can('reports.view') || can('ceo.view')
   if (entity === 'shift_reports') return can('report.submit') || can('reports.view') || can('ceo.view')
+  return true
+}
+
+const financial = new Set(['visits','sales','refunds','shift_reports','payments','expenses','customers'])
+export function canReadRecord(entity, auth, row) {
+  if (!canReadSyncEntity(entity, auth)) return false
+  if (!row || !financial.has(entity)) return true
+  const roles = auth.roles || []
+  if (roles.some(role => ['facility_admin','ceo_owner','super_admin'].includes(role))) return true
+  if (auth.branchId && row.branchId !== auth.branchId) return false
+  const can = permission => hasPermission({permission, roles, grants:auth.permGrants, denies:auth.permDenies})
+  if (entity === 'shift_reports' && !can('reports.view')) return !!auth.sub && row.cashierId === auth.sub
+  if (roles.includes('pharmacy_cashier') && ['sales','refunds'].includes(entity) &&
+      !(roles.includes('cashier') && can('collections.review') && can('billing.view'))) {
+    return !!auth.sub && row.cashierId === auth.sub
+  }
   return true
 }

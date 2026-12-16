@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { query, transaction } from './supabase-store.js'
-import { buildCoverKinds, chartEvent, isAdmission, isCurrentAdmission, wardAccess, wardChart } from './ward-chart.js'
+import { assignedWard, nursingRoster, chartEvent, isAdmission, isCurrentAdmission, wardAccess, wardChart } from './ward-chart.js'
 
 const admins = ['facility_admin', 'ceo_owner', 'super_admin']
 const enabled = (name, hospital) => (process.env[name] || '').split(',').map((id) => id.trim()).includes(hospital)
@@ -27,7 +27,7 @@ async function actorAndRoster(db, auth) {
   if (!profile?.staff_ids.length) return null
   const now = Date.now()
   const settings = await db.query('select value from public.hospital_settings where hospital_id=$1', [auth.tenantId])
-  const policy = settings.rows[0]?.value?.wardCover === 'rn_only' ? 'rn_only' : 'flexible'
+  const policy = settings.rows[0]?.value?.wardCover === 'no_rn' ? 'no_rn' : 'rn_only'
   const staff = result.rows.filter((row) => (row.roles.includes('nurse') || row.roles.includes('doctor')) &&
     row.staff_ids.length && !row.perm_denies?.includes('clinical.workspace'))
     .map((row) => ({ ...row, verified: row.roles.includes('nurse') && Date.parse(row.expires_at) > now }))
@@ -37,9 +37,9 @@ async function actorAndRoster(db, auth) {
     desk: profile.perm_grants?.includes('ward.support') && !profile.perm_denies?.includes('ward.support'),
     manager: profile.roles.some((role) => admins.includes(role)) && !profile.perm_denies?.includes('ward.manage'),
   }
-  const coverKinds = buildCoverKinds(staff, policy)
+  const coverKinds = nursingRoster(staff, policy)
   const eligibleIds = new Set(coverKinds.keys())
-  return { actor, eligibleIds, coverKinds, staff: staff.filter((row) => coverKinds.has(row.id) || row.roles.includes('nurse')), now, policy }
+  return { wards: Object.values(settings.rows[0]?.value?.wards || {}), actor, eligibleIds, coverKinds, staff: staff.filter((row) => coverKinds.has(row.id) || row.roles.includes('nurse')), now, policy }
 }
 
 export function registerWardRoutes(app, auth, asyncRoute) {
@@ -80,7 +80,7 @@ export function registerWardRoutes(app, auth, asyncRoute) {
     const charts = result.rows.flatMap((row) => {
       const visit = decodeVisit(row)
       if (!isAdmission(visit) || (!visitId && !isCurrentAdmission(visit))) return []
-      const access = wardAccess({ ...scope, visit, events: row.events })
+      const access = wardAccess({ ...assignedWard(scope, visit), events: row.events })
       if (visitId ? !access.doctor : !(access.nurse || access.incoming || access.desk || access.manager || access.canTakeDuty)) return []
       return [wardChart(visit, row.events, access)]
     })
@@ -134,7 +134,7 @@ export function registerWardRoutes(app, auth, asyncRoute) {
         `, [req.auth.tenantId, visit.id])
         const events = history.rows.map(({ event }) => event)
         if (req.body.kind === 'order' && req.body.source === 'patient' && !reconcileSupply(req)) throw Object.assign(new Error('Patient-brought supply requires facility approval.'), { status: 403 })
-        const event = chartEvent({ ...scope, request: req.body, visit, events, medicationEnabled: medication(req) })
+        const event = chartEvent({ ...assignedWard(scope, visit), request: req.body, visit, events, medicationEnabled: medication(req) })
         if (events.includes(event)) return
         await db.query(`
           insert into public.ward_events (hospital_id,visit_id,patient_id,event_id,occurrence,event)

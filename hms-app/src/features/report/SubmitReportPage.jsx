@@ -26,6 +26,7 @@ export default function SubmitReportPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const { data: refunds } = useLiveQuery(() => repo.list('refunds'), [repo])
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
   const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
   const { data: reports } = useLiveQuery(() => repo.list('shift_reports'), [repo])
@@ -39,12 +40,17 @@ export default function SubmitReportPage() {
     async () => lastReport ? { id: lastReport.id, pending: await repo.hasPendingShiftReport(lastReport.id) } : null,
     [repo, lastReport?.id, sync],
   )
-  const ready = Boolean(sales && payments && reports)
+  const ready = Boolean(refunds && sales && payments && reports)
 
   const till = useMemo(() => {
     const mine = (sales || []).filter((s) => s.cashierId === user.userId && new Date(s.createdAt).getTime() > since)
-    const by = { cash: 0, transfer: 0, credit: 0 }
+    const by = { cash: 0, pos: 0, transfer: 0, credit: 0 }
     for (const s of mine) by[s.payment] = (by[s.payment] || 0) + (s.total || 0)
+    for (const r of refunds || []) {
+      if (r.cashierId !== user.userId || Date.parse(r.createdAt) <= since) continue
+      const method = sales?.find(s => s.id === r.saleId)?.payment
+      if (method) by[method] = (by[method] || 0) - Number(r.amount)
+    }
     const care = { cash: 0, pos: 0, transfer: 0, hmo: 0, refunds: 0 }
     for (const p of payments || []) {
       if (isUnsettledPayment(p) || p.cashierId !== user.userId || new Date(p.createdAt).getTime() <= since) continue
@@ -54,8 +60,8 @@ export default function SubmitReportPage() {
       }
       for (const m of p.methods) care[m.method] = (care[m.method] || 0) + m.amount
     }
-    return { ...by, care, total: by.cash + by.transfer + by.credit, count: mine.length }
-  }, [sales, payments, user.userId, since])
+    return { ...by, care, total: by.cash + by.pos + by.transfer + by.credit, count: mine.length }
+  }, [sales, refunds, payments, user.userId, since])
 
   const expectedMinor = Math.round((till.cash + till.care.cash - till.care.refunds) * 100)
   const expected = expectedMinor / 100
@@ -85,7 +91,7 @@ export default function SubmitReportPage() {
         countedCash: countedNum,
         variance,
         note: hasVariance ? note.trim() : '',
-        breakdown: { cash: till.cash, transfer: till.transfer, credit: till.credit, patientCash: till.care.cash, patientPos: till.care.pos, patientTransfer: till.care.transfer, patientHmo: till.care.hmo, cashRefunds: till.care.refunds },
+        breakdown: { cash: till.cash, pos:till.pos, transfer: till.transfer, credit: till.credit, patientCash: till.care.cash, patientPos: till.care.pos, patientTransfer: till.care.transfer, patientHmo: till.care.hmo, cashRefunds: till.care.refunds },
         shiftStart: new Date(since).toISOString(),
         salesTotal: till.total,
         salesCount: till.count,
@@ -157,6 +163,7 @@ export default function SubmitReportPage() {
           <div className="refund-summary"><span>Patient POS / card</span><span>{naira(till.care.pos)}</span></div>
           <div className="refund-summary"><span>Patient bank transfers</span><span>{naira(till.care.transfer)}</span></div>
           <div className="refund-summary"><span>HMO receivables</span><span>{naira(till.care.hmo)}</span></div>
+          <div className="refund-summary"><span>Retail card payments</span><span>{naira(till.pos)}</span></div>
           <div className="refund-summary"><span>Retail bank transfers</span><span>{naira(till.transfer)}</span></div>
           <div className="refund-summary"><span>Retail credit</span><span>{naira(till.credit)}</span></div>
           <div className="refund-summary total"><span>Total retail sales</span><span>{naira(till.total)}</span></div>

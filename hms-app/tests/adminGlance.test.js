@@ -10,8 +10,8 @@ test('patients and revenue are counted per WAT day, HMO and refunds handled', ()
   assert.deepEqual(p.map((d) => d.value), [0, 1, 2])
   const r = revenuePerDay([
     { createdAt: ago(1), methods: [{ method: 'cash', amount: 5000 }, { method: 'hmo', amount: 9000 }] },
-    { createdAt: ago(1), type: 'refund', amount: 1000, methods: [] },
-  ], [{ createdAt: ago(1), total: 2000 }], 2, now)
+    { createdAt: ago(1), type: 'refund', amount: 1000, methods: [{method:'cash', amount:1000}] },
+  ], [{ createdAt: ago(1), total: 2000, status:'completed', payment:'pos' }], 2, now)
   assert.equal(r.at(-1).value, 6000)
 })
 

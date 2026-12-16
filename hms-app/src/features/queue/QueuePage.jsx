@@ -23,6 +23,7 @@ export default function QueuePage() {
   const { config } = useHospital()
   const departments = routingDepartments(config)
   const canManage = can(PERM.QUEUE_MANAGE)
+  const canPlace = canManage || can(PERM.ADMISSIONS_RECORD)
   const canAcknowledge = canManage && user?.roles?.some((role) => [ROLE.DOCTOR, ROLE.NURSE].includes(role))
   const pharmacyStaff = !can(PERM.DASHBOARD_ADMIN) && (user?.roles || []).some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
 
@@ -132,7 +133,7 @@ export default function QueuePage() {
   }
 
   async function admit() {
-    if (!admitting || savingAdmission) return
+    if (!canPlace || !admitting || savingAdmission) return
     if (admitting.type !== 'inpatient' && !decisionBy.trim()) {
       toast.error('Enter the clinician who made the admission decision.')
       return
@@ -253,6 +254,9 @@ export default function QueuePage() {
                     {v.hmo && <Pill tone="info" dot={false}>{v.hmo.scheme || 'HMO'}</Pill>}
                     {!canManage && <Pill tone={s.tone}>{s.label}</Pill>}
                   </div>
+                  {!canManage && canPlace && !pharmacyStaff && <Button size="sm" variant="ghost" onClick={() => openAdmission(v)}>
+                    {v.type === 'inpatient' ? 'Update placement' : 'Record admission'}
+                  </Button>}
                   {canManage && (
                     <div className="q-actions">
                       <Select className="q-override" aria-label={`Correct the status for ${v.patientName} (it updates by itself)`} title="Updates by itself. Change only to correct it." value={v.status} onChange={(e) => setStatus(v, e.target.value)}>

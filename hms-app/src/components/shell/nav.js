@@ -107,7 +107,7 @@ ROUTE_MODULE.set('home', 'pharmacy')
 
 export function moduleForRoute(segment, can) {
   if (segment === 'dashboard' || !segment) {
-    if (can(PERM.DASHBOARD_ADMIN)) return 'admin'
+    if (can(PERM.DASHBOARD_ADMIN) || can(PERM.OPERATIONS_REVIEW)) return 'admin'
     if (can(PERM.PATIENTS_MANAGE)) return 'reception'
     if (can(PERM.BILLING_COLLECT)) return 'cashier'
     return 'pharmacy'

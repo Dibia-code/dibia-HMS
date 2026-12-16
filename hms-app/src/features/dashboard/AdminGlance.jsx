@@ -12,7 +12,7 @@ const short = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB'
 const compact = (n) => (n >= 1e6 ? `₦${(n / 1e6).toFixed(1)}m` : n >= 1e3 ? `₦${Math.round(n / 1e3)}k` : `₦${n}`)
 
 // One series, one colour: daily bars with a hover readout and a table view.
-function DailyBars({ title, rows, format, axisFormat = format }) {
+export function DailyBars({ title, rows, format, axisFormat = format }) {
   const [hover, setHover] = useState(null)
   const [table, setTable] = useState(false)
   const max = Math.max(1, ...rows.map((r) => r.value))
@@ -56,23 +56,25 @@ function DailyBars({ title, rows, format, axisFormat = format }) {
   )
 }
 
-export default function AdminGlance() {
-  const repo = useRepo()
+export default function AdminGlance({ ownerRepo }) {
+  const local = useRepo()
+  const repo = ownerRepo || local
   const { user } = useAuth()
   const { hospital } = useHospital()
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
+  const { data: refunds } = useLiveQuery(() => repo.list('refunds'), [repo])
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
   const { data: surgeries } = useLiveQuery(() => repo.list('surgeries').catch(() => []), [repo])
   const { data: orders } = useLiveQuery(() => repo.list('diagnostic_orders').catch(() => []), [repo])
 
   const g = useMemo(() => ({
     patients: patientsPerDay(visits || []),
-    revenue: revenuePerDay(payments || [], sales || []),
+    revenue: revenuePerDay(payments || [], sales || [], 14, Date.now(), refunds || []),
     beds: bedOccupancy(hospital?.wards || [], visits || []),
     theatre: theatreSummary(surgeries || []),
     lab: labTurnaround(orders || []),
-  }), [visits, payments, sales, hospital, surgeries, orders])
+  }), [visits, payments, sales, refunds, hospital, surgeries, orders])
 
   const base = `/${user.hospitalSlug}`
   const tat = g.lab.median == null ? 'None yet' : g.lab.median < 120 ? `${Math.round(g.lab.median)} min` : `${(g.lab.median / 60).toFixed(1)} h`

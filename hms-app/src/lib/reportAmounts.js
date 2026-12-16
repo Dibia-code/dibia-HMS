@@ -1,3 +1,4 @@
+import { isUnsettledPayment } from './billing.js'
 export const toKobo = (amount) => Math.round((Number(amount) || 0) * 100)
 
 const add = (totals, key, amount) => totals.set(key, (totals.get(key) || 0) + amount)
@@ -5,7 +6,7 @@ const add = (totals, key, amount) => totals.set(key, (totals.get(key) || 0) + am
 export function summarizePatientBilling(visits, payments, since, { prescriptions = [], dispensings = [] } = {}) {
   const methods = new Map()
   for (const payment of payments) {
-    if (payment.syncConflict || payment.type === 'pending' || !(Date.parse(payment.createdAt) >= since)) continue
+    if (isUnsettledPayment(payment) || !(Date.parse(payment.createdAt) >= since)) continue
     for (const method of payment.methods || []) {
       add(methods, method.method, toKobo(method.amount) * (payment.type === 'refund' ? -1 : 1))
     }
@@ -49,7 +50,7 @@ export function summarizePatientBilling(visits, payments, since, { prescriptions
     services: [...services],
     diagnosticServices: [...diagnosticServices],
     doctors: [...doctors.values()].sort((a, b) => (b.fees + b.prescriptions + b.diagnostics) - (a.fees + a.prescriptions + a.diagnostics)),
-    netPatientPayments: [...methods].reduce((sum, [method, amount]) => method === 'hmo' ? sum : sum + amount, 0),
+    netPatientPayments: [...methods].reduce((sum, [method, amount]) => ['cash','pos','transfer'].includes(method) ? sum + amount : sum, 0),
     hmo: methods.get('hmo') || 0,
   }
 }

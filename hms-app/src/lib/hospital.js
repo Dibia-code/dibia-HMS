@@ -66,8 +66,7 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     pharmacyCollectPayments: source.pharmacyCollectPayments ?? base.pharmacyCollectPayments,
     doctorTeamLink: source.doctorTeamLink || '',
     wards: Array.isArray(source.wards) ? source.wards : [],
-    // 'flexible' (default): doctors and nursing support may cover the ward when no RN is on duty.
-    wardCover: source.wardCover === 'rn_only' ? 'rn_only' : 'flexible',
+    wardCover: source.wardCover === 'no_rn' ? 'no_rn' : 'rn_only',
     directWalkIns: source.directWalkIns ?? true,
     // Tribe and religion are sensitive personal data (NDPA 2023). Off unless the hospital needs them.
     sensitiveDemographics: source.sensitiveDemographics ?? false,
