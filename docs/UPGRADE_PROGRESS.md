@@ -1,0 +1,67 @@
+# Upgrade progress
+
+- [x] Brief copied. cmp exited 0 (22,768 bytes). No tracked repository instruction files found.
+- [ ] PR security scans, review and adversarial tests
+
+## STAGE 1: JOIN THE DEMO TO MAIN
+- [ ] 1. Find and record the branch the demo link is deployed from.
+- [ ] 2. Compare it with main: commits on each side, what exists on one side only, files that conflict. Include main's own demo.
+- [ ] 3. Check what deploys automatically when main changes.
+- [ ] 4. Tag both as `before-merge-main` and `before-merge-demo` and push the tags.
+- [ ] 5. Create `integration/demo-into-main` from main and merge the demo into it.
+- [ ] 6. Resolve conflicts one by one. Screens and workflow: prefer the demo. Sign-in, permissions, server, database, payments, syncing: prefer main.
+- [ ] 7. Add a demo mode setting, OFF by default, and set up the two sites as in "One branch" above.
+- [ ] 8. List every demo module and whether it has a real server and database behind it. The demo keeps data in the browser, so merged screens are not yet real. Save the table and show it to me.
+- [ ] 9. Merge into main, write `docs/MERGE_NOTES.md`, and tell me.
+
+## STAGE 2: PATIENT SAFETY
+- [ ] 1. Allergies ignored (critical)
+- [ ] 2. Impossible vitals saved (critical)
+- [ ] 3. Critical lab results (critical)
+- [ ] 4. Raised BP called normal (high)
+
+## STAGE 3: MONEY AND DAILY WORK
+- [ ] 5. Blood count form (high)
+- [ ] 6. Missing fees (high)
+- [ ] 7. Pay before service (medium)
+- [ ] 8. Reports disagree (high)
+- [ ] 9. Small fixes
+
+## STAGE 4: MAKE IT REAL
+- [ ] 10. Server for every module (critical)
+- [ ] 11. Syncing (critical)
+- [ ] 12. Automatic payments (high)
+- [ ] 13. Privacy policy (high)
+
+## STAGE 5: BUILD THE APPS
+- [ ] 14. Which app where
+- [ ] 15. Phone scope
+- [ ] 16. Setup
+- [ ] 17. Offline first
+- [ ] 18. Notifications
+- [ ] 19. Security
+- [ ] 20. Keep it light
+- [ ] 21. Computer app
+
+## STAGE 6: HOSTING AND WORKING WITHOUT INTERNET
+- [ ] 22. Hosting in Nigeria (build now, switch on later)
+- [ ] 22b. Devices working together without internet
+
+## STAGE 7: WHAT IS STILL MISSING
+- [ ] 23. Old records import. From a spreadsheet or old system export. Trial run first. Suggest duplicates by name, birth date and phone; a person decides, and merges can be undone. Report rejected rows. Mark imported entries.
+- [ ] 24. Appointments. Clinics, days, doctors, limits. Book, move, cancel, missed. Arrivals join the queue. SMS never names the clinic or illness.
+- [ ] 25. Waivers. Social welfare approves full or part waivers with reason and limit, shown separately in reports.
+- [ ] 26. Doctor levels. Student, house officer, registrar, consultant. Students only draft until a qualified doctor signs. They cannot prescribe, order or discharge. Set which actions need a senior.
+- [ ] 27. Blood bank. Donors, donations, groups, screening, barcoded units, storage, expiry. Request, crossmatch, reserve, issue. Two staff confirm at issue and bedside. Block unscreened, reactive, expired or incompatible units. Emergency release needs a senior and reason. Record reactions and trace donor to patient.
+- [ ] 28. Mortuary. Receive from ward, emergency or outside, recording time, who brought and who received. Barcoded tag, storage place, belongings, every movement. Link to confirmation of death and medical certificate of cause. Support unknown persons. Police or coroner hold blocks release. Post-mortem request and result. Daily charges and waivers. Release needs collector's identity, written authority, bill settled or waived, and two staff confirming the tag. Restrict access.
+- [ ] 29. Births, deaths, discharge. Mother-baby link, death record, printable certificates in approved formats, discharge summary, referral letters.
+- [ ] 30. Imaging. Requests exist. Add scheduling, safety questions (pregnancy, contrast allergy, kidney function), signed reports and critical alerts. Store large images outside the main database, not on phones by default.
+- [ ] 31. Intensive care and special charts. Intensive care, fluid balance, newborn, antenatal. Check what exists.
+- [ ] 32. NHIA claims. HMO receivables exist. Add enrolment checks, authorisation codes, tariffs, batches, rejections, resubmission.
+- [ ] 33. Government statistics. Monthly NHMIS summary for DHIS2 and the disease surveillance list, using current official forms.
+- [ ] 34. Staff rota, leave, attendance. No payroll.
+- [ ] 35. Equipment, maintenance, oxygen, sterile supplies, laundry.
+- [ ] 36. Incident reports and complaints.
+- [ ] 37. Eye, dental, dialysis, physiotherapy and cancer forms.
+- [ ] 38. In-app help desk and training mode.
+- [ ] 39. Full export of a hospital's own data.
