@@ -13,7 +13,9 @@ const clone = (v) => (typeof structuredClone === 'function' ? structuredClone(v)
 const nowIso = () => new Date().toISOString()
 const newId = () =>
   typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `id_${Math.random().toString(36).slice(2)}`
-const STORAGE_KEY = 'dibia-console-demo-data-v1'
+const STORAGE_KEY = import.meta.env.VITE_DIBIA_STAGING === 'true'
+  ? 'dibia-training-' + new Date(Date.now()-7200000).toISOString().slice(0,10)
+  : 'dibia-console-demo-data-v1'
 
 function readDemoData() {
   if (typeof localStorage === 'undefined') return initialData()

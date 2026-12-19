@@ -18,7 +18,7 @@ export default function Login() {
   const [notice, setNotice] = useState('')
   const [resetMode, setResetMode] = useState(false)
   const [busy, setBusy] = useState(false)
-  const canResetPassword = import.meta.env.PROD || import.meta.env.VITE_CONSOLE_BACKEND_AUTH === 'true'
+  const canResetPassword = import.meta.env.VITE_DIBIA_STAGING !== 'true' && (import.meta.env.PROD || import.meta.env.VITE_CONSOLE_BACKEND_AUTH === 'true')
 
   async function onSubmit(e) {
     e.preventDefault()

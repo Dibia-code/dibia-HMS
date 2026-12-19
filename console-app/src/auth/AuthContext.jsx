@@ -6,6 +6,7 @@ import { setConsoleAccessToken } from '@/data/remoteClient'
 // Console authentication is verified by the backend. The browser stores only
 // the returned display profile; the API should issue an HttpOnly session cookie.
 
+const authPath = import.meta.env.VITE_DIBIA_STAGING === 'true' ? '/training-console' : '/auth/console'
 const SESSION_KEY = 'dibia.console.session'
 const Ctx = createContext(null)
 const demoAuthEnabled = () => import.meta.env.DEV && import.meta.env.VITE_CONSOLE_DEMO_AUTH === 'true'
@@ -42,7 +43,7 @@ export function AuthProvider({ children }) {
       return undefined
     }
     let cancelled = false
-    fetch(`${apiBase()}/auth/console/session`, { credentials: 'include' })
+    fetch(`${apiBase()}${authPath}/session`, { credentials: 'include' })
       .then(async (response) => {
         if (!response.ok) throw new Error('Session expired')
         const result = await response.json()
@@ -86,7 +87,7 @@ export function AuthProvider({ children }) {
       if (!backendAuthEnabled()) {
         throw new Error('Sign-in is unavailable in this preview. Please use a demo account.')
       }
-      const response = await fetch(`${apiBase()}/auth/console/login`, {
+      const response = await fetch(`${apiBase()}${authPath}/login`, {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, password }),
       })
@@ -103,7 +104,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     if (backendAuthEnabled() && !demoAuthEnabled()) {
-      fetch(`${apiBase()}/auth/console/logout`, {
+      fetch(`${apiBase()}${authPath}/logout`, {
         method: 'POST', credentials: 'include',
       }).catch(() => {})
     }

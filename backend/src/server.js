@@ -131,7 +131,7 @@ async function verifyDeviceAccess(tenantId, authUserId, deviceKey) {
 async function hospitalAccount(accessToken, deviceKey = '') {
   const authUser = await verifySupabaseAccessToken(accessToken)
   const profile = await getProfile(authUser.uid)
-  if (training && !isTrainingUser(profile)) throw new Error('Training accounts only')
+  if (training !== isTrainingUser(profile)) throw new Error('Account environment mismatch')
   if (!profile || profile.active === false || !profile.tenantId) throw new Error('Hospital account profile not found')
   const tenant = await getTenant(profile.tenantId)
   if (!tenant) throw new Error('Hospital tenant not found')
@@ -450,7 +450,7 @@ app.post('/auth/refresh', asyncRoute(async (req, res) => {
   if (!refreshed) return apiError(res, 'Refresh session expired', 401)
   try {
     const profile = await getProfile(refreshed.user.uid)
-    if (training && !isTrainingUser(profile)) throw new Error('Training accounts only')
+    if (training !== isTrainingUser(profile)) throw new Error('Account environment mismatch')
     if (profile?.roles?.includes('platform_super_admin')) return res.json(await sendPlatformSession(res, refreshed.accessToken, refreshed.refreshToken))
     return res.json(await sendHospitalSession(res, refreshed.accessToken, refreshed.refreshToken, String(req.get('x-dibia-device-key') || '')))
   } catch { clearCookie(res, 'dibia_refresh'); return apiError(res, 'Refresh session expired', 401) }
@@ -1035,7 +1035,7 @@ async function start() {
   await seedPlatform()
   if (training) {
     const {install} = await import('../staging/install.js')
-    await install(app,auth,requirePermission)
+    await install(app,auth,requirePermission,rateLimit)
   }
   const server = app.listen(PORT,HOST,() => console.log(`Dibia HMS backend listening on ${HOST}:${PORT}`))
   const shutdown = (signal) => { console.log(`Backend received ${signal}; closing server`); server.close((error) => { if (error) { console.error('Backend shutdown failed',error.name); process.exitCode = 1 } }) }

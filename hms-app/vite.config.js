@@ -39,7 +39,7 @@ export default defineConfig({
         // Cache the shell and preserve API requests.
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/console(?:\/|$)/],
       },
       devOptions: { enabled: false },
     }),

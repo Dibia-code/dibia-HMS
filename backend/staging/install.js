@@ -1,7 +1,8 @@
 import { simulate, providerMode, receive, verifyTest } from './payments.js'
 // Separate entry point. No staging endpoints are imported by the normal API.
 import { createClient } from '@supabase/supabase-js'
-import { createHmac, randomUUID } from 'node:crypto'
+import { mountTrainingConsole, samplePassword } from './console.js'
+import { randomUUID } from 'node:crypto'
 import { query,transaction } from '../src/supabase-store.js'
 import { scheduled } from './identity.js'
 import { validateStaging } from './isolation.js'
@@ -20,7 +21,7 @@ async function provision() {
   for (const {code} of rows) {
     const email = code+'@staff.example.com'
     if ((await query('select 1 from auth.users where email=$1 and raw_app_meta_data->>\'dibia_sample_role\'=$2',[email,code])).rowCount) continue
-    const password = createHmac('sha256',env.TRAINING_SEED).update(code).digest('base64url')+'!aB2'
+    const password = samplePassword(env.TRAINING_SEED,code)
     const {error} = await admin.createUser({email,password,email_confirm:true,app_metadata:{dibia_sample_role:code}})
     if (error) throw Error('Training account unavailable')
   }
@@ -28,9 +29,10 @@ async function provision() {
     await query('select private.reset_training_hospital()')
   }
 }
-export async function install(app,auth,requirePermission) {
+export async function install(app,auth,requirePermission,rateLimit) {
   const mode=providerMode(env)
   await provision()
+  mountTrainingConsole(app,env.TRAINING_SEED,rateLimit)
   if (mode==='paystack-test') {
     await query('create table if not exists private.training_orders(reference text primary key, state jsonb not null, hospital_id text references public.tenants(id) on delete cascade)')
     app.post('/staging/webhook',async(req,res)=>{
