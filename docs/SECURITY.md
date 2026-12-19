@@ -26,3 +26,9 @@ The sole Gitleaks exception identifies a single historical line in b9c3bac. It s
 Semgrep flagged a disabled certificate check in the transfer utility. It now requires the bundled CA. Two other findings concerned a constant root redirect and a public verification key constructed from GitHub's fixed JWKS endpoint. The redirect takes no visitor input. OIDC verification pins RS256, issuer, audience, repository ID, main workflow and schedule event.
 
 OSV flagged body-parser, brace-expansion, cross-spawn, fast-uri, glob, js-yaml, minimatch and qs. Keep the merge blocked pending rescan and remediation.
+
+## Review status and stage boundaries
+
+CodeRabbit configuration is committed in .coderabbit.yaml. PR 1 had no CodeRabbit review or check at inspection. The GitHub app's installation and entitlement could not be verified, and no authenticated CodeRabbit CLI was available. A repository owner must enable the app for this repository or supply authorized CLI access before this review can be counted. Automated scanners do not replace an independent assessment.
+
+Only the staging API is permitted to receive the London connection settings. The staging staff tenant shares development infrastructure. The test console never receives an unrestricted platform token. Its browser fixtures do not administer the shared Supabase project. Protect the account handoff outside Git and rotate the staging seed in coordination with account reprovisioning. Local integration runs inside an isolated network namespace with temporary storage. Never run the test harness against a hosted project.
