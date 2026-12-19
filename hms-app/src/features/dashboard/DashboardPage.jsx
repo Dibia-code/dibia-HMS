@@ -1,3 +1,7 @@
+import ManagerBriefing from './ManagerBriefing'
+import ManagerOverview from './ManagerOverview'
+import Collections from './Collections'
+import { revenuePerDay } from '@/lib/adminGlance'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -8,12 +12,13 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { usePageHeader, useToast, Card, CardHead, StatRow, StatCard, Pill, DataTable, Icon, Button, ConfirmDialog } from '@/components'
 import { summarise, daysLeft } from '@/lib/stock'
-import { settlement } from '@/lib/billing'
+import { isUnsettledPayment, settlement } from '@/lib/billing'
 import { useUsageDays } from '@/hooks/useUsageDays'
 import { naira, number, formatDate, relativeTime } from '@/lib/format'
 import { MODULES, visibleNav } from '@/components/shell/nav'
 import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 import { resetHospitalDemoData } from '@/data/seed'
+import AdminGlance from './AdminGlance'
 
 const isToday = (iso) => {
   const d = new Date(iso)
@@ -21,8 +26,9 @@ const isToday = (iso) => {
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()
 }
 
-function useHospitalData() {
-  const repo = useRepo()
+function useHospitalData(override) {
+  const local = useRepo()
+  const repo = override || local
   const { config } = useHospital()
   const { data: visits } = useLiveQuery(() => repo.list('visits'), [repo])
   const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
@@ -47,9 +53,11 @@ function UsageMeter() {
   )
 }
 
-function AdminGrid({ financeOnly = false }) {
-  const repo = useRepo()
-  const { visits, payments, config } = useHospitalData()
+function AdminGrid({ financeOnly = false, ownerRepo }) {
+  const local = useRepo()
+  const repo = ownerRepo || local
+  const { visits, payments, config } = useHospitalData(repo)
+  const { data: refunds } = useLiveQuery(() => repo.list('refunds'), [repo])
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
 
@@ -59,19 +67,14 @@ function AdminGrid({ financeOnly = false }) {
       if (!byVisit.has(p.visitId)) byVisit.set(p.visitId, [])
       byVisit.get(p.visitId).push(p)
     }
-    let revenue = 0
-    for (const p of payments) {
-      if (!isToday(p.createdAt)) continue
-      if (p.type === 'refund') revenue -= p.amount
-      else revenue += p.methods.filter((m) => m.method !== 'hmo').reduce((s, m) => s + m.amount, 0)
-    }
-    for (const s of sales || []) if (isToday(s.createdAt)) revenue += s.total || 0
-
+    const revenue = revenuePerDay(payments, sales || [], 1, Date.now(), refunds || [])[0].value
+    let billed = 0
     let outstanding = 0
     let outstandingCount = 0
     let hmo = 0
     for (const v of visits) {
       const st = settlement(v, byVisit.get(v.id) || [], config)
+      billed += st.total
       outstanding += st.balance
       if (st.balance > 0) outstandingCount += 1
       hmo += st.hmo
@@ -79,8 +82,8 @@ function AdminGrid({ financeOnly = false }) {
     const active = visits.filter((v) => v.status !== 'closed').length
     const cutoff = Date.now() - 5 * 60_000
     const online = (staff || []).filter((m) => m.active !== false && m.lastActiveAt && new Date(m.lastActiveAt).getTime() > cutoff).length
-    return { revenue, outstanding, outstandingCount, hmo, active, online }
-  }, [visits, payments, sales, config, staff])
+    return { billed, revenue, outstanding, outstandingCount, hmo, active, online }
+  }, [visits, payments, sales, refunds, config, staff])
 
   return financeOnly ? (
     <div className="stat-row cols-3">
@@ -90,7 +93,7 @@ function AdminGrid({ financeOnly = false }) {
     </div>
   ) : (
     <div className="stat-row cols-2x3">
-      <StatCard label="Today’s revenue" value={naira(figures.revenue)} tone="ok" />
+      <StatCard label="Patient bills · all dates" value={naira(figures.billed)} tone="ok" />
       <StatCard label="Outstanding bills" value={naira(figures.outstanding)} delta={`${figures.outstandingCount} bill${figures.outstandingCount === 1 ? '' : 's'}`} tone={figures.outstanding ? 'warn' : 'ok'} />
       <StatCard label="HMO receivables" value={naira(figures.hmo)} tone="info" />
       <StatCard label="Active patients" value={number(figures.active)} delta="open visits" />
@@ -341,7 +344,7 @@ function ModuleDirectory() {
         {sections.map((section) => {
           const module = MODULES[section.module]
           return (
-            <Card key={section.module} className={`module-directory-card module-tone-${section.module}`}>
+            <Card key={`${section.module}-${section.label}`} className={`module-directory-card module-tone-${section.module}`}>
               <div className="module-directory-title">
                 <span className="module-directory-icon"><Icon name={section.items[0]?.icon || 'dashboard'} /></span>
                 <div>
@@ -416,7 +419,7 @@ function ReceptionBlock() {
 function CashierBlock() {
   const { user } = useAuth()
   const { visits, payments, config } = useHospitalData()
-  const mine = payments.filter((p) => p.cashierId === user.userId && isToday(p.createdAt))
+  const mine = payments.filter((p) => !isUnsettledPayment(p) && p.cashierId === user.userId && isToday(p.createdAt))
   const collected = mine.reduce((s, p) => (p.type === 'refund' ? s - p.amount : s + p.methods.filter((m) => m.method !== 'hmo').reduce((a, m) => a + m.amount, 0)), 0)
   const owing = useMemo(() => {
     const byVisit = new Map()
@@ -471,6 +474,8 @@ export default function DashboardPage() {
   const roles = user?.roles || []
   // Only hospital-level leadership sees the Hospital Management dashboard.
   // Branch managers have their own operational dashboard for their branch.
+  const repo = useRepo()
+  const ownerRepo = useMemo(() => repo.withScope({branchId:null}), [repo])
   const isHospitalManagement = roles.some((role) => [ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.SUPER_ADMIN].includes(role))
   const admin = isHospitalManagement && can(PERM.DASHBOARD_ADMIN)
   const branchManager = !admin && roles.includes(ROLE.BRANCH_MANAGER)
@@ -478,7 +483,7 @@ export default function DashboardPage() {
   // Pharmacy Cashier belongs to the pharmacy counter and must not see the
   // hospital-billing workspace. The two roles have deliberately separate
   // payment flows and permissions.
-  const showCashier = !admin && !branchManager && roles.includes(ROLE.CASHIER)
+  const showCashier = !admin && !branchManager && roles.includes(ROLE.CASHIER) && can(PERM.BILLING_VIEW)
   const pharmacyRoles = [ROLE.PHARMACIST, ROLE.SUPERINTENDENT_PHARMACIST, ROLE.DISPENSER, ROLE.PHARMACY_CASHIER, ROLE.INVENTORY_OFFICER, ROLE.SALES_STAFF, ROLE.WAREHOUSE_OFFICER]
   const showPharmacy = !admin && !branchManager && roles.some((role) => pharmacyRoles.includes(role))
   const showFinance = !admin && !branchManager && roles.includes(ROLE.ACCOUNTANT)
@@ -488,16 +493,20 @@ export default function DashboardPage() {
 
   usePageHeader(
     { title: dashboardTitle, subtitle: user?.hospitalName ? `${user.hospitalName} · your work at a glance` : 'Your work at a glance' },
-    [user?.hospitalName],
+    [user?.hospitalName, dashboardTitle],
   )
 
   return (
     <>
+      {!admin && roles.includes(ROLE.GENERAL_MANAGER) && can(PERM.OPERATIONS_REVIEW) && <ManagerOverview key={user.userId} />}
       {admin && (
         <>
-          {user?.hospitalId === 'hosp_demo' && !hmsBackendAuthEnabled() && <DemoShowcaseBanner />}
+          <ManagerBriefing key={user.userId}/>
+          <Collections repo={ownerRepo} />
+          <AdminGrid ownerRepo={ownerRepo} />
           <LowStockAlert />
-          <AdminGrid />
+          <AdminGlance ownerRepo={ownerRepo} />
+          {user?.hospitalId === 'hosp_demo' && !hmsBackendAuthEnabled() && <DemoShowcaseBanner />}
           <QuickAccess />
           <ModuleDirectory />
           <DuplicateReview />
@@ -519,7 +528,9 @@ export default function DashboardPage() {
           <CashierBlock />
         </div>
       )}
-      {showPharmacy && <PharmacyDashboard />}
+      {showCashier && can(PERM.BILLING_VIEW) && can(PERM.REVIEW_COLLECTIONS) && <Collections repo={repo} />}
+      {showPharmacy && roles.includes(ROLE.PHARMACY_CASHIER) && can(PERM.POS_SELL) && <Collections repo={repo} pharmacy />}
+      {showPharmacy && !roles.includes(ROLE.PHARMACY_CASHIER) && <PharmacyDashboard />}
       {showFinance && (
         <>
           <AdminGrid financeOnly />

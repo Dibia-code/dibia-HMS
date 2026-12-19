@@ -1,0 +1,46 @@
+/* Growth charts: WHO z-score line colours (green median, red ±2 SD, black ±3 SD); boys blue, girls pink, as on the WHO sheets. */
+.growth-panel { display: grid; gap: 12px; min-width: 0; }
+.growth-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.growth-head h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.growth-sex { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+.growth-sex.is-boy { background: #e3eefb; color: #1d64b0; }
+.growth-sex.is-girl { background: #fbe6ef; color: #b0306a; }
+.growth-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.growth-tile { text-align: left; border: 1px solid var(--hairline); border-radius: 12px; padding: 10px 12px; background: var(--surface); cursor: pointer; font: inherit; color: inherit; display: grid; gap: 2px; }
+.growth-tile dt { font-size: 12px; color: var(--muted-1); }
+.growth-tile dd { margin: 0; font-size: clamp(17px, 2.2vw, 20px); font-weight: 700; white-space: nowrap; }
+.growth-tile dd small { font-size: 12px; font-weight: 500; color: var(--muted-1); }
+.growth-tile > span { font-size: 12px; color: var(--muted-1); }
+.growth-tile.is-warn { border-color: #e2b45c; background: #fdf6e8; }
+.growth-tile.is-alert { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 7%, var(--surface)); }
+.growth-tile.is-active { box-shadow: 0 0 0 2px var(--teal); }
+.growth-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
+.growth-tabs .filter-chip { white-space: nowrap; }
+.growth-chart-wrap { padding: 10px 12px 12px; }
+.growth-chart { display: block; touch-action: manipulation; cursor: crosshair; }
+.growth-chart.is-boy { background: linear-gradient(#f4f8fd, #fff 40%); }
+.growth-chart.is-girl { background: linear-gradient(#fdf5f8, #fff 40%); }
+.growth-grid { stroke: var(--hairline); stroke-width: 1; }
+.growth-axis { font-size: 11px; fill: var(--muted-1); font-variant-numeric: tabular-nums; }
+.growth-axis.is-title { font-weight: 600; fill: var(--slate); }
+.growth-normal { fill: color-mix(in srgb, #2e7d4f 7%, transparent); }
+.growth-z { fill: none; stroke-width: 1.6; }
+.growth-z.is-z0 { stroke: #2e7d4f; stroke-width: 2; }
+.growth-z.is-z2 { stroke: #c8322b; }
+.growth-z.is-z3 { stroke: #26313a; }
+.growth-z-label { font-size: 11px; font-weight: 700; }
+.growth-z-label.is-z0 { fill: #2e7d4f; } .growth-z-label.is-z2 { fill: #c8322b; } .growth-z-label.is-z3 { fill: #26313a; }
+.growth-child-line { fill: none; stroke: var(--slate); stroke-width: 2; stroke-linejoin: round; }
+.growth-dot { fill: #fff; stroke: var(--slate); stroke-width: 2; }
+.growth-dot.is-warn { stroke: #b06d00; fill: #fff4dd; }
+.growth-dot.is-alert { stroke: var(--critical); fill: color-mix(in srgb, var(--critical) 15%, #fff); }
+.growth-dot.is-latest { stroke-width: 3; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--slate) 35%, transparent)); }
+.growth-today { stroke: var(--teal); stroke-dasharray: 2 3; }
+.growth-hover { stroke: var(--slate); stroke-opacity: .3; }
+.lg-z0 { color: #2e7d4f; } .lg-z2 { color: #c8322b; }
+.growth-form { display: grid; gap: 12px; padding-top: 8px; }
+.growth-form .button, .growth-form button[type=submit] { justify-self: start; }
+@media (max-width: 560px) {
+  .growth-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .growth-chart-wrap { padding: 8px 6px; }
+}

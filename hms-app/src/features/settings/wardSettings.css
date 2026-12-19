@@ -1,0 +1,5 @@
+/* Ward cover policy (Ward settings) */
+.ward-cover-options { border: 0; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ward-cover-option { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; cursor: pointer; }
+.ward-cover-option input { margin-top: 4px; }
+.ward-cover-option .r-sub { display: block; margin-top: 2px; }

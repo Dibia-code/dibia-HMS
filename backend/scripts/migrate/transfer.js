@@ -18,7 +18,7 @@ const supabaseUrl = String(process.env.SUPABASE_URL || '').trim()
 const supabaseSecret = String(process.env.SUPABASE_SECRET_KEY || '').trim()
 const databaseUrl = new URL(process.env.DATABASE_URL || 'postgres://localhost/postgres')
 for (const key of [...databaseUrl.searchParams.keys()]) if (key.toLowerCase() === 'sslmode') databaseUrl.searchParams.delete(key)
-const pool = new Pool({ connectionString: databaseUrl.toString(), ssl: { rejectUnauthorized: false }, max: 4 })
+const pool = new Pool({ connectionString: databaseUrl.toString(), ssl: { ca: fs.readFileSync(path.resolve(migrationDir, '../../certs/supabase-ca.crt')), rejectUnauthorized: true }, max: 4 })
 const admin = supabaseUrl && supabaseSecret ? createClient(supabaseUrl, supabaseSecret, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } }) : null
 const authTokenUrl = 'https://oauth2.googleapis.com/token'
 const firestoreScope = 'https://www.googleapis.com/auth/datastore'

@@ -25,6 +25,8 @@ export default function HospitalSettings() {
       showPhone: config.receipt.showPhone,
       paymentMethods: config.paymentMethods,
       pharmacyCollectPayments: config.pharmacyCollectPayments,
+      directWalkIns: config.directWalkIns,
+      sensitiveDemographics: config.sensitiveDemographics,
       windows: config.expiryWindows.join(', '),
       notifyLowStock: config.notifyLowStock,
       syncIntervalSec: String(config.offline.syncIntervalSec),
@@ -60,6 +62,8 @@ export default function HospitalSettings() {
         receipt: { footer: f.footer, showAddress: f.showAddress, showPhone: f.showPhone },
         paymentMethods: f.paymentMethods,
         pharmacyCollectPayments: f.pharmacyCollectPayments,
+        directWalkIns: f.directWalkIns,
+        sensitiveDemographics: f.sensitiveDemographics,
         expiryWindows: windows.sort((a, b) => a - b),
         notifyLowStock: f.notifyLowStock,
         offline: { syncIntervalSec: Math.max(5, Number(f.syncIntervalSec) || 15) },
@@ -93,9 +97,20 @@ export default function HospitalSettings() {
         ))}
       </Card>
       <Card>
+        <CardHead title="Walk-in patients" />
+        <div className="toggle-row">
+          <div><div className="tname">Reception can send walk-ins straight to the Lab or Pharmacy</div><div className="tsub">For patients who only want a test or drugs, with or without an outside doctor&apos;s request. They skip the consultation and the doctor&apos;s queue. Turn off to make every visit see a doctor here first.</div></div>
+          <Switch checked={f.directWalkIns} disabled={!canManage} onChange={(value) => set('directWalkIns', value)} />
+        </div>
+        <div className="toggle-row">
+          <div><div className="tname">Record tribe and religion</div><div className="tsub">Sensitive personal data under the Nigeria Data Protection Act. Leave off unless your hospital needs it for care (for example diet or blood products). Values already saved stay saved.</div></div>
+          <Switch checked={!!f.sensitiveDemographics} disabled={!canManage} onChange={(value) => set('sensitiveDemographics', value)} />
+        </div>
+      </Card>
+      <Card>
         <CardHead title="Pharmacy payment collection" />
         <div className="toggle-row">
-          <div><div className="tname">Allow pharmacy staff to collect payment for drug sales</div><div className="tsub">Turn this off to keep pharmacy work to inventory and dispensing. The hospital Cashier can still collect patient bills.</div></div>
+          <div><div className="tname">Allow pharmacy staff to collect payment for drug sales</div><div className="tsub">{user.hospitalId === 'hosp_demo' ? 'Turn this off to have Pharmacy send prescription charges to the hospital cashier for payment before dispensing.' : 'Turn this off to keep pharmacy work to inventory and dispensing. The hospital Cashier can still collect patient bills.'}</div></div>
           <Switch checked={f.pharmacyCollectPayments} disabled={!canManage} onChange={(value) => set('pharmacyCollectPayments', value)} />
         </div>
       </Card>

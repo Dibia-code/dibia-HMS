@@ -1,0 +1,21 @@
+/* Admin at-a-glance charts */
+.glance-readout { font-size: 13px; color: var(--muted-1); margin: 0 0 6px; }
+.glance-readout strong { color: var(--slate); font-size: 16px; }
+.glance-chart { width: 100%; height: auto; display: block; }
+.glance-grid { stroke: var(--hairline); stroke-width: 1; }
+.glance-axis { font-size: 10px; fill: var(--muted-1); }
+.glance-hit { fill: transparent; }
+.glance-bar { fill: var(--teal); }
+.glance-bar.on { fill: var(--teal-dark); }
+.glance-tiles.stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+.glance-meter-row { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+.glance-meter { height: 10px; border-radius: 5px; background: var(--accent-tint); overflow: hidden; }
+.glance-meter-fill { height: 100%; border-radius: 5px; background: var(--teal); }
+.glance-meter-fill.full { background: var(--critical); }
+.glance-meter-value { font-variant-numeric: tabular-nums; }
+.glance-full { color: var(--critical); font-weight: 600; }
+@media (max-width: 560px) {
+  .glance-tiles.stat-row { grid-template-columns: 1fr; }
+  .glance-meter-row { grid-template-columns: 1fr auto; }
+  .glance-meter { grid-column: 1 / -1; grid-row: 2; }
+}

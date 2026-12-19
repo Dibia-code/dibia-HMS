@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { diagnosticServices, advanceDiagnostic } from '../src/lib/diagnostics.js'
+import { flagValue, referenceText, reportComplete, missingRequestDetails, resultLayout, serviceForm, ageFrom } from '../src/lib/labForms.js'
+
+const svc = (id) => diagnosticServices.find((s) => s.id === id)
+
+test('every catalogue test has a department form and a result layout', () => {
+  for (const s of diagnosticServices) {
+    assert.ok(serviceForm(s), s.id)
+    const layout = resultLayout(s)
+    assert.ok(layout.type === 'table' ? layout.rows.length : layout.fields.length, s.id)
+  }
+})
+
+test('flags numbers against sex-specific ranges', () => {
+  const hb = svc('fbc').fields.find((f) => f.name === 'Haemoglobin')
+  assert.equal(flagValue(hb, '12.5', 'male'), 'L')
+  assert.equal(flagValue(hb, '12.5', 'female'), '')
+  assert.equal(flagValue(hb, '18', 'female'), 'H')
+  assert.equal(referenceText(hb, 'female'), '12 – 15.5')
+  assert.equal(flagValue(hb, '', 'male'), '')
+  const mp = svc('mp').fields[0]
+  assert.equal(flagValue(mp, 'Seen'), 'Abnormal')
+  assert.equal(flagValue(mp, 'Not seen'), '')
+})
+
+test('department request forms enforce their required questions', () => {
+  assert.deepEqual(missingRequestDetails(svc('culture'), { specimen: 'Urine (midstream)' }), ['Antibiotics in the last 2 weeks'])
+  assert.deepEqual(missingRequestDetails(svc('uec'), { specimen: 'Serum', fasting: 'Random / not fasting' }), [])
+  assert.ok(missingRequestDetails(svc('cxr'), {}).includes('Pregnancy status (women 12–50)'))
+})
+
+test('a culture with growth needs an organism and sensitivities before review', () => {
+  const s = svc('culture')
+  assert.equal(reportComplete(s, { culture: 'No growth after 48 hours' }), true)
+  assert.equal(reportComplete(s, { culture: 'Growth of', organism: 'E. coli' }), false)
+  assert.equal(reportComplete(s, { culture: 'Growth of', organism: 'E. coli', sensitivity: { Ceftriaxone: 'S' } }), true)
+})
+
+test('tabulated tests need every row before review', () => {
+  const order = { service: svc('uec'), status: 'completed', revision: 1, releases: [], history: [] }
+  const partial = { values: { Sodium: { value: '140' } } }
+  assert.throws(() => advanceDiagnostic(order, 'review', { report: partial }, { userId: 'a', name: 'A' }, 'now'), /Complete all result fields/)
+  const full = { values: Object.fromEntries(svc('uec').fields.map((f) => [f.name, { value: '1' }])) }
+  assert.equal(advanceDiagnostic(order, 'review', { report: full }, { userId: 'a', name: 'A' }, 'now').status, 'review')
+})
+
+test('admin-added services fall back to a form from their area', () => {
+  assert.equal(serviceForm({ area: 'Haematology', kind: 'specimen' }), 'haematology')
+  assert.equal(serviceForm({ area: 'Imaging', kind: 'study' }), 'radiology')
+  assert.equal(ageFrom('2000-06-15', new Date('2026-06-14')), 25)
+})

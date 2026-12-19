@@ -1,3 +1,7 @@
+import { isTrainingUser, trainingPath } from '../staging/isolation.js'
+import { registerAssistant } from './assistant.js'
+import { fileURLToPath } from 'node:url'
+import { canOversee, oversight } from './oversight.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
 import cookieParser from 'cookie-parser'
@@ -9,7 +13,9 @@ import { createSupabaseUser, deleteSupabaseUser, findSupabaseUserByEmail, update
 import { applySupabaseSync, readSupabaseChanges, readSupabaseSnapshot } from './supabase-sync.js'
 import { hasPermission } from './policy.js'
 import { uploadProductImage } from './supabase-storage.js'
+import { registerWardRoutes } from './ward-routes.js'
 
+const training = process.env.DIBIA_STAGE === 'staging' && process.argv[1] === fileURLToPath(new URL('../staging/start.js',import.meta.url))
 const production = process.env.NODE_ENV === 'production'
 const PORT = Number(process.env.PORT || 4000)
 const HOST = process.env.HOST || (production ? '0.0.0.0' : '127.0.0.1')
@@ -45,8 +51,8 @@ if (production) {
   if (!process.env.SUPABASE_URL || !/^https:\/\//i.test(process.env.SUPABASE_URL)) problems.push('SUPABASE_URL must be an HTTPS Supabase project URL')
   if (!process.env.SUPABASE_PUBLISHABLE_KEY) problems.push('SUPABASE_PUBLISHABLE_KEY is required')
   if (!process.env.SUPABASE_SECRET_KEY) problems.push('SUPABASE_SECRET_KEY is required')
-  if (String(process.env.CONSOLE_ADMIN_PASSWORD || '').length < 16) problems.push('CONSOLE_ADMIN_PASSWORD must be at least 16 characters')
-  if (!String(process.env.CONSOLE_ADMIN_EMAIL || '').includes('@')) problems.push('CONSOLE_ADMIN_EMAIL must be configured')
+  if (!training && String(process.env.CONSOLE_ADMIN_PASSWORD || '').length < 16) problems.push('CONSOLE_ADMIN_PASSWORD must be at least 16 characters')
+  if (!training && !String(process.env.CONSOLE_ADMIN_EMAIL || '').includes('@')) problems.push('CONSOLE_ADMIN_EMAIL must be configured')
   if (problems.length) throw new Error(`Unsafe production configuration: ${problems.join('; ')}`)
 }
 
@@ -60,13 +66,20 @@ app.use((req, res, next) => {
   next()
 })
 app.use(cors({ origin: (origin, callback) => !origin || origins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), credentials: true, methods: ['GET','POST','PATCH','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','Authorization','X-Dibia-Device-Key'] }))
-app.use(express.json({ limit: '256kb', strict: true }))
+app.use(express.json({ limit: '256kb', strict: true, verify(req,_res,buf) {
+  if (training && req.path === '/staging/webhook') req.rawBody = buf
+} }))
 app.use(cookieParser())
+if (training) app.use((req,res,next)=>{
+  if (!trainingPath(req.path)) return res.sendStatus(403)
+  if (/^\/auth\/login\/?$/i.test(req.path) && !/^[a-z_]+@staff\.example\.com$/i.test(String(req.body?.identifier || ''))) return res.sendStatus(403)
+  next()
+})
 app.use((req, res, next) => {
   if (!['POST','PATCH','PUT','DELETE'].includes(req.method)) return next()
   const origin = req.get('origin')
   if (origin && !origins.includes(origin)) return res.status(403).json({ message: 'Request origin is not allowed' })
-  if (production && !origin) return res.status(403).json({ message: 'Origin header is required' })
+  if (production && !origin && !(training && ['/internal/staging-reset','/staging/webhook'].includes(req.path))) return res.status(403).json({ message: 'Origin header is required' })
   next()
 })
 
@@ -118,6 +131,7 @@ async function verifyDeviceAccess(tenantId, authUserId, deviceKey) {
 async function hospitalAccount(accessToken, deviceKey = '') {
   const authUser = await verifySupabaseAccessToken(accessToken)
   const profile = await getProfile(authUser.uid)
+  if (training !== isTrainingUser(profile)) throw new Error('Account environment mismatch')
   if (!profile || profile.active === false || !profile.tenantId) throw new Error('Hospital account profile not found')
   const tenant = await getTenant(profile.tenantId)
   if (!tenant) throw new Error('Hospital tenant not found')
@@ -195,10 +209,35 @@ async function seedPlatform() {
 }
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'dibia-hms-backend', time: now(), dataStore: 'supabase-postgres', supabase: supabaseStatus() }))
+function hospitalSettingsResponse(settings) {
+  return {
+    pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
+    doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
+    wards: Object.values(settings.wards || {}),
+    wardCover: settings.wardCover === 'no_rn' ? 'no_rn' : 'rn_only',
+    labourChart: settings.labourChart === 'lcg' ? 'lcg' : 'who',
+    ...(Array.isArray(settings.departments) ? { departments: settings.departments } : {}),
+  }
+}
+
+function validDepartmentSettings(departments) {
+  const validText = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 160
+  const validFee = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+  const validRoster = (ids) => ids === undefined ||
+    (Array.isArray(ids) && ids.length <= 500 && ids.every(validText) && new Set(ids).size === ids.length)
+  const validNames = (items) => items.every((item) => item && validText(item.id) && validText(item.name) && validRoster(item.doctorIds)) &&
+    new Set(items.map((item) => item.id)).size === items.length &&
+    new Set(items.map((item) => item.name.trim().toLowerCase())).size === items.length
+  return Array.isArray(departments) && departments.length <= 150 && validNames(departments) &&
+    departments.every(({ fee, units, doctorFees }) => validFee(fee) && Array.isArray(units) &&
+      units.length <= 100 && validNames(units) && doctorFees && typeof doctorFees === 'object' &&
+      !Array.isArray(doctorFees) && Object.entries(doctorFees).every(([id, fee]) => validText(id) && validFee(fee)))
+}
+
 app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
   const result = await query('select value from public.hospital_settings where hospital_id=$1', [req.auth.tenantId])
   const settings = result.rows[0]?.value || {}
-  res.json({ settings: { pharmacyCollectPayments: settings.pharmacyCollectPayments !== false, doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '' } })
+  res.json({ settings: hospitalSettingsResponse(settings) })
 }))
 app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
   const settings = {}
@@ -215,6 +254,10 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
     }
     settings.doctorTeamLink = value
   }
+  if (Object.hasOwn(req.body || {}, 'departments')) {
+    if (!validDepartmentSettings(req.body.departments)) return apiError(res, 'Departments, units and consultation fees must be valid and unique', 400)
+    settings.departments = req.body.departments
+  }
   if (!Object.keys(settings).length) return apiError(res, 'A hospital setting is required', 400)
   const result = await query(`insert into public.hospital_settings (hospital_id,id,value,updated_at)
     values ($1,'settings',$2::jsonb,now())
@@ -223,9 +266,87 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
   const audit = {}
   if (Object.hasOwn(settings, 'pharmacyCollectPayments')) audit.pharmacyCollectPayments = settings.pharmacyCollectPayments
   if (Object.hasOwn(settings, 'doctorTeamLink')) audit.doctorTeamLinkConfigured = Boolean(settings.doctorTeamLink)
+  if (settings.departments) audit.departments = settings.departments
   await recordAudit(req.auth.tenantId, req.auth.sub, 'settings.hospital.updated', 'hospital_settings', req.auth.tenantId, audit)
   const saved = result.rows[0]?.value || {}
-  res.json({ settings: { pharmacyCollectPayments: saved.pharmacyCollectPayments !== false, doctorTeamLink: typeof saved.doctorTeamLink === 'string' ? saved.doctorTeamLink : '' } })
+  res.json({ settings: hospitalSettingsResponse(saved) })
+}))
+app.put('/settings/wards/:id', auth, asyncRoute(async (req, res) => {
+  const { id } = req.params
+  const { name, spaces, leadId, labourChart } = req.body || {}
+  const { tenantId, sub, roles } = req.auth
+  const admin = roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))
+  if (!admin && !roles.includes('nurse')) return apiError(res, 'Ward settings access required', 403)
+  const cleanName = typeof name === 'string' ? name.trim() : ''
+  const cleanSpaces = Array.isArray(spaces) ? spaces.map((space) => typeof space === 'string' ? space.trim() : '') : null
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !cleanName || cleanName.length > 80 || !cleanSpaces || cleanSpaces.length > 200 ||
+      cleanSpaces.some((space) => !space || space.length > 80) ||
+      new Set(cleanSpaces.map((space) => space.toLowerCase())).size !== cleanSpaces.length ||
+      (leadId != null && (typeof leadId !== 'string' || leadId.length > 100)) ||
+      (labourChart != null && !['who', 'lcg'].includes(labourChart))) {
+    return apiError(res, 'Enter a ward name and unique room or bed labels', 400)
+  }
+  const result = await transaction(async (client) => {
+    await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
+    const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
+    const value = rows[0]?.value || {}
+    const wards = value.wards || {}
+    const previous = wards[id]
+    if (!admin && previous?.leadId !== sub) return { status: 403, error: 'Only the assigned ward lead can edit this ward' }
+    const nextLead = admin ? leadId || null : previous.leadId
+    if (nextLead) {
+      const eligible = await client.query("select 1 from public.profiles p join public.ward_credentials c on p.id=c.staff_id and p.hospital_id=c.hospital_id where p.hospital_id=$1 and p.id::text=$2 and p.active and 'nurse'=any(p.roles) and c.expires_at > now() and not ('clinical.workspace'=any(coalesce(p.perm_denies,'{}')))", [tenantId, nextLead])
+      if (!eligible.rowCount) return { status: 400, error: 'Choose an active nurse with current verified credentials' }
+    }
+    if (Object.values(wards).some((ward) => ward.id !== id && ward.name.toLowerCase() === cleanName.toLowerCase())) {
+      return { status: 409, error: 'A ward already uses this name' }
+    }
+    const memberIds = admin ? req.body.memberIds ?? previous?.memberIds ?? [] : previous.memberIds || []
+    if (!Array.isArray(memberIds) || memberIds.length > 500 || memberIds.some(id => typeof id !== 'string' || id.length > 100)) {
+      return {status:400, error:'Invalid ward membership'}
+    }
+    const ward = { id, name: cleanName, spaces: cleanSpaces, leadId: nextLead, memberIds: [...new Set(memberIds)],
+      // Labour chart for this ward; null follows the hospital default. Only admins change it.
+      labourChart: admin ? (labourChart ?? null) : previous?.labourChart ?? null }
+    const nextWards = { ...wards, [id]: ward }
+    await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify({ ...value, wards: nextWards })])
+    return { ward, settings: { ...value, wards: Object.values(nextWards) } }
+  })
+  if (result.error) return apiError(res, result.error, result.status)
+  await recordAudit(tenantId, sub, 'settings.ward.updated', 'hospital_settings', id, { ward: result.ward.name, leadId: result.ward.leadId })
+  res.json({ settings: hospitalSettingsResponse(result.settings) })
+}))
+// Which labour chart the hospital uses by default: modified WHO partograph or WHO Labour Care Guide.
+app.put('/settings/labour-chart', auth, asyncRoute(async (req, res) => {
+  const { tenantId, sub, roles } = req.auth
+  if (!roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))) return apiError(res, 'Ward settings access required', 403)
+  const labourChart = req.body?.labourChart
+  if (!['who', 'lcg'].includes(labourChart)) return apiError(res, 'Choose a labour chart', 400)
+  const settings = await transaction(async (client) => {
+    await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
+    const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
+    const value = { ...(rows[0]?.value || {}), labourChart }
+    await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify(value)])
+    return value
+  })
+  await recordAudit(tenantId, sub, 'settings.labour_chart.updated', 'hospital_settings', tenantId, { labourChart })
+  res.json({ settings: hospitalSettingsResponse(settings) })
+}))
+// Staffing context never confers clinical rights.
+app.put('/settings/ward-cover', auth, asyncRoute(async (req, res) => {
+  const { tenantId, sub, roles } = req.auth
+  if (!roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin'].includes(role))) return apiError(res, 'Ward settings access required', 403)
+  const policy = req.body?.wardCover
+  if (!['no_rn', 'rn_only'].includes(policy)) return apiError(res, 'Choose a staffing scenario', 400)
+  const settings = await transaction(async (client) => {
+    await client.query("insert into public.hospital_settings (hospital_id,id,value,updated_at) values ($1,'settings','{}'::jsonb,now()) on conflict (hospital_id) do nothing", [tenantId])
+    const { rows } = await client.query('select value from public.hospital_settings where hospital_id=$1 for update', [tenantId])
+    const value = { ...(rows[0]?.value || {}), wardCover: policy }
+    await client.query('update public.hospital_settings set value=$2::jsonb,updated_at=now() where hospital_id=$1', [tenantId, JSON.stringify(value)])
+    return value
+  })
+  await recordAudit(tenantId, sub, 'settings.ward_cover.updated', 'hospital_settings', tenantId, { wardCover: policy })
+  res.json({ settings: hospitalSettingsResponse(settings) })
 }))
 app.get('/health/ready', asyncRoute(async (_req, res) => {
   const checks = await Promise.allSettled([checkSupabaseDatabase(), supabaseAuthReady(), (async () => { const result = await query("select exists(select 1 from public.profiles where active and roles @> array['platform_super_admin']::text[]) as ready"); return result.rows[0].ready })()])
@@ -329,6 +450,7 @@ app.post('/auth/refresh', asyncRoute(async (req, res) => {
   if (!refreshed) return apiError(res, 'Refresh session expired', 401)
   try {
     const profile = await getProfile(refreshed.user.uid)
+    if (training !== isTrainingUser(profile)) throw new Error('Account environment mismatch')
     if (profile?.roles?.includes('platform_super_admin')) return res.json(await sendPlatformSession(res, refreshed.accessToken, refreshed.refreshToken))
     return res.json(await sendHospitalSession(res, refreshed.accessToken, refreshed.refreshToken, String(req.get('x-dibia-device-key') || '')))
   } catch { clearCookie(res, 'dibia_refresh'); return apiError(res, 'Refresh session expired', 401) }
@@ -446,7 +568,7 @@ app.post('/staff/:staffId/access-code', auth, requireRole('facility_admin','ceo_
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
   const createDeviceLink = req.body?.createDeviceLink === true
   const deviceName = String(req.body?.deviceName || '').trim().slice(0, 100)
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!staffId || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || accessCode.length < minPasswordLength || !roles.length || roles.some((row) => !row?.id || !supported.has(row.role)) || createDeviceLink && !deviceName) return apiError(res, `Staff name, email, supported roles, and an access code of at least ${minPasswordLength} characters are required`, 400)
   const branchId = staff.branchId || null
   if (branchId && !await getBranch(req.auth.tenantId, branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)
@@ -501,15 +623,19 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (!staff) return apiError(res, 'Staff member not found in this hospital', 404)
   if (!staff.authUserId) return apiError(res, 'Create a staff sign-in account before changing access', 409)
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!roles.length || roles.some((row) => !row?.id || !supported.has(row.role))) return apiError(res, 'Choose at least one supported staff role', 400)
   const elevated = new Set(['facility_admin','ceo_owner','super_admin'])
   if (roles.some((row) => elevated.has(row.role)) && !req.auth.roles.some((role) => elevated.has(role))) return apiError(res, 'Only hospital administrators can assign administrator roles', 403)
   const roleNames = [...new Set(roles.map((row) => row.role))]
+  if (!req.auth.roles.some(role => elevated.has(role)) &&
+      (roleNames.includes('general_manager') || (await getProfile(staff.authUserId))?.roles?.includes('general_manager'))) {
+    return apiError(res, 'Only hospital administrators can change general manager appointments', 403)
+  }
   if (roleNames.length !== roles.length) return apiError(res, 'Each staff role can only be assigned once', 400)
   const permGrants = Array.isArray(req.body?.permGrants) ? req.body.permGrants.filter((value) => typeof value === 'string').slice(0, 100) : []
   const permDenies = Array.isArray(req.body?.permDenies) ? req.body.permDenies.filter((value) => typeof value === 'string').slice(0, 100) : []
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view'])
+  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   if (!req.auth.roles.some((role) => elevated.has(role)) && permGrants.some((permission) => adminOnlyPermissions.has(permission))) return apiError(res, 'Only hospital administrators can grant administrator permissions', 403)
   const previous = await query('select id,role from public.staff_roles where hospital_id=$1 and staff_id=$2', [req.auth.tenantId, staffId])
   const nextStaff = { ...staff, roles: roleNames, permGrants, permDenies, updatedAt: now() }
@@ -589,12 +715,41 @@ app.patch('/platform/tenants/:tenantId', platformAuth, asyncRoute(async (req, re
   await platformAudit(req.auth.sub, `tenant.${status}`, 'tenant', tenant.id, { before: { status: tenant.status }, after: { status } })
   res.json({ tenant: { ...updated, ...(plan ? { plan: plan.name } : {}) } })
 }))
+app.get('/operations/briefings', auth, asyncRoute(async (req,res) => {
+  if (!canOversee(req.auth) && !req.auth.roles.some(role => ['facility_admin','ceo_owner','super_admin'].includes(role))) {
+    return apiError(res, 'Management access required', 403)
+  }
+  const {rows} = await query(
+    'select id,author,attention,note,created_at as "createdAt" from public.manager_briefings where hospital_id=$1 order by created_at desc limit 10',
+    [req.auth.tenantId])
+  res.set('Cache-Control','no-store').json(rows)
+}))
+
+app.post('/operations/briefings', auth, asyncRoute(async (req,res) => {
+  if (!canOversee(req.auth)) return apiError(res, 'General manager appointment required', 403)
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : ''
+  if (!note || note.length > 600 || typeof req.body.attention !== 'boolean') return apiError(res,'Check your handover note',400)
+  await query(`insert into public.manager_briefings (id,hospital_id,actor_id,author,attention,note)
+    select $1,hospital_id,id,name,$4,$5 from public.profiles where hospital_id=$2 and id=$3 and active`,
+    [crypto.randomUUID(), req.auth.tenantId, req.auth.sub, req.body.attention, note])
+  res.status(201).json({ok:true})
+}))
+
+app.get('/operations/overview', auth, asyncRoute(async (req, res) => {
+  if (!canOversee(req.auth)) return apiError(res, 'General manager appointment required', 403)
+  const data = await transaction(async client => {
+    await client.query('set transaction isolation level repeatable read, read only')
+    return oversight(entity => listDomainRecords(req.auth.tenantId, entity, {}, client))
+  })
+  res.set('Cache-Control','no-store').json(data)
+}))
+
 app.get('/platform/tenants/:tenantId/users', platformAuth, asyncRoute(async (req, res) => { const tenant = await getTenant(req.params.tenantId); if (!tenant) return apiError(res, 'Hospital tenant not found', 404); const staff = await listStaff(tenant.id); res.json({ users: staff.map((person) => ({ ...person, hospitalId: tenant.id, hospitalName: tenant.name })) }) }))
 app.post('/platform/tenants/:tenantId/users', platformAuth, asyncRoute(async (req, res) => {
   const tenant = await getTenant(req.params.tenantId)
   if (!tenant) return apiError(res, 'Hospital tenant not found', 404)
   const name = String(req.body?.name || '').trim(), email = String(req.body?.email || '').trim().toLowerCase(), password = String(req.body?.password || ''), role = String(req.body?.role || 'facility_admin')
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
   if (!name || !email || password.length < minPasswordLength || !supported.has(role)) return apiError(res, 'Name, valid email, supported role, and a sufficiently long password are required', 400)
   const branches = await listBranches(tenant.id), branchId = req.body?.branchId || branches[0]?.id || null
   if (req.body?.branchId && !branches.some((branch) => branch.id === branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)
@@ -855,14 +1010,16 @@ app.patch('/devices/:deviceId', auth, requireRole('facility_admin','ceo_owner','
   res.json({ device })
 }))
 
-app.get('/sync/snapshot', auth, asyncRoute(async (req, res) => { let pageState = null; if (req.query.cursor) { try { const cursor = jwt.verify(String(req.query.cursor),JWT_SECRET,{ algorithms:['HS256'],audience:'sync-snapshot' }); if (cursor.tenantId !== req.auth.tenantId || !Number.isSafeInteger(cursor.highWater) || (cursor.after !== null && typeof cursor.after !== 'string')) throw new Error(); pageState = { after: cursor.after, highWater: cursor.highWater } } catch { return apiError(res,'Invalid or expired snapshot cursor. Restart the snapshot.',400) } } const result = await readSupabaseSnapshot({ tenantId:req.auth.tenantId,pageState,pageSize:200 }); const nextCursor = result.nextState ? jwt.sign({ ...result.nextState,tenantId:req.auth.tenantId,aud:'sync-snapshot' },JWT_SECRET,{ expiresIn:'1h' }) : null; res.json({ records:result.records,nextCursor,deltaCursor:result.deltaCursor }) }))
+registerWardRoutes(app, auth, asyncRoute)
+registerAssistant(app,auth,asyncRoute)
+app.get('/sync/snapshot', auth, asyncRoute(async (req, res) => { let pageState = null; if (req.query.cursor) { try { const cursor = jwt.verify(String(req.query.cursor),JWT_SECRET,{ algorithms:['HS256'],audience:'sync-snapshot' }); if (cursor.tenantId !== req.auth.tenantId || !Number.isSafeInteger(cursor.highWater) || (cursor.after !== null && typeof cursor.after !== 'string')) throw new Error(); pageState = { after: cursor.after, highWater: cursor.highWater } } catch { return apiError(res,'Invalid or expired snapshot cursor. Restart the snapshot.',400) } } const result = await readSupabaseSnapshot({ tenantId:req.auth.tenantId,pageState,pageSize:200,auth:req.auth }); const nextCursor = result.nextState ? jwt.sign({ ...result.nextState,tenantId:req.auth.tenantId,aud:'sync-snapshot' },JWT_SECRET,{ expiresIn:'1h' }) : null; res.json({ records:result.records,nextCursor,deltaCursor:result.deltaCursor }) }))
 app.post('/sync', auth, asyncRoute(async (req, res) => { const ops = Array.isArray(req.body?.ops) ? req.body.ops.slice(0,50) : []; try { res.json(await applySupabaseSync({ tenantId:req.auth.tenantId,actorId:req.auth.sub,ops,allowedEntities,timestamp:now })) } catch (error) { console.error('Supabase sync failed',{ requestId:req.requestId,...errorDiagnostics(error) }); apiError(res,'Sync failed') } }))
 app.post('/products/image', auth, requirePermission('inventory.manage'), express.raw({ type: 'image/jpeg', limit: '2mb' }), asyncRoute(async (req, res) => {
   if (!Buffer.isBuffer(req.body) || req.body.length < 4 || req.body[0] !== 0xff || req.body[1] !== 0xd8 || req.body[2] !== 0xff) return apiError(res, 'Choose a valid JPEG image', 400)
   const image = await uploadProductImage(req.auth.tenantId, req.body)
   res.status(201).json(image)
 }))
-app.get('/sync', auth, asyncRoute(async (req, res) => { const cursor = Math.max(0,Number(req.query.cursor || 0)); res.json(await readSupabaseChanges({ tenantId:req.auth.tenantId,cursor })) }))
+app.get('/sync', auth, asyncRoute(async (req, res) => { const cursor = Math.max(0,Number(req.query.cursor || 0)); res.json(await readSupabaseChanges({ tenantId:req.auth.tenantId,cursor,auth:req.auth })) }))
 app.get('/admin/summary', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => { const [tenant,staff,audit] = await Promise.all([getTenant(req.auth.tenantId),listStaff(req.auth.tenantId),query('select count(*)::int as count from public.audit_logs where hospital_id=$1',[req.auth.tenantId])]); if (!tenant) return apiError(res,'Hospital workspace not found',404); res.json({ tenant:{ id:tenant.id,slug:tenant.slug,name:tenant.name,logoUrl:tenant.logoUrl || null },staffCount:staff.length,auditCount:audit.rows[0].count }) }))
 
 app.use((error, req, res, _next) => {
@@ -876,6 +1033,10 @@ app.use((error, req, res, _next) => {
 async function start() {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('PORT must be an integer from 1 to 65535')
   await seedPlatform()
+  if (training) {
+    const {install} = await import('../staging/install.js')
+    await install(app,auth,requirePermission,rateLimit)
+  }
   const server = app.listen(PORT,HOST,() => console.log(`Dibia HMS backend listening on ${HOST}:${PORT}`))
   const shutdown = (signal) => { console.log(`Backend received ${signal}; closing server`); server.close((error) => { if (error) { console.error('Backend shutdown failed',error.name); process.exitCode = 1 } }) }
   process.once('SIGTERM',() => shutdown('SIGTERM'))

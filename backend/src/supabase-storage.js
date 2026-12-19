@@ -20,3 +20,23 @@ export async function uploadProductImage(hospitalId, image) {
   const { data } = storage.getPublicUrl(path)
   return { imageUrl: data.publicUrl }
 }
+
+// Caller must authorize the patient record before providing its canonical IDs.
+// No caller-controlled bucket, filename or public URL fallback.
+export async function storePatientFile({ hospitalId, patientId, kind, bytes, type }, storage = storageClient().storage) {
+  const bucket = 'patient-files'
+  if (![hospitalId, patientId].every(id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(id)) ||
+      !['lab', 'scan', 'document', 'photo'].includes(kind)) throw new Error('Invalid attachment scope')
+  const signatures = {'image/jpeg':[255,216,255], 'image/png':[137,80,78,71,13,10,26,10], 'application/pdf':[37,80,68,70,45]}
+  if (!Buffer.isBuffer(bytes) || bytes.length > 10485760 ||
+      !Object.hasOwn(signatures,type) || !signatures[type].every((v,i)=>bytes[i]===v)) throw new Error('Invalid attachment')
+  const info = await storage.getBucket(bucket)
+  if (info.error || info.data?.public !== false) throw new Error('Patient storage must be private')
+  const path = [hospitalId,patientId,kind,crypto.randomUUID()].join('/')
+  const files = storage.from(bucket)
+  const upload = await files.upload(path, bytes, {contentType:type, cacheControl:'0', upsert:false})
+  if (upload.error) throw new Error('Attachment upload failed')
+  const link = await files.createSignedUrl(path,60)
+  if (link.error || !link.data?.signedUrl) throw new Error('Attachment unavailable')
+  return link.data.signedUrl
+}

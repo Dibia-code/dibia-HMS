@@ -1,5 +1,6 @@
 import { Button, Modal, useToast } from '@/components'
 import { METHOD_LABEL } from '@/lib/billing'
+import { TaxBreakdown } from './TaxBreakdown'
 import { naira, formatDateTime } from '@/lib/format'
 import { hospitalConfig } from '@/lib/hospital'
 import { getHardwareConfig, printReceiptToUsb } from '@/lib/hardware'
@@ -22,7 +23,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
       `Cashier: ${payment.cashierName}`,
       '',
       ...(payment.lines || []).map((l) => `${l.label} x${l.qty}  ${money(l.amount)}`),
-      ...(Array.isArray(payment.methods) ? payment.methods : []).map((m) => `${isRefund ? 'Refunded via' : 'Paid by'} ${METHOD_LABEL[m.method] || m.method}: ${money(m.amount)}`),
+      ...(Array.isArray(payment.methods) ? payment.methods : []).map((m) => `${isRefund ? 'Refunded via' : 'Paid by'} ${METHOD_LABEL[m.method] || m.method}: ${money(m.amount)}${m.reference ? ` (ref. ${m.reference})` : ''}`),
       `${isRefund ? 'Total refunded' : 'Amount received'}: ${money(payment.amount)}`,
       ...(!isRefund && outstanding > 0.005 ? [`Balance outstanding: ${money(outstanding)}`] : []),
       '',
@@ -110,7 +111,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
         {!isRefund && totals && (
           <div className="rc-totals">
             <div><span>Subtotal</span><span>{naira(totals.subtotal)}</span></div>
-            {totals.vat > 0 && <div><span>{totals.vatMode === 'inclusive' ? `Includes VAT (${totals.vatRate}%)` : `VAT (${totals.vatRate}%)`}</span><span>{naira(totals.vat)}</span></div>}
+            <TaxBreakdown totals={totals} />
             <div className="b"><span>Bill total</span><span>{naira(totals.total)}</span></div>
           </div>
         )}
@@ -118,7 +119,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
         <div className="rc-totals">
           {(Array.isArray(payment.methods) ? payment.methods : []).map((m, i) => (
             <div key={i}>
-              <span>{isRefund ? 'Refunded via' : 'Paid by'} {METHOD_LABEL[m.method] || m.method}</span>
+              <span>{isRefund ? 'Refunded via' : 'Paid by'} {METHOD_LABEL[m.method] || m.method}{m.reference && <small> · Ref. {m.reference}</small>}</span>
               <span>{naira(m.amount)}</span>
             </div>
           ))}

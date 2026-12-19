@@ -1,0 +1,120 @@
+# Upgrade progress
+
+- [x] Brief copied. cmp exited 0 (22,768 bytes). No tracked repository instruction files found.
+- [ ] PR security scans, review and adversarial tests
+
+## STAGE 1: JOIN THE DEMO TO MAIN
+- [x] 1. Find and record the branch the demo link is deployed from.
+- [x] 2. Compare it with main: commits on each side, what exists on one side only, files that conflict. Include main's own demo.
+- [x] 3. Check what deploys automatically when main changes.
+- [x] 4. Tag both as `before-merge-main` and `before-merge-demo` and push the tags.
+- [x] 5. Create `integration/demo-into-main` from main and merge the demo into it.
+- [x] 6. Resolve conflicts one by one. Screens and workflow: prefer the demo. Sign-in, permissions, server, database, payments, syncing: prefer main.
+- [ ] 7. Add a demo mode setting, OFF by default, and set up the two sites as in "One branch" above.
+- [x] 8. List every demo module and whether it has a real server and database behind it. The demo keeps data in the browser, so merged screens are not yet real. Save the table and show it to me.
+- [ ] 9. Merge into main, write `docs/MERGE_NOTES.md`, and tell me.
+
+## STAGE 2: PATIENT SAFETY
+- [ ] 1. Allergies ignored (critical)
+- [ ] 2. Impossible vitals saved (critical)
+- [ ] 3. Critical lab results (critical)
+- [ ] 4. Raised BP called normal (high)
+
+## STAGE 3: MONEY AND DAILY WORK
+- [ ] 5. Blood count form (high)
+- [ ] 6. Missing fees (high)
+- [ ] 7. Pay before service (medium)
+- [ ] 8. Reports disagree (high)
+- [ ] 9. Small fixes
+
+## STAGE 4: MAKE IT REAL
+- [ ] 10. Server for every module (critical)
+- [ ] 11. Syncing (critical)
+- [ ] 12. Automatic payments (high)
+- [ ] 13. Privacy policy (high)
+
+## STAGE 5: BUILD THE APPS
+- [ ] 14. Which app where
+- [ ] 15. Phone scope
+- [ ] 16. Setup
+- [ ] 17. Offline first
+- [ ] 18. Notifications
+- [ ] 19. Security
+- [ ] 20. Keep it light
+- [ ] 21. Computer app
+
+## STAGE 6: HOSTING AND WORKING WITHOUT INTERNET
+- [ ] 22. Hosting in Nigeria (build now, switch on later)
+- [ ] 22b. Devices working together without internet
+
+## STAGE 7: WHAT IS STILL MISSING
+- [ ] 23. Old records import. From a spreadsheet or old system export. Trial run first. Suggest duplicates by name, birth date and phone; a person decides, and merges can be undone. Report rejected rows. Mark imported entries.
+- [ ] 24. Appointments. Clinics, days, doctors, limits. Book, move, cancel, missed. Arrivals join the queue. SMS never names the clinic or illness.
+- [ ] 25. Waivers. Social welfare approves full or part waivers with reason and limit, shown separately in reports.
+- [ ] 26. Doctor levels. Student, house officer, registrar, consultant. Students only draft until a qualified doctor signs. They cannot prescribe, order or discharge. Set which actions need a senior.
+- [ ] 27. Blood bank. Donors, donations, groups, screening, barcoded units, storage, expiry. Request, crossmatch, reserve, issue. Two staff confirm at issue and bedside. Block unscreened, reactive, expired or incompatible units. Emergency release needs a senior and reason. Record reactions and trace donor to patient.
+- [ ] 28. Mortuary. Receive from ward, emergency or outside, recording time, who brought and who received. Barcoded tag, storage place, belongings, every movement. Link to confirmation of death and medical certificate of cause. Support unknown persons. Police or coroner hold blocks release. Post-mortem request and result. Daily charges and waivers. Release needs collector's identity, written authority, bill settled or waived, and two staff confirming the tag. Restrict access.
+- [ ] 29. Births, deaths, discharge. Mother-baby link, death record, printable certificates in approved formats, discharge summary, referral letters.
+- [ ] 30. Imaging. Requests exist. Add scheduling, safety questions (pregnancy, contrast allergy, kidney function), signed reports and critical alerts. Store large images outside the main database, not on phones by default.
+- [ ] 31. Intensive care and special charts. Intensive care, fluid balance, newborn, antenatal. Check what exists.
+- [ ] 32. NHIA claims. HMO receivables exist. Add enrolment checks, authorisation codes, tariffs, batches, rejections, resubmission.
+- [ ] 33. Government statistics. Monthly NHMIS summary for DHIS2 and the disease surveillance list, using current official forms.
+- [ ] 34. Staff rota, leave, attendance. No payroll.
+- [ ] 35. Equipment, maintenance, oxygen, sterile supplies, laundry.
+- [ ] 36. Incident reports and complaints.
+- [ ] 37. Eye, dental, dialysis, physiotherapy and cancer forms.
+- [ ] 38. In-app help desk and training mode.
+- [ ] 39. Full export of a hospital's own data.
+
+Security configuration added locally. Workflow absent before (exit 1). Scan results, review and test coverage pending.
+
+## Stage 1 evidence
+- Vercel production aliases READY. Demo a7933bb on review/clinical-and-cashier-workflows (demo-site). Staff and console 9d49d5e on main (hms-app and console-app). Check Render before cutover.
+- git rev-list --left-right --count returned 0 90. Demo adds 120 files, modifies 64, deletes none. Main already had /demo, DemoGuide and guest roles. Demo extends those with role switching, more clinical and cashier workflows, ward charts, migration files and a separate static wrapper. Both remote before-merge tags verified with git ls-remote.
+- GitHub returned zero open PRs at initial check. Local merge 2a7f0c8 had zero conflicts. The separate diagnostics tip d8d2b74 conflicts in repository.js, demoData.js, DiagnosticsPage.jsx and ClinicalVisit.jsx. Preserve it separately.
+- Two new runtime tests failed before, then 63/63 frontend tests passed. Staff, console and demo builds succeeded. Local Chromium verified live sign-in at /demo?demo=1, guest login, switch, reload and zero demo API requests. Deployment pending owner preview review and explicit go.
+
+## Owner additions after the original brief
+- [x] Isolated draft PR 1 opened. Vercel integration previews READY at 36d9600.
+- [ ] Main previews for staff and demo, owner review and explicit “go” before live changes. Preserve rollback deployments.
+- [ ] Third main site staging with London API, fictional patients, all roles, sandbox payments, reset 03:00 Lagos and secure login handoff.
+- [ ] Disposable workspace database only for tests.
+
+London development only, verified by project metadata. Twelve regular migrations succeeded. Product images applied privately instead of publicly. Automatic approval review rejected the public bucket and paid AI scribe schema. AI remains disabled. Existing public image URL generation needs private read support.
+- [x] Temporary network-isolated PostgreSQL 17 container, disposable storage, stub auth and storage schemas. Role count 20. Backend unit tests with empty environment except PATH and NODE_ENV passed 17/17. No automated tests use staging.
+London now has all 14 original migration effects including public product storage and the inactive AI tables. The staging-only reset function is additional. Local reset checked twice with 12 samples and 19 roles. Scheduled workflow identity test failed before and passed after.
+AI transcript regression failed before, passed after. Browser dictation restricted to on-device processing. Pricing estimates in SECURITY.md.
+Private attachment helper failed before and passed after for lab, scan, document and patient photo. Not yet wired to live clinical screens. Public product bucket restored by owner decision.
+Pre-build scribe comparison in AI_SCRIBE.md. Nigerian hosting or on-device only. No measurements without hardware and consented fictional recordings. Doctor review and signature mandatory.
+Free Render dibia-staging-api and Vercel dibia-staging created. Staging configuration checks 1 failed before, 2 passed after. Integration source pending main authorization.
+Module inventory in DEMO_MODULES.md. Compared feature directory list with server and sync entities. Browser evidence does not imply pilot readiness.
+Staging TEST payment demo exercises signed delivery, server verification, duplicate, underpayment, expiry and reversal. Three payment tests pass. Sandbox adapter requires test key and provider webhook setup. No real ledger writes.
+All three security jobs returned exit 1. Raw GitHub log download blocked. Added sanitized finding annotations without source excerpts or values.
+Tenant regression tests cover all 19 staff roles. 18 initially failed, then 45/45 backend and staging tests passed with the scope guard.
+Semgrep transfer TLS regression failed once then passed after requiring the repository CA. No import run.
+Clean installs and staff, console and demo builds passed after dependency updates. Frontend 63/63 and isolated backend 46/46. Workbox glob override pinned at 15.0.8 for OSV findings in glob 11 and minimatch 10. Demo redirect found in generated HTML.
+Owner superseded London development staging. Provision a separate staging project only at zero cost, pending Supabase organization selection. Development credentials never placed on Render. Added startup guard against URL substitution, 1 failing test before and 3 passing after.
+OSV second pass required router 7.18.8 and compatible build package updates. Both React builds and guest role browser check passed. 63 frontend tests and 48 isolated backend tests passed.
+Narrow Semgrep exceptions for static redirect and GitHub JWKS public key only. Fresh signed test token accepted and wrong audience refused.
+Local demo build had overwritten staff dist, failing the password-form browser assertion. Separate dist-browser now preserves both outputs. Chromium rerun passed.
+
+## Pre-revenue policy and isolated staging
+- [x] Standing zero-spend rules in AGENTS.md. Supabase Free organization quoted $0/month but rejected project creation at its two-active-project limit. No new database or hosted connection. Existing environments left intact.
+- [x] PR security scans passed on 9a77ddd (GitHub run 50418461159). Independent review and further staff security tests remain open.
+- [x] Assistant routing failed before implementation. Six synthetic tests pass with controlled inputs, local model adapters, HTTP access checks and fallback. No clinical or remote inference enabled.
+- [x] Staff assistant behind a separate opt-in UI flag. Failing client test then 64/64 passed. Local Chromium with stub session and API verified Pidgin selection, minimal payload, follow-up outage and usable menu.
+- [x] Disposable PostgreSQL 17, Supabase Auth v2.199.0 and actual Node API smoke test passed twice. All 19 synthetic staff accounts signed in and the doctor/cashier permission split held. 12 synthetic patients after reset. Hosted staging still blocked.
+Staging secret separation failed before and 4 config tests passed after. Three independent staging-only values generated privately outside git. No credentials deployed.
+Scribe review extended with simultaneous GPU sizing, Whisper licensing, Nigeria cost sensitivity and explicit unmeasured English and Pidgin scorecards. No recordings, server quote or model binaries available.
+Workflow guide measured in network-isolated 128 MiB, 0.1 CPU container. All 1,800 calls returned approved cards. 900 failed local socket attempts safely fell back. No model accuracy claim.
+
+## Owner decision after inventory
+- [x] No separate staging project. Keep London development and the staging tenant together. Only dibia-staging-api received the four approved values. Render Free, automatic deploy off. No production change. Original Render service auto-deploys main. No main merge before owner approval.
+- [x] Restrict staging to training accounts. New tenant guard test failed before then passed, 56 backend and staging tests passed. Fixed missing mount in the disposable smoke harness. Supabase Auth, 19 synthetic logins, permissions and reset passed. Hosted deployment check pending.
+Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local integration passed. Hosted staging remains blocked on PostgreSQL 28P01 after URL normalization.
+- [x] Staging console added at /console/login in shared staging build. No live platform token. Separate test Super Admin authenticates only to the training API, with browser-local fixtures. First test failed before implementation. 57/57 isolated tests passed, including console authentication, session revocation and privilege refusal. Local Chromium with simulated auth opened /console/overview and sent no platform requests. Remote access still depends on a working API.
+
+## Stage 1 hosted verification at ec1d429
+- [x] GitHub run 50452215507 passed Gitleaks, OSV-Scanner and Semgrep. The integration demo preview is ready. Both staging login pages returned HTTP 200 on the staging alias.
+- [ ] Render startup failed with PostgreSQL 28P01. London inventory shows zero training patients, staff and tagged Auth accounts. Owner to correct the protected session pooler DATABASE_URL in dibia-staging-api. Deploy the reviewed staging revision, check health and provisioning, then deliver unique credentials privately. No automated tests against London.
+- [ ] Main previews and nightly reset remain pending. Do not merge into auto-deploying main or switch live sites without explicit owner approval.

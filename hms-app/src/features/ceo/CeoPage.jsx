@@ -1,3 +1,4 @@
+import Collections from '../dashboard/Collections'
 import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -7,7 +8,7 @@ import { usePageHeader, Card, SectionLabel, Icon } from '@/components'
 import { naira, nairaCompact } from '@/lib/format'
 
 const DAY = 86_400_000
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
+const startOfToday = () => Math.floor((Date.now() + 3_600_000) / DAY) * DAY - 3_600_000
 const daysUntil = (iso) => (iso ? Math.round((new Date(iso).getTime() - Date.now()) / DAY) : Infinity)
 const isToday = (iso) => iso && new Date(iso).getTime() >= startOfToday()
 
@@ -16,7 +17,8 @@ const isToday = (iso) => iso && new Date(iso).getTime() >= startOfToday()
 // derived from live local data, never hard-coded.
 export default function CeoPage() {
   const { user } = useAuth()
-  const repo = useRepo()
+  const branchRepo = useRepo()
+  const repo = useMemo(() => branchRepo.withScope({ branchId: null }), [branchRepo])
   const slug = user?.hospitalSlug
 
   const { data: sales } = useLiveQuery(() => repo.list('sales'), [repo])
@@ -39,7 +41,6 @@ export default function CeoPage() {
   const stats = useMemo(() => {
     const todays = (sales || []).filter((s) => isToday(s.createdAt))
     return {
-      salesToday: todays.reduce((sum, s) => sum + (s.total || 0), 0),
       profitToday: todays.reduce((sum, s) => sum + profitOfSale(s), 0),
       stockValue: (products || []).reduce((sum, p) => sum + (p.quantity || 0) * (p.costPrice || 0), 0),
       staffActive: (staff || []).filter((s) => s.active !== false).length,
@@ -80,7 +81,7 @@ export default function CeoPage() {
   usePageHeader({ title: 'CEO View', subtitle: 'All branches, remote monitoring' }, [])
 
   const actAs = [
-    { label: 'Act as Cashier — New Sale', to: 'pos' },
+    { label: 'Open pharmacy counter', to: 'pos' },
     { label: 'Act as Inventory Officer', to: 'inventory' },
     { label: 'Act as Purchasing', to: 'purchasing' },
     { label: 'Act as Warehouse Manager', to: 'warehouse' },
@@ -90,12 +91,12 @@ export default function CeoPage() {
   return (
     <>
       <div className="stat-row">
-        <div className="stat-card"><div className="label">Total sales today</div><div className="value">{naira(stats.salesToday)}</div></div>
-        <div className="stat-card"><div className="label">Net profit (est.)</div><div className="value">{naira(stats.profitToday)}</div></div>
+        <div className="stat-card"><div className="label">Pharmacy gross margin (est.)</div><div className="value">{naira(stats.profitToday)}</div></div>
         <div className="stat-card"><div className="label">Total stock value</div><div className="value">{nairaCompact(stats.stockValue)}</div></div>
         <div className="stat-card"><div className="label">Staff active now</div><div className="value">{stats.staffActive}</div></div>
       </div>
 
+      <Collections repo={repo} />
       <Card className="mt-3 mb-3">
         <SectionLabel>Act as</SectionLabel>
         <div style={{ fontSize: 12.5, color: 'var(--muted-3)', marginBottom: 14 }}>

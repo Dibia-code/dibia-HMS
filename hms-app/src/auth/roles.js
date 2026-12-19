@@ -6,6 +6,7 @@ export const ROLE = {
   SUPER_ADMIN: 'super_admin',
   FACILITY_ADMIN: 'facility_admin',
   CEO_OWNER: 'ceo_owner',
+  GENERAL_MANAGER: 'general_manager',
   BRANCH_MANAGER: 'branch_manager',
   PHARMACIST: 'pharmacist',
   SUPERINTENDENT_PHARMACIST: 'superintendent_pharmacist',
@@ -18,6 +19,7 @@ export const ROLE = {
   ACCOUNTANT: 'accountant',
   WAREHOUSE_OFFICER: 'warehouse_officer',
   DOCTOR: 'doctor',
+  WARD_ASSISTANT: 'ward_assistant',
   NURSE: 'nurse',
   LABORATORY_TECHNICIAN: 'laboratory_technician',
 }
@@ -27,6 +29,7 @@ export const ROLES = [
   { slug: ROLE.SUPER_ADMIN, label: 'Super Admin' },
   { slug: ROLE.FACILITY_ADMIN, label: 'Hospital Admin' },
   { slug: ROLE.CEO_OWNER, label: 'CEO / Owner' },
+  { slug: ROLE.GENERAL_MANAGER, label: 'General Manager' },
   { slug: ROLE.BRANCH_MANAGER, label: 'Branch Manager' },
   { slug: ROLE.PHARMACIST, label: 'Pharmacist' },
   { slug: ROLE.SUPERINTENDENT_PHARMACIST, label: 'Superintendent Pharmacist' },
@@ -39,8 +42,9 @@ export const ROLES = [
   { slug: ROLE.ACCOUNTANT, label: 'Accountant' },
   { slug: ROLE.WAREHOUSE_OFFICER, label: 'Warehouse Officer' },
   { slug: ROLE.DOCTOR, label: 'Doctor' },
+  { slug: ROLE.WARD_ASSISTANT, label: 'Ward support' },
   { slug: ROLE.NURSE, label: 'Nurse' },
-  { slug: ROLE.LABORATORY_TECHNICIAN, label: 'Laboratory Technician' },
+  { slug: ROLE.LABORATORY_TECHNICIAN, label: 'Laboratory Scientist' },
 ]
 
 const LABEL_BY_SLUG = Object.fromEntries(ROLES.map((r) => [r.slug, r.label]))
