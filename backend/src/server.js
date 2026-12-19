@@ -64,13 +64,15 @@ app.use((req, res, next) => {
   next()
 })
 app.use(cors({ origin: (origin, callback) => !origin || origins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), credentials: true, methods: ['GET','POST','PATCH','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','Authorization','X-Dibia-Device-Key'] }))
-app.use(express.json({ limit: '256kb', strict: true }))
+app.use(express.json({ limit: '256kb', strict: true, verify(req,_res,buf) {
+  if (training && req.path === '/staging/webhook') req.rawBody = buf
+} }))
 app.use(cookieParser())
 app.use((req, res, next) => {
   if (!['POST','PATCH','PUT','DELETE'].includes(req.method)) return next()
   const origin = req.get('origin')
   if (origin && !origins.includes(origin)) return res.status(403).json({ message: 'Request origin is not allowed' })
-  if (production && !origin && !(training && req.path === '/internal/staging-reset')) return res.status(403).json({ message: 'Origin header is required' })
+  if (production && !origin && !(training && ['/internal/staging-reset','/staging/webhook'].includes(req.path))) return res.status(403).json({ message: 'Origin header is required' })
   next()
 })
 
@@ -1023,7 +1025,7 @@ async function start() {
   await seedPlatform()
   if (training) {
     const {install} = await import('../staging/install.js')
-    await install(app,auth)
+    await install(app,auth,requirePermission)
   }
   const server = app.listen(PORT,HOST,() => console.log(`Dibia HMS backend listening on ${HOST}:${PORT}`))
   const shutdown = (signal) => { console.log(`Backend received ${signal}; closing server`); server.close((error) => { if (error) { console.error('Backend shutdown failed',error.name); process.exitCode = 1 } }) }

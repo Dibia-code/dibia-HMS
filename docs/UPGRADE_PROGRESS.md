@@ -88,3 +88,4 @@ Private attachment helper failed before and passed after for lab, scan, document
 Pre-build scribe comparison in AI_SCRIBE.md. Nigerian hosting or on-device only. No measurements without hardware and consented fictional recordings. Doctor review and signature mandatory.
 Free Render dibia-staging-api and Vercel dibia-staging created. Staging configuration checks 1 failed before, 2 passed after. Integration source pending main authorization.
 Module inventory in DEMO_MODULES.md. Compared feature directory list with server and sync entities. Browser evidence does not imply pilot readiness.
+Staging TEST payment demo exercises signed delivery, server verification, duplicate, underpayment, expiry and reversal. Three payment tests pass. Sandbox adapter requires test key and provider webhook setup. No real ledger writes.

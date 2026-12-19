@@ -1,3 +1,4 @@
+import TrainingPayments from './TrainingPayments'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRecordView } from '@/hooks/useRecordView'
 import { useSearchParams } from 'react-router-dom'
@@ -192,6 +193,7 @@ export default function CashierPage() {
 
   return (
     <>
+      {import.meta.env.VITE_DIBIA_STAGING === 'true' && !current && <TrainingPayments />}
       {!current && (
         <>
           <Card className="mb-3">
