@@ -113,3 +113,8 @@ Workflow guide measured in network-isolated 128 MiB, 0.1 CPU container. All 1,80
 - [x] Restrict staging to training accounts. New tenant guard test failed before then passed, 56 backend and staging tests passed. Fixed missing mount in the disposable smoke harness. Supabase Auth, 19 synthetic logins, permissions and reset passed. Hosted deployment check pending.
 Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local integration passed. Hosted staging remains blocked on PostgreSQL 28P01 after URL normalization.
 - [x] Staging console added at /console/login in shared staging build. No live platform token. Separate test Super Admin authenticates only to the training API, with browser-local fixtures. First test failed before implementation. 57/57 isolated tests passed, including console authentication, session revocation and privilege refusal. Local Chromium with simulated auth opened /console/overview and sent no platform requests. Remote access still depends on a working API.
+
+## Stage 1 hosted verification at ec1d429
+- [x] GitHub run 50452215507 passed Gitleaks, OSV-Scanner and Semgrep. The integration demo preview is ready. Both staging login pages returned HTTP 200 on the staging alias.
+- [ ] Render startup failed with PostgreSQL 28P01. London inventory shows zero training patients, staff and tagged Auth accounts. Owner to correct the protected session pooler DATABASE_URL in dibia-staging-api. Deploy the reviewed staging revision, check health and provisioning, then deliver unique credentials privately. No automated tests against London.
+- [ ] Main previews and nightly reset remain pending. Do not merge into auto-deploying main or switch live sites without explicit owner approval.
