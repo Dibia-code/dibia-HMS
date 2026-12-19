@@ -122,6 +122,11 @@ export function canReadSyncEntity(entity, auth) {
 
 const financial = new Set(['visits','sales','refunds','shift_reports','payments','expenses','customers'])
 export function canReadRecord(entity, auth, row) {
+  // The sync query scopes the tenant. Also reject conflicting payload IDs,
+  // even for administrators with cross-branch visibility.
+  for (const id of [row?.hospitalId, row?.hospital_id, row?.tenantId, row?.tenant_id]) {
+    if (id != null && id !== auth.tenantId) return false
+  }
   if (!canReadSyncEntity(entity, auth)) return false
   if (!row || !financial.has(entity)) return true
   const roles = auth.roles || []
