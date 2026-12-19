@@ -11,7 +11,8 @@ export async function scheduled(token) {
   const response = await fetch(issuer + '/.well-known/jwks', {signal:AbortSignal.timeout(5000)})
   const key = (await response.json()).keys.find(k => k.kid === header.kid && k.kty === 'RSA')
   if (!key) return false
-  return approved(jwt.verify(token, createPublicKey({key,format:'jwk'}), {
+  const verificationKey = createPublicKey({key,format:'jwk'})
+  return approved(jwt.verify(token, verificationKey, {
     algorithms:['RS256'], issuer, audience:'dibia-staging-reset', maxAge:'5m'
   }))
 }

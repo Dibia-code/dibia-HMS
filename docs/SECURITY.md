@@ -18,3 +18,11 @@ Budget example per doctor, 20 notes/day for 22 days, 2,000 input and 500 output 
 | Claude Sonnet 5.5 | 2 / 10 | 3.96 |
 
 Source is the published [December 11 provider catalog](https://unpkg.com/@earendil-works/pi-ai@1.10.0/dist/providers/data/anthropic.json). Direct access to [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) was blocked. Reconfirm before budgeting. These are estimates, not approved doctor fees. Disabled usage costs zero.
+
+## PR 1 scan triage
+
+The sole Gitleaks exception identifies a single historical line in b9c3bac. It supplies the ward walkthrough's browser storage key to localStorage.getItem and setItem. It carries no authentication authority. No file or rule is exempted globally.
+
+Semgrep flagged a disabled certificate check in the transfer utility. It now requires the bundled CA. Two other findings concerned a constant root redirect and a public verification key constructed from GitHub's fixed JWKS endpoint. The redirect takes no visitor input. OIDC verification pins RS256, issuer, audience, repository ID, main workflow and schedule event.
+
+OSV flagged body-parser, brace-expansion, cross-spawn, fast-uri, glob, js-yaml, minimatch and qs. Keep the merge blocked pending rescan and remediation.
