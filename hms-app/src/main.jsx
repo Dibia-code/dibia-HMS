@@ -19,3 +19,10 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 )
+
+if (import.meta.env.VITE_DIBIA_STAGING === 'true') {
+  const marker = document.createElement('strong')
+  marker.textContent = 'STAGING · FICTIONAL DATA · TEST PAYMENTS'
+  marker.style.cssText = 'position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:100000;background:#782500;color:white;padding:3px 10px;font-size:11px;white-space:nowrap;pointer-events:none'
+  document.body.appendChild(marker)
+}

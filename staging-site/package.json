@@ -1,0 +1,5 @@
+{
+  "name": "dibia-staging",
+  "private": true,
+  "scripts": { "build": "VITE_HMS_DEMO_MODE=false VITE_DIBIA_STAGING=true npm run build --prefix ../hms-app -- --outDir ../staging-site/dist --emptyOutDir" }
+}

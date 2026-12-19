@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { canOversee, oversight } from './oversight.js'
 import 'dotenv/config'
 import crypto from 'node:crypto'
@@ -12,6 +13,7 @@ import { hasPermission } from './policy.js'
 import { uploadProductImage } from './supabase-storage.js'
 import { registerWardRoutes } from './ward-routes.js'
 
+const training = process.env.DIBIA_STAGE === 'staging' && process.argv[1] === fileURLToPath(new URL('../staging/start.js',import.meta.url))
 const production = process.env.NODE_ENV === 'production'
 const PORT = Number(process.env.PORT || 4000)
 const HOST = process.env.HOST || (production ? '0.0.0.0' : '127.0.0.1')
@@ -47,8 +49,8 @@ if (production) {
   if (!process.env.SUPABASE_URL || !/^https:\/\//i.test(process.env.SUPABASE_URL)) problems.push('SUPABASE_URL must be an HTTPS Supabase project URL')
   if (!process.env.SUPABASE_PUBLISHABLE_KEY) problems.push('SUPABASE_PUBLISHABLE_KEY is required')
   if (!process.env.SUPABASE_SECRET_KEY) problems.push('SUPABASE_SECRET_KEY is required')
-  if (String(process.env.CONSOLE_ADMIN_PASSWORD || '').length < 16) problems.push('CONSOLE_ADMIN_PASSWORD must be at least 16 characters')
-  if (!String(process.env.CONSOLE_ADMIN_EMAIL || '').includes('@')) problems.push('CONSOLE_ADMIN_EMAIL must be configured')
+  if (!training && String(process.env.CONSOLE_ADMIN_PASSWORD || '').length < 16) problems.push('CONSOLE_ADMIN_PASSWORD must be at least 16 characters')
+  if (!training && !String(process.env.CONSOLE_ADMIN_EMAIL || '').includes('@')) problems.push('CONSOLE_ADMIN_EMAIL must be configured')
   if (problems.length) throw new Error(`Unsafe production configuration: ${problems.join('; ')}`)
 }
 
@@ -68,7 +70,7 @@ app.use((req, res, next) => {
   if (!['POST','PATCH','PUT','DELETE'].includes(req.method)) return next()
   const origin = req.get('origin')
   if (origin && !origins.includes(origin)) return res.status(403).json({ message: 'Request origin is not allowed' })
-  if (production && !origin) return res.status(403).json({ message: 'Origin header is required' })
+  if (production && !origin && !(training && req.path === '/internal/staging-reset')) return res.status(403).json({ message: 'Origin header is required' })
   next()
 })
 
@@ -1019,6 +1021,10 @@ app.use((error, req, res, _next) => {
 async function start() {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('PORT must be an integer from 1 to 65535')
   await seedPlatform()
+  if (training) {
+    const {install} = await import('../staging/install.js')
+    await install(app,auth)
+  }
   const server = app.listen(PORT,HOST,() => console.log(`Dibia HMS backend listening on ${HOST}:${PORT}`))
   const shutdown = (signal) => { console.log(`Backend received ${signal}; closing server`); server.close((error) => { if (error) { console.error('Backend shutdown failed',error.name); process.exitCode = 1 } }) }
   process.once('SIGTERM',() => shutdown('SIGTERM'))
