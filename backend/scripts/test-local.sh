@@ -14,15 +14,16 @@ create role anon;
 create role authenticated;
 create role service_role;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create schema storage;
 create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 SQL
 for file in supabase/migrations/*.sql; do
-  [[ "$file" == *clinician_ai_scribe* ]] && continue
   sql < "$file"
 done
 sql -c 'select count(*) as role_count from public.roles'
+sql < staging/reset.sql
+sql < staging/check.sql
 # Pure unit tests have no database credentials. SQL integration checks use only docker exec.
-env -i PATH="$PATH" NODE_ENV=test node --test test/*.test.js
+env -i PATH="$PATH" NODE_ENV=test node --test test/*.test.js staging/*.test.js
