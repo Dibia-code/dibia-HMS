@@ -91,3 +91,4 @@ Module inventory in DEMO_MODULES.md. Compared feature directory list with server
 Staging TEST payment demo exercises signed delivery, server verification, duplicate, underpayment, expiry and reversal. Three payment tests pass. Sandbox adapter requires test key and provider webhook setup. No real ledger writes.
 All three security jobs returned exit 1. Raw GitHub log download blocked. Added sanitized finding annotations without source excerpts or values.
 Tenant regression tests cover all 19 staff roles. 18 initially failed, then 45/45 backend and staging tests passed with the scope guard.
+Semgrep transfer TLS regression failed once then passed after requiring the repository CA. No import run.
