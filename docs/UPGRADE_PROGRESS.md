@@ -85,3 +85,4 @@ London development only, verified by project metadata. Twelve regular migrations
 London now has all 14 original migration effects including public product storage and the inactive AI tables. The staging-only reset function is additional. Local reset checked twice with 12 samples and 19 roles. Scheduled workflow identity test failed before and passed after.
 AI transcript regression failed before, passed after. Browser dictation restricted to on-device processing. Pricing estimates in SECURITY.md.
 Private attachment helper failed before and passed after for lab, scan, document and patient photo. Not yet wired to live clinical screens. Public product bucket restored by owner decision.
+Pre-build scribe comparison in AI_SCRIBE.md. Nigerian hosting or on-device only. No measurements without hardware and consented fictional recordings. Doctor review and signature mandatory.
