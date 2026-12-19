@@ -10,3 +10,4 @@ dev-dist
 
 # Static bundle for the dibia-hms-demo Vercel project (scripts/prepare-demo-deploy.mjs)
 dist-demo/
+dist-browser/

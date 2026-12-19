@@ -96,3 +96,4 @@ Clean installs and staff, console and demo builds passed after dependency update
 Owner superseded London development staging. Provision a separate staging project only at zero cost, pending Supabase organization selection. Development credentials never placed on Render. Added startup guard against URL substitution, 1 failing test before and 3 passing after.
 OSV second pass required router 7.18.8 and compatible build package updates. Both React builds and guest role browser check passed. 63 frontend tests and 48 isolated backend tests passed.
 Narrow Semgrep exceptions for static redirect and GitHub JWKS public key only. Fresh signed test token accepted and wrong audience refused.
+Local demo build had overwritten staff dist, failing the password-form browser assertion. Separate dist-browser now preserves both outputs. Chromium rerun passed.

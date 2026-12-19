@@ -12,7 +12,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const app = fileURLToPath(new URL('..', import.meta.url))
-const dist = `${app}dist`
+const dist = process.argv.includes("--out") ? `${app}dist-browser` : `${app}dist`
 const outFlag = process.argv.indexOf('--out')
 const out = outFlag > -1 ? resolve(app, process.argv[outFlag + 1]) : `${app}dist-demo`
 if (!existsSync(`${dist}/index.html`)) throw new Error('Run `npm run build` first: dist/index.html is missing.')
