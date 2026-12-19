@@ -11,7 +11,7 @@
 - [x] 5. Create `integration/demo-into-main` from main and merge the demo into it.
 - [x] 6. Resolve conflicts one by one. Screens and workflow: prefer the demo. Sign-in, permissions, server, database, payments, syncing: prefer main.
 - [ ] 7. Add a demo mode setting, OFF by default, and set up the two sites as in "One branch" above.
-- [ ] 8. List every demo module and whether it has a real server and database behind it. The demo keeps data in the browser, so merged screens are not yet real. Save the table and show it to me.
+- [x] 8. List every demo module and whether it has a real server and database behind it. The demo keeps data in the browser, so merged screens are not yet real. Save the table and show it to me.
 - [ ] 9. Merge into main, write `docs/MERGE_NOTES.md`, and tell me.
 
 ## STAGE 2: PATIENT SAFETY
@@ -87,3 +87,4 @@ AI transcript regression failed before, passed after. Browser dictation restrict
 Private attachment helper failed before and passed after for lab, scan, document and patient photo. Not yet wired to live clinical screens. Public product bucket restored by owner decision.
 Pre-build scribe comparison in AI_SCRIBE.md. Nigerian hosting or on-device only. No measurements without hardware and consented fictional recordings. Doctor review and signature mandatory.
 Free Render dibia-staging-api and Vercel dibia-staging created. Staging configuration checks 1 failed before, 2 passed after. Integration source pending main authorization.
+Module inventory in DEMO_MODULES.md. Compared feature directory list with server and sync entities. Browser evidence does not imply pilot readiness.
