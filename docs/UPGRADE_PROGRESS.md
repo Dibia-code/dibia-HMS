@@ -89,3 +89,4 @@ Pre-build scribe comparison in AI_SCRIBE.md. Nigerian hosting or on-device only.
 Free Render dibia-staging-api and Vercel dibia-staging created. Staging configuration checks 1 failed before, 2 passed after. Integration source pending main authorization.
 Module inventory in DEMO_MODULES.md. Compared feature directory list with server and sync entities. Browser evidence does not imply pilot readiness.
 Staging TEST payment demo exercises signed delivery, server verification, duplicate, underpayment, expiry and reversal. Three payment tests pass. Sandbox adapter requires test key and provider webhook setup. No real ledger writes.
+All three security jobs returned exit 1. Raw GitHub log download blocked. Added sanitized finding annotations without source excerpts or values.
