@@ -92,3 +92,4 @@ Staging TEST payment demo exercises signed delivery, server verification, duplic
 All three security jobs returned exit 1. Raw GitHub log download blocked. Added sanitized finding annotations without source excerpts or values.
 Tenant regression tests cover all 19 staff roles. 18 initially failed, then 45/45 backend and staging tests passed with the scope guard.
 Semgrep transfer TLS regression failed once then passed after requiring the repository CA. No import run.
+Clean installs and staff, console and demo builds passed after dependency updates. Frontend 63/63 and isolated backend 46/46. Workbox glob override pinned at 15.0.8 for OSV findings in glob 11 and minimatch 10. Demo redirect found in generated HTML.
