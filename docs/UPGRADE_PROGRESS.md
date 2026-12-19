@@ -97,3 +97,7 @@ Owner superseded London development staging. Provision a separate staging projec
 OSV second pass required router 7.18.8 and compatible build package updates. Both React builds and guest role browser check passed. 63 frontend tests and 48 isolated backend tests passed.
 Narrow Semgrep exceptions for static redirect and GitHub JWKS public key only. Fresh signed test token accepted and wrong audience refused.
 Local demo build had overwritten staff dist, failing the password-form browser assertion. Separate dist-browser now preserves both outputs. Chromium rerun passed.
+
+## Pre-revenue policy and isolated staging
+- [x] Standing zero-spend rules in AGENTS.md. Supabase Free organization quoted $0/month but rejected project creation at its two-active-project limit. No new database or hosted connection. Existing environments left intact.
+- [x] PR security scans passed on 9a77ddd (GitHub run 50418461159). Independent review and further staff security tests remain open.

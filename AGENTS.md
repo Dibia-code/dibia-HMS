@@ -7,3 +7,10 @@ Read CLAUDE.md for application conventions and docs/UPGRADE_PLAN.md and docs/UPG
 - Use a dedicated dibia-hms-staging project with independent database, Auth and credentials for staging only. Never reuse development or live values. Use fictional records and TEST payments. Hosted migrations may target verified dibia-hms-dev for development or the approved staging project for staging setup. Never inspect production.
 - Run automated tests only against temporary local databases. Never point tests at staging. Keep credentials out of source, logs and chat.
 - During transition, do not promote or change live sites before owner preview review and explicit go. Check the console and API deployment triggers too.
+
+## Standing financial policy while Dibia is pre-revenue
+
+- The operating budget for any new spend is zero. Never incur a charge or enter a payment commitment without explicit owner approval. This includes one-off fees, recurring subscriptions, usage fees, storage, traffic, build minutes, seats, support and taxes.
+- Before provisioning or scaling, check current official terms, organization plan, existing usage, hard caps and quoted cost. Record the evidence and date. A zero base price alone is insufficient. Decline trials with automatic conversion, paid overflow, automatic upgrades and unknown costs. Stop at free limits and investigate genuinely free alternatives. Never evade quotas, pause another project or share environments to obtain capacity.
+- Confirm commercial rights, security, data location, retention and training terms. Never trade confidentiality or isolation for cost. Keep paid inference disabled. Prefer local, bounded and optional features that fail safely when resources run out.
+- Keep portable migrations, interchangeable providers and documented upgrade paths. Once revenue begins, measure demand and present an itemized proposal for owner approval before switching.
