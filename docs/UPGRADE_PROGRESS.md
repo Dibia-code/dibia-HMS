@@ -79,3 +79,6 @@ Security configuration added locally. Workflow absent before (exit 1). Scan resu
 - [ ] Main previews for staff and demo, owner review and explicit “go” before live changes. Preserve rollback deployments.
 - [ ] Third main site staging with London API, fictional patients, all roles, sandbox payments, reset 03:00 Lagos and secure login handoff.
 - [ ] Disposable workspace database only for tests.
+
+London development only, verified by project metadata. Twelve regular migrations succeeded. Product images applied privately instead of publicly. Automatic approval review rejected the public bucket and paid AI scribe schema. AI remains disabled. Existing public image URL generation needs private read support.
+- [x] Temporary network-isolated PostgreSQL 17 container, disposable storage, stub auth and storage schemas. Role count 20. Backend unit tests with empty environment except PATH and NODE_ENV passed 17/17. No automated tests use staging.
