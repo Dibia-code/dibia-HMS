@@ -73,3 +73,9 @@ Security configuration added locally. Workflow absent before (exit 1). Scan resu
 - git rev-list --left-right --count returned 0 90. Demo adds 120 files, modifies 64, deletes none. Main already had /demo, DemoGuide and guest roles. Demo extends those with role switching, more clinical and cashier workflows, ward charts, migration files and a separate static wrapper. Both remote before-merge tags verified with git ls-remote.
 - GitHub returned zero open PRs at initial check. Local merge 2a7f0c8 had zero conflicts. The separate diagnostics tip d8d2b74 conflicts in repository.js, demoData.js, DiagnosticsPage.jsx and ClinicalVisit.jsx. Preserve it separately.
 - Two new runtime tests failed before, then 63/63 frontend tests passed. Staff, console and demo builds succeeded. Local Chromium verified live sign-in at /demo?demo=1, guest login, switch, reload and zero demo API requests. Deployment pending owner preview review and explicit go.
+
+## Owner additions after the original brief
+- [x] Isolated draft PR 1 opened. Vercel integration previews READY at 36d9600.
+- [ ] Main previews for staff and demo, owner review and explicit “go” before live changes. Preserve rollback deployments.
+- [ ] Third main site staging with London API, fictional patients, all roles, sandbox payments, reset 03:00 Lagos and secure login handoff.
+- [ ] Disposable workspace database only for tests.

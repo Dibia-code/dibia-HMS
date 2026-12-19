@@ -19,29 +19,19 @@ No TypeScript. Imports use the `@/` alias for `hms-app/src`. No CSS framework: t
 cd hms-app && npm ci && npm run dev        # http://localhost:5173 → open /demo
 cd hms-app && npm run build                # what Vercel runs (vite build → dist/)
 cd hms-app && npx eslint src               # 0 errors expected; some react-refresh warnings pre-exist
-cd hms-app && node --test tests/           # frontend unit tests (plain JS libs only)
-node --test backend/test/                  # backend ward-chart tests
+cd hms-app && node --test tests/*.test.js           # frontend unit tests (plain JS libs only)
+bash backend/scripts/test-local.sh                  # backend ward-chart tests
 cd backend && npm ci && npm run dev        # API; needs backend/.env (see backend/README.md)
 ```
 
 On Windows PowerShell, `npm.ps1` is blocked by execution policy on the owner's machine. Use `npm.cmd`.
 
-## Deployment (read before pushing)
+## Deployment and database rules
 
-| Vercel project (team `dibia`) | URL | Source | Notes |
-| --- | --- | --- | --- |
-| **dibia-hms-demo** | https://dibia-hms-demo.vercel.app/demo | GitHub `Dibia-code/dibia-HMS`, root **`demo-site/`**, production branch **`review/clinical-and-cashier-workflows`** | Shared with prospective clients. Browser-only; no API |
-| dibia-hms | https://dibia-hms.vercel.app | GitHub `Dibia-code/dibia-HMS`, root `hms-app`, production branch `main` | Has `/api` proxy to the Render backend |
-| dibia-hms-cpjv | https://dibia-hms-cpjv.vercel.app | Same repo, root `console-app`, branch `main` | Console |
+Follow AGENTS.md. All work enters main through reviewed PRs. Target builds from main are hms-app (staff, demo off), console-app, demo-site (browser-only, demo on, no API, /api/health must return 404), and staging (demo off, London development API, fictional data, test payments). Never deploy from a review branch to production. See docs/MERGE_NOTES.md for the transition and hold.
 
-**Pushing to `review/clinical-and-cashier-workflows` redeploys the demo** (about 1–2 minutes). `demo-site/` builds `hms-app` and runs `hms-app/scripts/prepare-demo-deploy.mjs --out ../demo-site/dist` (adds the `/` → `/demo` redirect). `demo-site/vercel.json` deliberately has no `/api` proxy, unlike `hms-app/vercel.json`. The public demo must never reach the production backend: after each deploy, `https://dibia-hms-demo.vercel.app/api/health` must return 404. Deploys from `main` are disabled for this project.
+Only dibia-hms-dev in London may receive hosted migrations until the owner says otherwise. Automated tests use disposable local databases only. Never put credentials in git.
 
-Manual fallback (CLI upload, only if Git deploys break): `cd hms-app && npm run build && node scripts/prepare-demo-deploy.mjs && cd dist-demo && vercel deploy --prod`.
-
-The app is a PWA (`registerType: 'prompt'`): first-time visitors get the new build at once, and returning visitors see an "A new Dibia update is ready → Update" banner (`components/PwaUpdatePrompt.jsx`) until they click it.
-
-Git rules from the owner:
-- Push feature work only to the review branch that feeds the demo (`review/clinical-and-cashier-workflows`). Never push to, merge into or open PRs against `main` without explicit approval.
 - Remote is `https://Dibia-code@github.com/Dibia-code/dibia-HMS.git`. Push as the `Dibia-code` GitHub account. Never push through the `blackandboldenugu` account; it belongs to a separate business.
 - Commit identity used in this repo: `Dibia <dibiateam@gmail.com>`.
 - No `git reset --hard`, force pushes or branch deletion without asking.
@@ -130,7 +120,7 @@ Decided:
 - **Charts open in the Digital view**; *Paper chart* stays one tap away (already built; keep it).
 - **Labour chart: WHO partograph by default, WHO Labour Care Guide (2020) as an option** (built 16 Dec). Ward settings → *Labour chart* sets the hospital default (`PUT /settings/labour-chart`, `labourChart: 'who'|'lcg'`), and each ward can override it (`ward.labourChart`, null = hospital default). The first reading stores `start.method`, so a labour never switches chart half-way; readings from before the option count as partograph (`labourChartFor` in `lib/labourCareGuide.js`). LCG screen: `features/ward/LabourCareGuide.jsx`, Digital first (cards for cervix/FHR/contractions/mother with due times, cervical progress against the per-cm time limits, alert banner, plain-language reading), *Paper chart* = the LCG sheet as a grid with the alert column. Thresholds in `LCG_ALERTS` / `LCG_CERVIX_HOURS`, tested in `tests/labourCareGuide.test.js`; backend accepts the LCG codes (`LCG_CODES` in `ward-chart.js`) plus assessment and plan text. Same `kind: 'partograph'` events, so no new store or migration.
 - **AI scribe: wire it, switched off by default** (`backend/src/ai-scribe.js`, committed but not mounted in `server.js`; migration `202612120001_clinician_ai_scribe.sql` **not applied**). Needs: `registerAiScribeRoutes(app, auth, asyncRoute, { query })` in `server.js`, backend tests with a fake client, a *Tidy with AI* step in the voice scribe dock that shows the doctor's plan status and consent wording, and suggestions the doctor reviews before anything is written. In the demo it must say plainly that it is not available. Env: `AI_SCRIBE_ENABLED`, `ANTHROPIC_API_KEY`, `AI_SCRIBE_MODEL` (default `claude-opus-5-5`), `AI_SCRIBE_HOURLY_LIMIT`. Testing it from devices costs Anthropic API usage (pay per token) on the owner's key, so keep it off until the owner turns it on.
-- Supabase migrations stay unapplied while this is a demo.
+- Apply hosted migrations only to dibia-hms-dev. Keep tests local.
 - **Lab results to patients**: routine results (malaria, Widal, FBC…) go out on release; sensitive ones (HIV, hepatitis, histology…) are held for the requesting doctor (notified; send or call back for counselling), and in labs with no doctor the scientist's *Send to patient* asks for counselling first (or a skip reason). Every patient screen has a *next action*; medicine home delivery is noted for later. Details in `docs/patient-app.md`.
 
 Still open (ask the owner):
@@ -156,7 +146,7 @@ Done and live on the demo: Reception, Queue, Cashier (incl. shift close, pending
 
 ## What's left
 
-- Merge `review/diagnostics` (`d8d2b74`) into the demo branch. Expect a conflict in `features/doctor/ClinicalVisit.jsx`, which now has both the simple lab request and the billed Diagnostics order form.
+- Review diagnostics (d8d2b74) through a separate PR to main. Expect a conflict in `features/doctor/ClinicalVisit.jsx`, which now has both the simple lab request and the billed Diagnostics order form.
 - Clinical writes (`recordDemoClinical`) are Demo Hospital only; live tenants need Supabase tables, RLS, sync allow-lists and backend policy for consultations, triage and orders (see `ROLE-MODULE-AUDIT.md`).
 - Build the cross-facility patient record on top of `crossFacilitySummary()` only.
 - Outpatient triage has no vitals range validation or early-warning scoring yet.
