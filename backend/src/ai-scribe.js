@@ -1,13 +1,4 @@
-// Paid AI scribe: turns a doctor's dictated words into the note's sections with Claude.
-//
-// Who pays: the individual doctor (a personal plan in clinician_ai_subscriptions), not the facility.
-// Who decides data may leave: the facility (hospital_settings.value.aiScribe === 'allowed'), because the
-// facility is the data controller under the NDPA; and the doctor, who accepts the consent text each time.
-//
-// What is sent: only the transcript and the section names. No patient name, Dibia ID, visit number,
-// date of birth or phone. Obvious identifiers in the transcript are masked before sending.
-// What is stored: token counts per call for billing (ai_usage_events). Never the transcript or the output.
-// The output is a suggestion; the app shows it for review and nothing is written until the doctor accepts.
+// Draft only. No external transcript transmission or billing until privacy review.
 import Anthropic from '@anthropic-ai/sdk'
 
 export const AI_SCRIBE_CONSENT_VERSION = '2026-12-12'
@@ -68,7 +59,13 @@ export function scribeSchema(fields) {
   }
 }
 
-export function buildScribeRequest({ fields, transcript }) {
+// Free text can contain identifiers even after masking. Deny export until a
+// reviewed structured input path exists. Preserve the draft formatter offline.
+export function buildScribeRequest() {
+  throw new Error('External dictation processing is disabled')
+}
+
+function draftScribeRequest({ fields, transcript }) {
   const sectionList = fields.map((field) => `- ${field.key}: ${field.label}`).join('\n')
   return {
     model: AI_SCRIBE_MODEL,
@@ -104,6 +101,7 @@ const isMissingTable = (error) => error?.code === '42P01'
 // supabase/migrations/202612120001_clinician_ai_scribe.sql (not applied yet), so a missing table means "not set up".
 export async function scribeAccess(query, auth) {
   const configured = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) && process.env.AI_SCRIBE_ENABLED === 'true'
+  if (configured) return { allowed:false, configured, reason:'External dictation processing awaits privacy approval.' }
   const doctor = Boolean(auth.roles?.includes('doctor')) && !auth.permDenies?.includes('clinical.workspace')
   const settings = await query('select value from public.hospital_settings where hospital_id=$1', [auth.tenantId])
   const facilityAllows = settings.rows[0]?.value?.aiScribe === 'allowed'
@@ -155,8 +153,9 @@ export function registerAiScribeRoutes(app, auth, asyncRoute, { query, client } 
       throw error
     }
     const result = readScribeResponse(response, input.fields)
+    // Billing disabled pending owner decision.
     // Billing record only: who, which model, how many tokens. No clinical text.
-    try {
+    if (process.env.AI_BILLING_ENABLED === 'true') try {
       await query(`insert into public.ai_usage_events (user_id, hospital_id, feature, model, input_tokens, output_tokens, cache_read_tokens)
         values ($1,$2,'scribe',$3,$4,$5,$6)`, [req.auth.sub, req.auth.tenantId, response.model,
         response.usage?.input_tokens || 0, response.usage?.output_tokens || 0, response.usage?.cache_read_input_tokens || 0])

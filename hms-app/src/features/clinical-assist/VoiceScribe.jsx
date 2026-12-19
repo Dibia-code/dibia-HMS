@@ -74,6 +74,11 @@ export function ScribeButton({ fields, values, onChange, onActiveChange, label =
     r.lang = 'en-NG'
     // Newer Chrome can turn speech into text on the device, so audio never leaves it.
     if ('processLocally' in r) { try { r.processLocally = true; setOnDevice(true) } catch { setOnDevice(false) } }
+    if (r.processLocally !== true) {
+      setError('On-device dictation unavailable. Type the note instead.')
+      setOn(true)
+      return
+    }
     r.onresult = (event) => {
       let pending = ''
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
