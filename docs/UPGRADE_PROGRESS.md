@@ -104,3 +104,4 @@ Local demo build had overwritten staff dist, failing the password-form browser a
 - [x] Assistant routing failed before implementation. Six synthetic tests pass with controlled inputs, local model adapters, HTTP access checks and fallback. No clinical or remote inference enabled.
 - [x] Staff assistant behind a separate opt-in UI flag. Failing client test then 64/64 passed. Local Chromium with stub session and API verified Pidgin selection, minimal payload, follow-up outage and usable menu.
 - [x] Disposable PostgreSQL 17, Supabase Auth v2.199.0 and actual Node API smoke test passed twice. All 19 synthetic staff accounts signed in and the doctor/cashier permission split held. 12 synthetic patients after reset. Hosted staging still blocked.
+Staging secret separation failed before and 4 config tests passed after. Three independent staging-only values generated privately outside git. No credentials deployed.

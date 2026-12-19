@@ -7,7 +7,8 @@ import { scheduled } from './identity.js'
 import { validateStaging } from './isolation.js'
 const env = process.env
 if (env.DIBIA_STAGE !== 'staging' || env.RENDER_SERVICE_NAME !== 'dibia-staging-api' ||
-    !env.TRAINING_SEED ||
+    !env.TRAINING_SEED || !env.TEST_PAYMENT_SIGNING_SECRET ||
+    new Set([env.JWT_SECRET,env.TRAINING_SEED,env.TEST_PAYMENT_SIGNING_SECRET]).size !== 3 ||
     env.DEMO_MODE !== 'false' || env.AI_SCRIBE_ENABLED === 'true') throw Error('Invalid staging configuration')
 
 validateStaging(env)
@@ -51,7 +52,7 @@ export async function install(app,auth,requirePermission) {
   app.post('/staging/payments',auth,requirePermission('billing.collect'),async(req,res)=>{
     if(req.auth.tenantId!=='dibia_training_v1') return res.sendStatus(403)
     try {
-      if(mode==='simulator') return res.json(await simulate(req.body.amount,req.body.scenario,env.TRAINING_SEED))
+      if(mode==='simulator') return res.json(await simulate(req.body.amount,req.body.scenario,env.TEST_PAYMENT_SIGNING_SECRET))
       const reference='TEST-'+randomUUID()
       if(req.body.amount!==300000) return res.sendStatus(400)
       const state={reference,status:'pending',amount:300000,balance:0,credits:0,expires:Date.now()+900000}

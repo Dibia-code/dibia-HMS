@@ -20,3 +20,8 @@ test('refuse a substituted development database even on the staging service',asy
  assert.throws(()=>validateStaging({...env,DATABASE_URL:env.DATABASE_URL.replace(ref,'b'.repeat(20))},ref))
  assert.throws(()=>validateStaging({...env,SUPABASE_URL:'https://other.supabase.co'},ref))
 })
+test('staging payment signatures use a dedicated key',()=>{
+ const source=readFileSync(new URL('./install.js',import.meta.url),'utf8')
+ assert.ok(source.includes('req.body.scenario,env.TEST_PAYMENT_SIGNING_SECRET'))
+ assert.equal(source.includes('req.body.scenario,env.TRAINING_SEED'),false)
+})
