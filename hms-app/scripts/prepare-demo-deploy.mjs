@@ -30,7 +30,8 @@ const redirect = '<script>if (location.pathname === "/") location.replace("/demo
 const indexPath = `${out}/index.html`
 const html = readFileSync(indexPath, 'utf8')
 if (!html.includes(redirect)) {
-  writeFileSync(indexPath, html.replace('<script type="module"', `${redirect}\n    <script type="module"`))
+  if (!html.includes('</head>')) throw new Error('No document head for demo redirect')
+  writeFileSync(indexPath, html.replace('</head>', redirect + '</head>'))
 }
 // The public demo is browser-only: fictional Demo Hospital data stays in each visitor's
 // IndexedDB. Deliberately do NOT copy hms-app/vercel.json, whose /api rewrite points at the
