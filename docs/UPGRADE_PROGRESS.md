@@ -106,3 +106,4 @@ Local demo build had overwritten staff dist, failing the password-form browser a
 - [x] Disposable PostgreSQL 17, Supabase Auth v2.199.0 and actual Node API smoke test passed twice. All 19 synthetic staff accounts signed in and the doctor/cashier permission split held. 12 synthetic patients after reset. Hosted staging still blocked.
 Staging secret separation failed before and 4 config tests passed after. Three independent staging-only values generated privately outside git. No credentials deployed.
 Scribe review extended with simultaneous GPU sizing, Whisper licensing, Nigeria cost sensitivity and explicit unmeasured English and Pidgin scorecards. No recordings, server quote or model binaries available.
+Workflow guide measured in network-isolated 128 MiB, 0.1 CPU container. All 1,800 calls returned approved cards. 900 failed local socket attempts safely fell back. No model accuracy claim.
