@@ -4,11 +4,13 @@ import { createClient } from '@supabase/supabase-js'
 import { createHmac, randomUUID } from 'node:crypto'
 import { query,transaction } from '../src/supabase-store.js'
 import { scheduled } from './identity.js'
+import { validateStaging } from './isolation.js'
 const env = process.env
 if (env.DIBIA_STAGE !== 'staging' || env.RENDER_SERVICE_NAME !== 'dibia-staging-api' ||
-    env.SUPABASE_URL !== 'https://' + env.STAGING_DEV_REF + '.supabase.co' ||
-    !env.DATABASE_URL?.includes(env.STAGING_DEV_REF) || !env.TRAINING_SEED ||
+    !env.TRAINING_SEED ||
     env.DEMO_MODE !== 'false' || env.AI_SCRIBE_ENABLED === 'true') throw Error('Invalid staging configuration')
+
+validateStaging(env)
 
 async function provision() {
   const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {auth:{persistSession:false}}).auth.admin

@@ -10,3 +10,13 @@ test('only staging API, no guest mode and visible test label',()=>{
  assert.match(read('staging-site/package.json'),/VITE_HMS_DEMO_MODE=false/)
  assert.match(read('hms-app/src/main.jsx'),/TEST PAYMENTS/)
 })
+test('refuse a substituted development database even on the staging service',async()=>{
+ const {validateStaging}=await import('./isolation.js')
+ const ref='a'.repeat(20)
+ const env={STAGING_PROJECT_REF:ref,SUPABASE_URL:'https://'+ref+'.supabase.co',
+   DATABASE_URL:'postgresql://postgres.'+ref+'@aws-0-eu-west-2.pooler.supabase.com/postgres'}
+ assert.doesNotThrow(()=>validateStaging(env,ref))
+ assert.throws(()=>validateStaging(env,'b'.repeat(20)))
+ assert.throws(()=>validateStaging({...env,DATABASE_URL:env.DATABASE_URL.replace(ref,'b'.repeat(20))},ref))
+ assert.throws(()=>validateStaging({...env,SUPABASE_URL:'https://other.supabase.co'},ref))
+})

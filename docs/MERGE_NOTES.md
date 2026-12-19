@@ -2,7 +2,7 @@
 
 No main merge or production switch yet. The owner must review main previews and reply “go” first. Disable automatic production promotion for staff, console and API before merging, and verify the hold. Keep the current demo deployment until approved.
 
-CLAUDE.md and AGENTS.md now route development through PRs to main. The target demo uses main with demo mode on. Only London dibia-hms-dev may receive hosted migrations until further instructions. Tests require disposable local databases.
+CLAUDE.md and AGENTS.md now route development through PRs to main. The target demo uses main with demo mode on. Staging requires its own Supabase database, Auth and credentials. Development remains separate and production is out of scope. Tests require disposable local databases.
 
 Staff builds from hms-app and console from console-app. Only the demo-site wrapper enables VITE_HMS_DEMO_MODE=true, prepares a static build and redirects to /demo. Remove the demo project's main deployment exclusion only once automatic promotion is held. Staging needs its own API with demo disabled.
 
