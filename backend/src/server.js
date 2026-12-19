@@ -1,3 +1,4 @@
+import { registerAssistant } from './assistant.js'
 import { fileURLToPath } from 'node:url'
 import { canOversee, oversight } from './oversight.js'
 import 'dotenv/config'
@@ -1002,6 +1003,7 @@ app.patch('/devices/:deviceId', auth, requireRole('facility_admin','ceo_owner','
 }))
 
 registerWardRoutes(app, auth, asyncRoute)
+registerAssistant(app,auth,asyncRoute)
 app.get('/sync/snapshot', auth, asyncRoute(async (req, res) => { let pageState = null; if (req.query.cursor) { try { const cursor = jwt.verify(String(req.query.cursor),JWT_SECRET,{ algorithms:['HS256'],audience:'sync-snapshot' }); if (cursor.tenantId !== req.auth.tenantId || !Number.isSafeInteger(cursor.highWater) || (cursor.after !== null && typeof cursor.after !== 'string')) throw new Error(); pageState = { after: cursor.after, highWater: cursor.highWater } } catch { return apiError(res,'Invalid or expired snapshot cursor. Restart the snapshot.',400) } } const result = await readSupabaseSnapshot({ tenantId:req.auth.tenantId,pageState,pageSize:200,auth:req.auth }); const nextCursor = result.nextState ? jwt.sign({ ...result.nextState,tenantId:req.auth.tenantId,aud:'sync-snapshot' },JWT_SECRET,{ expiresIn:'1h' }) : null; res.json({ records:result.records,nextCursor,deltaCursor:result.deltaCursor }) }))
 app.post('/sync', auth, asyncRoute(async (req, res) => { const ops = Array.isArray(req.body?.ops) ? req.body.ops.slice(0,50) : []; try { res.json(await applySupabaseSync({ tenantId:req.auth.tenantId,actorId:req.auth.sub,ops,allowedEntities,timestamp:now })) } catch (error) { console.error('Supabase sync failed',{ requestId:req.requestId,...errorDiagnostics(error) }); apiError(res,'Sync failed') } }))
 app.post('/products/image', auth, requirePermission('inventory.manage'), express.raw({ type: 'image/jpeg', limit: '2mb' }), asyncRoute(async (req, res) => {

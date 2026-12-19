@@ -101,3 +101,4 @@ Local demo build had overwritten staff dist, failing the password-form browser a
 ## Pre-revenue policy and isolated staging
 - [x] Standing zero-spend rules in AGENTS.md. Supabase Free organization quoted $0/month but rejected project creation at its two-active-project limit. No new database or hosted connection. Existing environments left intact.
 - [x] PR security scans passed on 9a77ddd (GitHub run 50418461159). Independent review and further staff security tests remain open.
+- [x] Assistant routing failed before implementation. Six synthetic tests pass with controlled inputs, local model adapters, HTTP access checks and fallback. No clinical or remote inference enabled.
