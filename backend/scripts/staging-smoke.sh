@@ -35,5 +35,7 @@ for i in {1..15}; do docker exec "$db" wget -Y off -qO /dev/null http://127.0.0.
 sql <<'SQL'
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 SQL
-for file in supabase/migrations/*.sql staging/reset.sql; do sql < "$file"; done
-docker run --rm -e NO_PROXY=127.0.0.1,localhost -e no_proxy=127.0.0.1,localhost --network "container:$db" -e GOTRUE_JWT_SECRET -v "$PWD/src:/app/src:ro" -v "$PWD/staging:/app/staging:ro" -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/node_modules:/app/node_modules:ro" -v "$PWD/package.json:/app/package.json:ro" -v "$tmp/server.crt:/app/certs/supabase-ca.crt:ro" -w /app node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f node scripts/training-flow.js
+for file in supabase/migrations/*.sql; do sql < "$file"; done
+# The ordinary staff API must reject the hosted training tenant. Use a disposable tenant ID here.
+sed "s/dibia_training_v1/isolated_fixture_v1/g" staging/reset.sql | sql
+docker run --rm -e NO_PROXY=127.0.0.1,localhost -e no_proxy=127.0.0.1,localhost --network "container:$db" -e GOTRUE_JWT_SECRET -v "$PWD/src:/app/src:ro" -v "$PWD/staging:/app/staging:ro" -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/node_modules:/app/node_modules:ro" -v "$PWD/package.json:/app/package.json:ro" -e NODE_EXTRA_CA_CERTS=/app/certs/supabase-ca.crt -v "$tmp/server.key:/run/fixture.key:ro" -v "$tmp/server.crt:/app/certs/supabase-ca.crt:ro" -w /app node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f node scripts/training-flow.js

@@ -1,5 +1,7 @@
 // Runs only inside the private test namespace prepared by staging-smoke.sh.
-import { createServer,request } from 'node:http'
+import { request } from 'node:http'
+import { createServer } from 'node:https'
+import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -8,13 +10,14 @@ import pg from 'pg'
 import assert from 'node:assert/strict'
 
 const host='127.0.0.1'
-const endpoint='http://'+host+':4000'
+const endpoint='https://127.0.0.1:8765'
 const pgUrl='postgres://postgres@'+host+':5432/postgres'
 const token=role=>jwt.sign({role},process.env.GOTRUE_JWT_SECRET,{expiresIn:300})
 const db=new pg.Client({connectionString:pgUrl})
 const service=token('service_role')
-const proxy=createServer((req,res)=>{
-  const upstream=request({host,port:9999,path:req.url.replace(/^\/auth\/v1/,''),headers:req.headers,method:req.method},r=>{
+const proxy=createServer({key:readFileSync('/run/fixture.key'),cert:readFileSync(process.env.NODE_EXTRA_CA_CERTS)},(req,res)=>{
+  const port=req.url.startsWith('/auth/v1/')?9999:4000
+  const upstream=request({host,port,path:req.url.replace(/^\/auth\/v1/,''),headers:req.headers,method:req.method},r=>{
     res.writeHead(r.statusCode,r.headers)
     r.pipe(res)
   })
@@ -28,7 +31,7 @@ try {
   proxy.listen(8765,host)
   await once(proxy,'listening')
   server=spawn(process.execPath,['src/server.js'],{stdio:'ignore',env:{
-    DATABASE_URL:pgUrl,SUPABASE_URL:'http://'+host+':8765',SUPABASE_SECRET_KEY:service,
+    DATABASE_URL:pgUrl,SUPABASE_URL:endpoint,NODE_EXTRA_CA_CERTS:process.env.NODE_EXTRA_CA_CERTS,SUPABASE_SECRET_KEY:service,
     SUPABASE_PUBLISHABLE_KEY:token('anon'),DIBIA_ASSISTANT:'guide',NODE_ENV:'test',JWT_SECRET:randomBytes(40).toString('hex')
   }})
   phase='API readiness'
@@ -42,7 +45,7 @@ try {
   for(const {code} of (await db.query("select code from public.roles where code <> 'platform_super_admin'")).rows){
     const email=code+'@staff.example.com'
     const password=randomBytes(28).toString('hex')
-    const result=await fetch('http://127.0.0.1:9999/admin/users',{method:'POST',headers:{Authorization:'Bearer '+service,'Content-Type':'application/json'},
+    const result=await fetch(endpoint+'/auth/v1/admin/users',{method:'POST',headers:{Authorization:'Bearer '+service,'Content-Type':'application/json'},
       body:JSON.stringify({email,password,email_confirm:true,app_metadata:{dibia_sample_role:code}})})
     assert.ok(result.ok)
     accounts.push({identifier:email,password,code})
@@ -56,7 +59,7 @@ try {
     assert.equal(login.status,200)
     const {accessToken,user}=await login.json()
     assert.deepEqual(user.roles,[code])
-    assert.equal(user.hospitalId,'dibia_training_v1')
+    assert.equal(user.hospitalId,'isolated_fixture_v1')
     phase='help'
     const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'}
     const help=await fetch(endpoint+'/assistant/help',{method:'POST',headers,body:JSON.stringify({topic:'sync'})})
@@ -68,7 +71,7 @@ try {
   }
   phase='reseed'
   await db.query('select private.reset_training_hospital()')
-  assert.equal((await db.query("select 1 from public.patients where hospital_id='dibia_training_v1'")).rowCount,12)
+  assert.equal((await db.query("select 1 from public.patients where hospital_id='isolated_fixture_v1'")).rowCount,12)
   console.log('PASS disposable Supabase Auth, 19 staff logins, role checks, 12 synthetic patients and repeat reset')
 } catch {
   console.error('Local integration failed during '+phase)

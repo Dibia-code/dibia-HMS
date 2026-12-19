@@ -111,3 +111,4 @@ Workflow guide measured in network-isolated 128 MiB, 0.1 CPU container. All 1,80
 ## Owner decision after inventory
 - [x] No separate staging project. Keep London development and the staging tenant together. Only dibia-staging-api received the four approved values. Render Free, automatic deploy off. No production change. Original Render service auto-deploys main. No main merge before owner approval.
 - [x] Restrict staging to training accounts. New tenant guard test failed before then passed, 56 backend and staging tests passed. Fixed missing mount in the disposable smoke harness. Supabase Auth, 19 synthetic logins, permissions and reset passed. Hosted deployment check pending.
+Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local integration passed. Hosted staging remains blocked on PostgreSQL 28P01 after URL normalization.
