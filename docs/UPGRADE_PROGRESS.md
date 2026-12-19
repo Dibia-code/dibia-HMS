@@ -105,3 +105,4 @@ Local demo build had overwritten staff dist, failing the password-form browser a
 - [x] Staff assistant behind a separate opt-in UI flag. Failing client test then 64/64 passed. Local Chromium with stub session and API verified Pidgin selection, minimal payload, follow-up outage and usable menu.
 - [x] Disposable PostgreSQL 17, Supabase Auth v2.199.0 and actual Node API smoke test passed twice. All 19 synthetic staff accounts signed in and the doctor/cashier permission split held. 12 synthetic patients after reset. Hosted staging still blocked.
 Staging secret separation failed before and 4 config tests passed after. Three independent staging-only values generated privately outside git. No credentials deployed.
+Scribe review extended with simultaneous GPU sizing, Whisper licensing, Nigeria cost sensitivity and explicit unmeasured English and Pidgin scorecards. No recordings, server quote or model binaries available.
