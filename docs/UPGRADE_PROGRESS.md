@@ -65,3 +65,5 @@
 - [ ] 37. Eye, dental, dialysis, physiotherapy and cancer forms.
 - [ ] 38. In-app help desk and training mode.
 - [ ] 39. Full export of a hospital's own data.
+
+Security configuration added locally. Workflow absent before (exit 1). Scan results, review and test coverage pending.
