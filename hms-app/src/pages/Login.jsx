@@ -197,7 +197,7 @@ export default function Login() {
                 <div className="section-label">Want to look around first?</div>
                 <p>Explore the sample hospital as a guest. Demo data stays in this browser.</p>
               </div>
-              <a className="btn btn-amber" href="/demo">Preview demo</a>
+              <a className="btn btn-amber" href="https://dibia-hms-demo.vercel.app/demo">Preview demo</a>
             </div>}
             {demoMode && <p className="foot"><a href="/login">Return to hospital sign in</a></p>}
         </>

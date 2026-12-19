@@ -126,12 +126,12 @@ export default function LandingPage() {
           <div className="nav-cta">
             {dashboardPath ? (
               <>
-                <a className="btn btn-ghost" href="/demo">Preview demo</a>
+                <a className="btn btn-ghost" href="https://dibia-hms-demo.vercel.app/demo">Preview demo</a>
                 <Link className="btn btn-primary" to={dashboardPath}>Go to dashboard</Link>
               </>
             ) : (
               <>
-                <a className="btn btn-ghost" href="/demo">Preview demo</a>
+                <a className="btn btn-ghost" href="https://dibia-hms-demo.vercel.app/demo">Preview demo</a>
                 <Link className="btn btn-ghost" to="/login">Sign in</Link>
                 <Link className="btn btn-primary" to="/register"><span className="nav-label-full">Register your hospital</span><span className="nav-label-short">Register</span></Link>
               </>
@@ -147,7 +147,7 @@ export default function LandingPage() {
             <h1>Every department, one patient record,<br /><em>even offline.</em></h1>
             <p className="hero-sub">From the front desk to the ward, Dibia connects reception, doctors, nurses, the laboratory, the pharmacy and the cashier. Every action is saved on the device first and syncs on its own when the network returns.</p>
             <div className="hero-actions">
-              <a className="btn btn-ghost" href="/demo">Preview demo</a>
+              <a className="btn btn-ghost" href="https://dibia-hms-demo.vercel.app/demo">Preview demo</a>
               <Link className="btn btn-amber" to="/register">Register your hospital</Link>
               <a className="btn btn-ghost" href="#pipeline">See how a visit flows</a>
             </div>

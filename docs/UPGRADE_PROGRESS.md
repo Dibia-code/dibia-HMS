@@ -4,12 +4,12 @@
 - [ ] PR security scans, review and adversarial tests
 
 ## STAGE 1: JOIN THE DEMO TO MAIN
-- [ ] 1. Find and record the branch the demo link is deployed from.
-- [ ] 2. Compare it with main: commits on each side, what exists on one side only, files that conflict. Include main's own demo.
+- [x] 1. Find and record the branch the demo link is deployed from.
+- [x] 2. Compare it with main: commits on each side, what exists on one side only, files that conflict. Include main's own demo.
 - [ ] 3. Check what deploys automatically when main changes.
-- [ ] 4. Tag both as `before-merge-main` and `before-merge-demo` and push the tags.
-- [ ] 5. Create `integration/demo-into-main` from main and merge the demo into it.
-- [ ] 6. Resolve conflicts one by one. Screens and workflow: prefer the demo. Sign-in, permissions, server, database, payments, syncing: prefer main.
+- [x] 4. Tag both as `before-merge-main` and `before-merge-demo` and push the tags.
+- [x] 5. Create `integration/demo-into-main` from main and merge the demo into it.
+- [x] 6. Resolve conflicts one by one. Screens and workflow: prefer the demo. Sign-in, permissions, server, database, payments, syncing: prefer main.
 - [ ] 7. Add a demo mode setting, OFF by default, and set up the two sites as in "One branch" above.
 - [ ] 8. List every demo module and whether it has a real server and database behind it. The demo keeps data in the browser, so merged screens are not yet real. Save the table and show it to me.
 - [ ] 9. Merge into main, write `docs/MERGE_NOTES.md`, and tell me.
@@ -67,3 +67,9 @@
 - [ ] 39. Full export of a hospital's own data.
 
 Security configuration added locally. Workflow absent before (exit 1). Scan results, review and test coverage pending.
+
+## Stage 1 evidence
+- Vercel production aliases READY. Demo a7933bb on review/clinical-and-cashier-workflows (demo-site). Staff and console 9d49d5e on main (hms-app and console-app). Check Render before cutover.
+- git rev-list --left-right --count returned 0 90. Demo adds 120 files, modifies 64, deletes none. Main already had /demo, DemoGuide and guest roles. Demo extends those with role switching, more clinical and cashier workflows, ward charts, migration files and a separate static wrapper. Both remote before-merge tags verified with git ls-remote.
+- GitHub returned zero open PRs at initial check. Local merge 2a7f0c8 had zero conflicts. The separate diagnostics tip d8d2b74 conflicts in repository.js, demoData.js, DiagnosticsPage.jsx and ClinicalVisit.jsx. Preserve it separately.
+- Two new runtime tests failed before, then 63/63 frontend tests passed. Staff, console and demo builds succeeded. Local Chromium verified live sign-in at /demo?demo=1, guest login, switch, reload and zero demo API requests. Deployment pending owner preview review and explicit go.
