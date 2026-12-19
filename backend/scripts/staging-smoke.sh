@@ -36,4 +36,4 @@ sql <<'SQL'
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 SQL
 for file in supabase/migrations/*.sql staging/reset.sql; do sql < "$file"; done
-docker run --rm -e NO_PROXY=127.0.0.1,localhost -e no_proxy=127.0.0.1,localhost --network "container:$db" -e GOTRUE_JWT_SECRET -v "$PWD/src:/app/src:ro" -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/node_modules:/app/node_modules:ro" -v "$PWD/package.json:/app/package.json:ro" -v "$tmp/server.crt:/app/certs/supabase-ca.crt:ro" -w /app node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f node scripts/training-flow.js
+docker run --rm -e NO_PROXY=127.0.0.1,localhost -e no_proxy=127.0.0.1,localhost --network "container:$db" -e GOTRUE_JWT_SECRET -v "$PWD/src:/app/src:ro" -v "$PWD/staging:/app/staging:ro" -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/node_modules:/app/node_modules:ro" -v "$PWD/package.json:/app/package.json:ro" -v "$tmp/server.crt:/app/certs/supabase-ca.crt:ro" -w /app node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f node scripts/training-flow.js

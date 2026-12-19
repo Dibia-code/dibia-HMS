@@ -1,3 +1,4 @@
+import { isTrainingUser, trainingPath } from '../staging/isolation.js'
 import { registerAssistant } from './assistant.js'
 import { fileURLToPath } from 'node:url'
 import { canOversee, oversight } from './oversight.js'
@@ -69,6 +70,11 @@ app.use(express.json({ limit: '256kb', strict: true, verify(req,_res,buf) {
   if (training && req.path === '/staging/webhook') req.rawBody = buf
 } }))
 app.use(cookieParser())
+if (training) app.use((req,res,next)=>{
+  if (!trainingPath(req.path)) return res.sendStatus(403)
+  if (/^\/auth\/login\/?$/i.test(req.path) && !/^[a-z_]+@staff\.example\.com$/i.test(String(req.body?.identifier || ''))) return res.sendStatus(403)
+  next()
+})
 app.use((req, res, next) => {
   if (!['POST','PATCH','PUT','DELETE'].includes(req.method)) return next()
   const origin = req.get('origin')
@@ -125,6 +131,7 @@ async function verifyDeviceAccess(tenantId, authUserId, deviceKey) {
 async function hospitalAccount(accessToken, deviceKey = '') {
   const authUser = await verifySupabaseAccessToken(accessToken)
   const profile = await getProfile(authUser.uid)
+  if (training && !isTrainingUser(profile)) throw new Error('Training accounts only')
   if (!profile || profile.active === false || !profile.tenantId) throw new Error('Hospital account profile not found')
   const tenant = await getTenant(profile.tenantId)
   if (!tenant) throw new Error('Hospital tenant not found')
@@ -443,6 +450,7 @@ app.post('/auth/refresh', asyncRoute(async (req, res) => {
   if (!refreshed) return apiError(res, 'Refresh session expired', 401)
   try {
     const profile = await getProfile(refreshed.user.uid)
+    if (training && !isTrainingUser(profile)) throw new Error('Training accounts only')
     if (profile?.roles?.includes('platform_super_admin')) return res.json(await sendPlatformSession(res, refreshed.accessToken, refreshed.refreshToken))
     return res.json(await sendHospitalSession(res, refreshed.accessToken, refreshed.refreshToken, String(req.get('x-dibia-device-key') || '')))
   } catch { clearCookie(res, 'dibia_refresh'); return apiError(res, 'Refresh session expired', 401) }

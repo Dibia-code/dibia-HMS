@@ -1,4 +1,4 @@
--- Install only in the dedicated staging project or an isolated local fixture. No auth identities or other tenants are reset.
+-- Install only in the authorized London training tenant or an isolated local fixture. No auth identities or other tenants are reset.
 create or replace function private.reset_training_hospital() returns void
 language plpgsql security invoker set search_path = '' as $$
 declare

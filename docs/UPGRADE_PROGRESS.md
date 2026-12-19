@@ -6,7 +6,7 @@
 ## STAGE 1: JOIN THE DEMO TO MAIN
 - [x] 1. Find and record the branch the demo link is deployed from.
 - [x] 2. Compare it with main: commits on each side, what exists on one side only, files that conflict. Include main's own demo.
-- [ ] 3. Check what deploys automatically when main changes.
+- [x] 3. Check what deploys automatically when main changes.
 - [x] 4. Tag both as `before-merge-main` and `before-merge-demo` and push the tags.
 - [x] 5. Create `integration/demo-into-main` from main and merge the demo into it.
 - [x] 6. Resolve conflicts one by one. Screens and workflow: prefer the demo. Sign-in, permissions, server, database, payments, syncing: prefer main.
@@ -107,3 +107,7 @@ Local demo build had overwritten staff dist, failing the password-form browser a
 Staging secret separation failed before and 4 config tests passed after. Three independent staging-only values generated privately outside git. No credentials deployed.
 Scribe review extended with simultaneous GPU sizing, Whisper licensing, Nigeria cost sensitivity and explicit unmeasured English and Pidgin scorecards. No recordings, server quote or model binaries available.
 Workflow guide measured in network-isolated 128 MiB, 0.1 CPU container. All 1,800 calls returned approved cards. 900 failed local socket attempts safely fell back. No model accuracy claim.
+
+## Owner decision after inventory
+- [x] No separate staging project. Keep London development and the staging tenant together. Only dibia-staging-api received the four approved values. Render Free, automatic deploy off. No production change. Original Render service auto-deploys main. No main merge before owner approval.
+- [x] Restrict staging to training accounts. New tenant guard test failed before then passed, 56 backend and staging tests passed. Fixed missing mount in the disposable smoke harness. Supabase Auth, 19 synthetic logins, permissions and reset passed. Hosted deployment check pending.
