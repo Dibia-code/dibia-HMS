@@ -94,3 +94,4 @@ Tenant regression tests cover all 19 staff roles. 18 initially failed, then 45/4
 Semgrep transfer TLS regression failed once then passed after requiring the repository CA. No import run.
 Clean installs and staff, console and demo builds passed after dependency updates. Frontend 63/63 and isolated backend 46/46. Workbox glob override pinned at 15.0.8 for OSV findings in glob 11 and minimatch 10. Demo redirect found in generated HTML.
 Owner superseded London development staging. Provision a separate staging project only at zero cost, pending Supabase organization selection. Development credentials never placed on Render. Added startup guard against URL substitution, 1 failing test before and 3 passing after.
+OSV second pass required router 7.18.8 and compatible build package updates. Both React builds and guest role browser check passed. 63 frontend tests and 48 isolated backend tests passed.
