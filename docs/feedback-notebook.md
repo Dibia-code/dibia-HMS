@@ -44,3 +44,10 @@ The default Markdown export includes outstanding issues, including reopened and 
 ## Limitations
 
 The notebook uses browser local storage for unsent notes and does not synchronise those notes across devices. Only sent reports and messages are stored in Supabase. The Console is a review inbox, not an automated development tracker: a human must add status updates and builds. Cross-hospital access is limited to messages explicitly sent to a selected recipient; reports remain private to their own hospital and the platform Console.
+
+## Cashier demo queue
+
+1. Pending bank transfer or POS payment. Save the reference, check that the bill remains open, and later verify the same entry before issuing a receipt.
+2. Owner sets payment routing. Demonstrate one central cashier for every department, then department-level collection where the facility has multiple tills. Start with a per-branch default and show how Pharmacy follows it.
+3. Pharmacy-to-cashier handoff. Send a pharmacy charge to the central cashier queue, with Pharmacy and the patient or order reference visible. Cover prescription billing and a separate walk-in pharmacy order. Show the payment status returning to Pharmacy and leave stock movements and dispensing with Pharmacy.
+4. Duplicate collections and refunds, then offline recovery and shift reconciliation.

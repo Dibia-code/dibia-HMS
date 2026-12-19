@@ -30,7 +30,7 @@ Audit scope: the existing HMS frontend, local repository, backend policy, Supaba
 | Accountant | Finance | Billing visibility, HMO receivables, expenses, reports and audit review | Subscription/module activation and clinical operations |
 | Doctor | Clinical / GOPD | Assigned patient worklist, consultation/clinical notes, prescriptions, laboratory requests/results, doctor chat and leave requests | Reception registration, cash collection, stock mutation and Admin |
 | Nurse | Clinical / Care | Assigned patient worklist, triage/vitals, care notes, queue coordination and leave requests | Prescribing, cash collection, stock mutation and Admin |
-| Laboratory Technician | Laboratory | Test worklist, sample status, result entry/verification and return of results to the requesting doctor | Prescribing, dispensing, cash collection and Admin |
+| Laboratory Scientist | Laboratory | Test worklist, sample status, result entry/verification and return of results to the requesting doctor | Prescribing, dispensing, cash collection and Admin |
 | Patient (future portal role) | Patient Portal | Own appointments, results, prescriptions, bills and messages only | Any staff or tenant administration capability |
 
 ## Findings and corrections
@@ -57,5 +57,5 @@ Audit scope: the existing HMS frontend, local repository, backend policy, Supaba
 - Dispenser can dispense and record a return, but cannot receive stock, adjust batches, purchase or sell OTC.
 - Only Hospital Admin/CEO/approved platform administration can activate tenant modules or assign administrator permissions.
 - Doctor can follow a patient from assigned worklist through consultation → prescription/lab request → result review → patient dispatch, with every transition audited.
-- Laboratory Technician can only see assigned laboratory work, enter/verify results and return them to the requesting clinician.
+- Laboratory Scientist can only see assigned laboratory work, enter/verify results and return them to the requesting clinician.
 - Patient portal records are tenant-scoped and limited to the patient identity.

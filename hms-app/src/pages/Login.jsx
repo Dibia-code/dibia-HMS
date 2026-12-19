@@ -8,7 +8,7 @@ import LegalFooter from '@/components/LegalFooter'
 import { apiBase } from '@/lib/apiBase'
 import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import DemoGuide from '@/features/demo/DemoGuide'
-import { DEMO_ROLES } from '@/features/demo/demoData'
+import { DEMO_ROLES, lastDemoRole, rememberDemoRole } from '@/features/demo/demoData'
 const backendAuthEnabled = hmsBackendAuthEnabled
 
 export default function Login() {
@@ -27,7 +27,7 @@ export default function Login() {
   const [resetError, setResetError] = useState('')
   const [resetNotice, setResetNotice] = useState('')
   const [resetBusy, setResetBusy] = useState(false)
-  const [demoRoleId, setDemoRoleId] = useState(DEMO_ROLES[0].id)
+  const [demoRoleId, setDemoRoleId] = useState(lastDemoRole)
   const hospital = (() => {
     try { return JSON.parse(localStorage.getItem('dibia.hospital') || localStorage.getItem('dibia.facility') || 'null') } catch { return null }
   })()
@@ -84,7 +84,10 @@ export default function Login() {
     setError('')
     try {
       const session = await loginDemoAccount(staffId)
-      toast.success(`Welcome to the demo, ${session.name.split(' ')[0]}`)
+      rememberDemoRole(staffId)
+      // "Dr. Okafor", not "Dr.": keep the surname when the name starts with a title.
+      const [first, second] = session.name.split(' ')
+      toast.success(`Welcome to the demo, ${/^(dr|mr|mrs|ms|prof|nurse|pharm)\.?$/i.test(first) && second ? `${first} ${second}` : first}`)
       const destination = route || landingPath(permissionsFor(session.roles))
       navigate(`/${session.hospitalSlug}/${destination}`, { replace: true })
     } catch (err) {
@@ -159,7 +162,7 @@ export default function Login() {
               <p className="demo-password-note">No password is needed for this browser-only guest preview.</p>
               <p className="demo-role-description">{DEMO_ROLES.find((role) => role.id === demoRoleId)?.note}</p>
               <div className="demo-login-actions">
-                <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
+                <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId, DEMO_ROLES.find((role) => role.id === demoRoleId)?.route)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
                 <DemoGuide autoOpen={new URLSearchParams(location.search).get('guide') === '1'} />
               </div>
             </section>}

@@ -178,6 +178,7 @@ export class SyncEngine {
 
       while (queue.length && tenantId) {
         const eligible = queue.filter((entry) => {
+          if (entry.entity === 'payments' && entry.status === 'rejected') return false
           const payload = entry.payload || {}
           if (payload.hospitalId === tenantId || entry.tenantId === tenantId) return true
           if (entry.entity === 'hospitals' && entry.recordId === tenantId) return true
@@ -201,18 +202,27 @@ export class SyncEngine {
 
         const ackedSet = new Set(acked)
         const seqBySameOp = new Map(batch.map((e) => [e.opId, e.seq]))
-        const delTx = db.transaction('outbox', 'readwrite')
+        const delTx = db.transaction(['outbox', 'payments'], 'readwrite')
         for (const opId of ackedSet) {
           const seq = seqBySameOp.get(opId)
           if (seq != null) await delTx.objectStore('outbox').delete(seq)
         }
+        const paymentRejections = rejected.filter((item) => item.retryable === false && batch.some((entry) => entry.opId === item.opId && entry.entity === 'payments'))
+        for (const item of paymentRejections) {
+          const entry = batch.find((operation) => operation.opId === item.opId)
+          await delTx.objectStore('outbox').put({ ...entry, status: 'rejected', error: item.message })
+          const payment = await delTx.objectStore('payments').get(entry.recordId)
+          if (payment) await delTx.objectStore('payments').put({ ...payment, syncConflict: true })
+        }
         await delTx.done
+        if (paymentRejections.length) dataBus.dispatchEvent(new CustomEvent('change', { detail: { entities: ['payments'] } }))
 
-        queue = queue.filter((entry) => !ackedSet.has(entry.opId))
+        queue = queue.filter((entry) => !ackedSet.has(entry.opId) && !paymentRejections.some((item) => item.opId === entry.opId))
         await this.refreshPending()
         this._emit()
-        if (rejected.length) {
-          const reason = rejected[0]?.message || 'The server rejected a local change'
+        const remainingRejection = rejected.find((item) => !paymentRejections.includes(item))
+        if (remainingRejection) {
+          const reason = remainingRejection.message || 'The server rejected a local change'
           throw new Error(`Sync needs attention: ${reason}`)
         }
       }

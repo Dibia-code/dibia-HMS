@@ -7,7 +7,9 @@ export const MODULES = {
   pharmacy: { label: 'Pharmacy', accent: 'var(--mod-pharmacy)' },
   admin: { label: 'Admin', accent: 'var(--mod-admin)' },
   workstation: { label: 'Workstation', accent: 'var(--muted-4)' },
-  clinical: { label: 'Clinical', accent: 'var(--mod-reception)' },
+  doctor: { label: 'Doctors', accent: 'var(--mod-doctor)' },
+  nursing: { label: 'Nursing', accent: 'var(--mod-nursing)' },
+  laboratory: { label: 'Laboratory', accent: 'var(--mod-lab)' },
 }
 
 export const NAV = [
@@ -24,10 +26,28 @@ export const NAV = [
     ],
   },
   {
-    module: 'clinical',
-    label: 'Clinical',
+    module: 'doctor',
+    label: 'Doctors',
     items: [
-      { to: 'doctor', label: 'Doctor workspace', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE },
+      { to: 'doctor', label: 'Consultations', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, bottom: true },
+      { to: 'ward-rounds', label: 'Ward rounds', icon: 'activity', perm: PERM.CLINICAL_WORKSPACE, wardRoles: ['doctor'] },
+      { to: 'theatre', label: 'Surgery', icon: 'activity', perm: [PERM.CLINICAL_WORKSPACE, PERM.BILLING_COLLECT] },
+    ],
+  },
+  {
+    module: 'nursing',
+    label: 'Nursing',
+    items: [
+      { to: 'nursing', label: 'Triage and ward', icon: 'queue', perm: [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], wardRoles: ['nurse', 'facility_admin', 'ceo_owner', 'super_admin'], bottom: true },
+      { to: 'ward-settings', label: 'Ward settings', icon: 'settings', perm: [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW] },
+    ],
+  },
+  {
+    module: 'laboratory',
+    label: 'Laboratory',
+    items: [
+      { to: 'diagnostics', label: 'Lab worklist', icon: 'activity', perm: PERM.DASHBOARD_VIEW, bottom: true },
+      { to: 'laboratory', label: 'Quick lab notes', icon: 'activity', perm: PERM.QUEUE_VIEW, demoRole: 'laboratory_technician' },
     ],
   },
   {
@@ -36,7 +56,6 @@ export const NAV = [
     items: [
       { to: 'cashier', label: 'New payment', icon: 'payment', perm: PERM.BILLING_COLLECT, bottom: true },
       { to: 'bills', label: 'Bills and receipts', icon: 'receipt', perm: PERM.BILLING_VIEW, bottom: true },
-      { to: 'report', label: 'Close shift', icon: 'report', perm: PERM.REPORT_SUBMIT },
     ],
   },
   {
@@ -52,6 +71,11 @@ export const NAV = [
       { to: 'stocktaking', label: 'Stocktaking', icon: 'stocktaking', perm: [PERM.STOCKTAKING_MANAGE, PERM.STOCKTAKING_APPROVE] },
       { to: 'warehouse', label: 'Warehouse', icon: 'warehouse', perm: PERM.WAREHOUSE_MANAGE },
     ],
+  },
+  {
+    module: 'workstation',
+    label: 'Shift',
+    items: [{ to: 'report', label: 'Close shift', icon: 'report', perm: PERM.REPORT_SUBMIT }],
   },
   {
     module: 'admin',
@@ -83,7 +107,7 @@ ROUTE_MODULE.set('home', 'pharmacy')
 
 export function moduleForRoute(segment, can) {
   if (segment === 'dashboard' || !segment) {
-    if (can(PERM.DASHBOARD_ADMIN)) return 'admin'
+    if (can(PERM.DASHBOARD_ADMIN) || can(PERM.OPERATIONS_REVIEW)) return 'admin'
     if (can(PERM.PATIENTS_MANAGE)) return 'reception'
     if (can(PERM.BILLING_COLLECT)) return 'cashier'
     return 'pharmacy'
@@ -92,17 +116,24 @@ export function moduleForRoute(segment, can) {
 }
 
 const ITEM_MODULE = {
-  reception: 'reception', queue: 'queue', cashier: 'cashier', bills: 'cashier',
+  doctor: 'emr', 'ward-rounds': 'inpatient', nursing: 'inpatient', laboratory: 'laboratory', reception: 'reception', queue: 'queue', cashier: 'cashier', bills: 'cashier',
   dispensing: 'pharmacy', pos: 'pharmacy', inventory: 'inventory', purchasing: 'inventory',
   stocktaking: 'inventory', warehouse: 'inventory', refund: 'pharmacy', customers: 'inventory',
   hmo: 'billing', expenses: 'billing', reports: 'reports',
 }
 
-export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = []) {
+export function visibleNav(can, moduleCodes, backendEnabled = false, pharmacyCollectPayments = true, roles = [], hospitalId) {
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   const moduleGating = (backendEnabled || Array.isArray(moduleCodes)) && !(backendEnabled && !navigator.onLine)
   return NAV.map((s) => ({ ...s, items: s.items.filter((it) => {
+    if (it.wardRoles && !roles.some((role) => it.wardRoles.includes(role)) &&
+        !(it.to === 'nursing' && can(PERM.WARD_SUPPORT))) return false
+    if (it.demoRole && (hospitalId !== 'hosp_demo' || !roles.includes(it.demoRole))) return false
+    if (it.to === 'diagnostics' && (hospitalId !== 'hosp_demo' || !roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role)))) return false
+    if (it.to === 'doctor' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('doctor')) return false
+    if (it.to === 'ward-settings' && !can(PERM.SETTINGS_MANAGE) && !roles.includes('nurse')) return false
     if (!can(it.perm)) return false
+    if (it.to === 'cashier' && !can(PERM.BILLING_VIEW)) return false
     if (!pharmacyCollectPayments && !can(PERM.SETTINGS_MANAGE) && pharmacyStaff && ['pos', 'refund', 'cashier'].includes(it.to)) return false
     const required = ITEM_MODULE[it.to]
     return !moduleGating || !required || moduleCodes?.includes(required)

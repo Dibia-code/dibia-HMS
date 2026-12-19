@@ -1,5 +1,6 @@
 import { openDB } from 'idb'
 import { DB_NAME, DB_VERSION, STORES } from './schema'
+import { withTaxClass } from '@/lib/tax'
 
 let dbPromise = null
 
@@ -81,6 +82,19 @@ export function getDB() {
               store.deleteIndex(idx.name)
               store.createIndex(idx.name, idx.keyPath, { unique: !!idx.unique })
             }
+          }
+        }
+
+        if (oldVersion >= 1 && oldVersion < 9) {
+          // VAT tax classes (NTA 2025): give every cached price-list item a class.
+          // The server has the same migration (backend/supabase/migrations/*_vat_tax_classes.sql).
+          const products = transaction.objectStore('products')
+          const cursorRequest = products.openCursor()
+          cursorRequest.onsuccess = () => {
+            const cursor = cursorRequest.result
+            if (!cursor) return
+            if (!cursor.value.taxClass) cursor.update(withTaxClass(cursor.value))
+            cursor.continue()
           }
         }
       },

@@ -105,16 +105,31 @@
 .queue-group .section-label { margin-top: 24px; }
 .queue-card {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+  align-items: start;
   margin-bottom: 8px;
   padding: 12px 16px;
 }
+
+.q-main { grid-column: 1; grid-row: 1; }
 .q-name { font-weight: 600; font-size: 15px; }
-.q-chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.q-actions { display: flex; gap: 8px; align-items: center; }
-.q-actions .select, .q-route .select { min-height: 44px; }
+.q-main, .q-route { overflow-wrap: anywhere; }
+.q-route { grid-column: 1 / -1; }
+.q-route:empty { display: none; }
+.q-edit-assignment { grid-column: 2; grid-row: 1; justify-self: end; }
+.q-chips, .q-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.q-chips:empty { display: none; }
+.q-actions > .select {
+  width: min(100%, 11rem);
+  min-height: 44px;
+}
 
 .cashier-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .pay-card { position: sticky; top: calc(var(--header-h) + 24px); }
@@ -179,8 +194,6 @@
 @media (max-width: 900px) {
   .cashier-grid { grid-template-columns: 1fr; }
   .pay-card { position: static; }
-  .queue-card { grid-template-columns: 1fr; gap: 10px; }
-  .q-actions { flex-wrap: wrap; }
   .summary { grid-template-columns: 1fr; }
 }
 
@@ -265,6 +278,9 @@
 .module-tone-cashier { --module-accent: var(--mod-cashier); }
 .module-tone-pharmacy { --module-accent: var(--mod-pharmacy); }
 .module-tone-admin { --module-accent: var(--mod-admin); }
+.module-tone-doctor { --module-accent: var(--mod-doctor); }
+.module-tone-nursing { --module-accent: var(--mod-nursing); }
+.module-tone-laboratory { --module-accent: var(--mod-lab); }
 .module-directory-title { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .module-directory-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--module-accent) 14%, transparent); color: var(--module-accent); flex: none; }
 .module-directory-title h2 { margin: 0; font-size: 16px; }
@@ -322,3 +338,11 @@
   background: var(--surface-elevated); color: var(--slate); border: 2px solid var(--hairline);
   border-radius: var(--r-btn); padding: 8px 12px; font-size: 13px; box-shadow: var(--shadow-pop);
 }
+.approval-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.approval-check input { margin-top: 3px; flex: none; }
+.approval-reason { margin-top: 8px; width: 100%; }
+
+/* Queue: the status moves by itself; this line says why. */
+.q-auto { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 13px; color: var(--muted-1); }
+.q-auto-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); flex: none; }
+.q-override { font-size: 13px; color: var(--muted-2); }

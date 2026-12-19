@@ -1,0 +1,9 @@
+{
+  "name": "dibia-hms-demo-site",
+  "private": true,
+  "description": "Build wrapper for the public browser-only demo at dibia-hms-demo.vercel.app. See README.md.",
+  "scripts": {
+    "build": "npm ci --prefix ../hms-app && npm run build --prefix ../hms-app && node ../hms-app/scripts/prepare-demo-deploy.mjs --out ../demo-site/dist"
+  },
+  "engines": { "node": "22.x" }
+}

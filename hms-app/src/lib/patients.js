@@ -89,3 +89,11 @@ export function ageFrom(dob, fallbackAge) {
   if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age -= 1
   return age
 }
+
+// Reception identity check: the patient says their date of birth and it is
+// compared with the record. The stored date is never shown.
+export function dobMatches(stored, entered) {
+  const a = String(stored || '').slice(0, 10)
+  const b = String(entered || '').slice(0, 10)
+  return Boolean(a && b && a === b)
+}

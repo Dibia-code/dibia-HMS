@@ -1,0 +1,63 @@
+# Patient app: what it must show (requirements collected so far)
+
+There is **no patient app yet**. `ROLE-MODULE-AUDIT.md` lists a future *Patient Portal* role. This file collects everything decided while building the staff app that has to show up on the patient side, so whoever builds it (person or AI) does not miss it. Add to it whenever a staff feature has a patient-facing side.
+
+Read `CLAUDE.md` first (stack, data layer, data-sharing rule).
+
+## Non-negotiable rules
+
+- **Data-sharing rule** (`hms-app/src/lib/consultationRecord.js`, tests in `hms-app/tests/consultationRecord.test.js`): history of presenting complaint (HPC) and treatment plan stay **private to the facility**. Anything that leaves the facility (patient app, cross-facility summary, FHIR export, referral) goes through `crossFacilitySummary(note)`, not raw notes.
+- **#21 decision (owner, Dec 2026)**: the cross-facility / patient summary may also carry **charts (vitals and observations)** and **current medicines** for chronic care. HPC and plan still private. Hospitals agree to this in the terms of service.
+- A patient sees **only their own** records (tenant-scoped, patient identity only). Parents/guardians see a child's record through an explicit link (to be designed; not built).
+- Identity checks never display the date of birth (`dobMatches` in reception). Apply the same idea: the app should not reveal identifiers to someone who has not proven who they are.
+- Tribe and religion are only recorded when the hospital turns on *Record tribe and religion*; never show or export them by default.
+- Every staff opening of a record is logged (`useRecordView`, *Access history*). The patient should be able to see **who viewed or changed their record and when** (from `audit_log`, staff names and roles; no internal notes).
+
+## What the patient should see (from staff features already built)
+
+| Area | Staff feature (where) | Patient side |
+| --- | --- | --- |
+| Allergies, blood group, genotype, past operations | Patient record (`features/reception/PatientRecord.jsx`) | Read-only summary; ask the patient to confirm or report changes (staff verify before it changes the record) |
+| Vitals / observations | TPR chart, NEWS2 (`features/ward/NursingProcess.jsx`, `lib/vitalsChart.js`) | Simple trend of their own readings (BP, weight, sugar for chronic care). **No NEWS2 or alarm wording** to patients; show plain values and the date. Reuse `interpretVitals` only with patient-safe wording |
+| Current medicines | Prescriptions, ward orders, home medicines (`lib/activeMedicines.js`) | List of current medicines with dose and frequency, refill reminders; interaction/allergy alerts stay staff-side |
+| Lab results | Diagnostics (`features/diagnostics/`, `lib/labForms.js`), result media | Released results only (after the lab scientist releases them), with reference ranges and H/L flags; the doctor may choose to hold a result until it is discussed |
+| Bills and receipts | Cashier (`lib/billing.js`, `lib/tax.js`) | Bills, payments, receipts with VAT breakdown (zero-rated medical items), outstanding balance, HMO cover |
+| Visits and next steps | Queue status (`lib/visitFlow.js` `statusNote`) | Where they are now ("At cashier", "Pending discharge") and what happens next, in plain words |
+| Growth (children) | WHO growth charts (`features/growth/GrowthPanel.jsx`, `lib/growth.js`) | Parents see the weight and height charts with the WHO curves and a plain reading ("growing along her curve" / "please come back for review"). Use the same WHO data; no z-scores unless asked |
+| Pregnancy and labour | Partograph (`PartographChart`) | Not a live view in labour. Afterwards: delivery summary (date, mode, baby's weight). Antenatal visit records, when built |
+| Surgery | Theatre (`features/theatre/`, `lib/surgery.js`) | Booking date, pre-op instructions (fasting), discharge instructions; not the op note itself unless the doctor shares it |
+| AI features | Doctor-paid AI scribe (`backend/src/ai-scribe.js`, not wired yet) | Patients must be told when an AI tool was used on their record (consent wording). Never send identifiers to the AI (`maskIdentifiers`) |
+
+## Lab results: who releases them to the patient (owner decision, 16 Dec 2026)
+
+The system has to fit how Nigerian facilities actually work: many labs hand results straight to the patient (for example a quick screen before blood donation), while in hospitals the doctor often wants to see a result first.
+
+- **Routine results go to the patient as soon as the lab releases them**: e.g. malaria parasite/RDT, Widal (typhoid), FBC/PCV, urinalysis, blood sugar, blood group, stool microscopy. Each facility can edit this list.
+- **Sensitive results need counselling first**: e.g. HIV, hepatitis B/C, VDRL/syphilis, histology/cytology, tumour markers, genetic tests. Each facility can edit this list.
+  - **Requested by a doctor at the facility**: withheld from the patient. The doctor gets a notification when it is ready and chooses **Send to patient** or **Call patient back for counselling** (then sends after counselling).
+  - **Lab walk-in or outside referral (no doctor here)**: the lab scientist gets a **Send to patient** button that first asks them to counsel the patient. They can confirm counselling was done or skip it with a reason. Both are recorded in the audit log.
+- **Critical values** (e.g. very high potassium, very low haemoglobin): the requesting doctor (or the lab's duty contact) is alerted urgently whatever the release rule.
+- Every release (automatic or manual), hold and counselling step is audit-logged with who and when.
+- Links to the staff side: lab release is `repo.updateDiagnostic` / Diagnostics worklist (`features/diagnostics/`); walk-ins are `repo.registerLabWalkIn`. Not built yet.
+
+## Next action, always (owner decision, 16 Dec 2026)
+
+Every patient screen ends with **what to do next**, in plain words, so the patient is never left wondering:
+- Where to go now (cashier, pharmacy, lab, ward, home) and why (the same facts as the queue `statusNote`).
+- Medicines to collect: where, and the price where known; if out of stock at this facility, which nearby facility has it and at what price (needs a pharmacy network; later).
+- Tests or referrals: which facility can do it and the price where known.
+- Reminders once they have it: medicine times and refills, follow-up appointments, a child's next weigh-in or immunisation.
+- **Later, noted so it is not forgotten: home delivery of medicines** (ordered from the app to the patient's address). Needs agreements with pharmacies/facilities and delivery partners; do not build until those exist.
+
+## Design notes for the patient app
+
+- Offline-first like the staff app (patients in Nigeria often have patchy data); low-end Android first; works at 360px.
+- Plain English first; plan for Pidgin, Igbo, Yoruba and Hausa.
+- Charts for patients show the **answer first** (value, date, a plain sentence), graph second, the same as the staff charts.
+- Don't show staff-only alarms (NEWS2 escalation, partograph action line, interaction overrides). Those are for clinicians.
+- Notifications: results ready, bill ready, medicine refill, appointment, child's next weigh-in or immunisation.
+
+## Open questions for the owner
+
+- Guardian access for children and for adults who need a carer.
+- Whether the patient can download or share their summary with another facility themselves.

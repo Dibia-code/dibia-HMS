@@ -12,7 +12,7 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
   const { config } = useHospital()
   const backendEnabled = hmsBackendAuthEnabled()
   const slug = user?.hospitalSlug
-  const sections = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [])
+  const sections = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [], user?.hospitalId)
   const roles = (user?.roles || []).map(roleLabel).join(', ')
 
   return (
@@ -33,7 +33,7 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
 
       <nav aria-label="Main">
         {sections.map((section) => (
-          <div key={section.module} style={{ '--module-accent': MODULES[section.module].accent }}>
+          <div key={`${section.module}-${section.label}`} style={{ '--module-accent': MODULES[section.module].accent }}>
             {section.label && <div className="sb-section">{section.label}</div>}
             {section.items.map((item) => (
               <NavLink

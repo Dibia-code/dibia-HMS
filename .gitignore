@@ -31,3 +31,4 @@ Thumbs.db
 *.ntvs*
 *.njsproj
 *.sln
+demo-site/dist/

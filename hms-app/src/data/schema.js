@@ -5,7 +5,7 @@
 // the router. Bump DB_VERSION and add an upgrade branch in db.js when changing.
 
 export const DB_NAME = 'dibia'
-export const DB_VERSION = 6
+export const DB_VERSION = 10
 
 // name → { keyPath, autoIncrement?, indexes: [{ name, keyPath, unique? }] }
 export const STORES = {
@@ -173,6 +173,39 @@ export const STORES = {
       { name: 'by_branch', keyPath: 'branchId' },
       { name: 'by_visit', keyPath: 'visitId' },
     ],
+  },
+
+  // Theatre cases (Demo Hospital, browser-only for now). lib/surgery.js.
+  surgeries: {
+    keyPath: 'id',
+    indexes: [
+      { name: 'by_hospital', keyPath: 'hospitalId' },
+      { name: 'by_branch', keyPath: 'branchId' },
+      { name: 'by_patient', keyPath: 'patientId' },
+    ],
+  },
+  diagnostic_orders: {
+    keyPath: 'id',
+    indexes: [
+      { name: 'by_hospital', keyPath: 'hospitalId' },
+      { name: 'by_branch', keyPath: 'branchId' },
+    ],
+  },
+  // Photos and videos a lab scientist attaches to a result (Demo Hospital,
+  // browser-only Blobs). orderId is a visit.clinical.orders id or a
+  // diagnostic_orders id.
+  result_media: {
+    keyPath: 'id',
+    indexes: [
+      { name: 'by_hospital', keyPath: 'hospitalId' },
+      { name: 'by_branch', keyPath: 'branchId' },
+      { name: 'by_visit', keyPath: 'visitId' },
+      { name: 'by_order', keyPath: 'orderId' },
+    ],
+  },
+  diagnostic_services: {
+    keyPath: 'id',
+    indexes: [{ name: 'by_hospital', keyPath: 'hospitalId' }],
   },
 
   // --- infrastructure stores (not tenant domain data) ---

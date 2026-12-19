@@ -40,8 +40,19 @@ export function routingDepartments(config) {
   const extra = [
     { id: 'builtin_lab_route', name: 'Laboratory', fee: 0 },
     { id: 'builtin_pharmacy_route', name: 'Pharmacy', fee: 0 },
-  ].filter((department) => !names.has(department.name.toLowerCase()))
+  ].filter((department) => !names.has(department.name.toLowerCase()) && config?.directWalkIns !== false)
   return [...configured, ...extra]
+}
+
+// Reception can send a walk-in straight to the lab or pharmacy, without a
+// doctor, when the admin allows it (Settings → Hospital). Returns 'lab',
+// 'pharmacy' or null for an ordinary clinic department.
+export function walkInService(department, config) {
+  if (!department || config?.directWalkIns === false) return null
+  const name = String(department.name || '').trim().toLowerCase()
+  if (department.id === 'builtin_lab_route' || name === 'laboratory' || name === 'lab') return 'lab'
+  if (department.id === 'builtin_pharmacy_route' || name === 'pharmacy') return 'pharmacy'
+  return null
 }
 
 export function hospitalConfig(hospital, remoteSettings = null) {
@@ -54,6 +65,12 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     notifyLowStock: source.notifyLowStock ?? base.notifyLowStock,
     pharmacyCollectPayments: source.pharmacyCollectPayments ?? base.pharmacyCollectPayments,
     doctorTeamLink: source.doctorTeamLink || '',
+    wards: Array.isArray(source.wards) ? source.wards : [],
+    wardCover: source.wardCover === 'no_rn' ? 'no_rn' : 'rn_only',
+    labourChart: source.labourChart === 'lcg' ? 'lcg' : 'who',
+    directWalkIns: source.directWalkIns ?? true,
+    // Tribe and religion are sensitive personal data (NDPA 2023). Off unless the hospital needs them.
+    sensitiveDemographics: source.sensitiveDemographics ?? false,
     paymentMethods: { ...base.paymentMethods, ...(source.paymentMethods || {}) },
     receipt: { ...base.receipt, ...(source.receipt || {}) },
     offline: { ...base.offline, ...(source.offline || {}) },
