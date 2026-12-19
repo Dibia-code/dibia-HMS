@@ -12,6 +12,8 @@ export async function scheduled(token) {
   const key = (await response.json()).keys.find(k => k.kid === header.kid && k.kty === 'RSA')
   if (!key) return false
   const verificationKey = createPublicKey({key,format:'jwk'})
+  // RSA public key loaded from GitHub JWKS above, never a shared literal.
+  // nosemgrep: javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret
   return approved(jwt.verify(token, verificationKey, {
     algorithms:['RS256'], issuer, audience:'dibia-staging-reset', maxAge:'5m'
   }))

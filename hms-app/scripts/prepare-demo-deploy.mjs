@@ -31,6 +31,8 @@ const indexPath = `${out}/index.html`
 const html = readFileSync(indexPath, 'utf8')
 if (!html.includes(redirect)) {
   if (!html.includes('</head>')) throw new Error('No document head for demo redirect')
+  // Both the redirect and destination are fixed literals. No request data enters the script.
+  // nosemgrep: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag
   writeFileSync(indexPath, html.replace('</head>', redirect + '</head>'))
 }
 // The public demo is browser-only: fictional Demo Hospital data stays in each visitor's
