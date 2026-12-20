@@ -1,3 +1,4 @@
+import {receipts,collectionSummary} from '@/lib/collections'
 import { useMemo, useState } from 'react'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
@@ -32,8 +33,13 @@ const PERIODS = [
 // Reports — management read-only view of takings and the cashiers' end-of-shift
 // closing reports (§5). REPORTS_VIEW.
 export default function ReportsPage() {
-  const repo = useRepo()
-  const { can } = useAuth()
+  const base = useRepo()
+  const { can,user } = useAuth()
+  const management=can(PERM.DASHBOARD_ADMIN) && user.roles.some(r=>['super_admin','facility_admin','ceo_owner'].includes(r))
+  const [branch,setBranch]=useState('')
+  const repo=useMemo(()=>management ? base.withScope({branchId:branch || null}) : base,[base,management,branch])
+  const {data:branches}=useLiveQuery(()=>management ? base.list('branches') : [],[management,base])
+  const {data:refunds}=useLiveQuery(()=>repo.list('refunds'),[repo])
   const [period, setPeriod] = useState('today')
   const [selectedClosing, setSelectedClosing] = useState(null)
   const [view, setView] = useState('overview')
@@ -51,6 +57,7 @@ export default function ReportsPage() {
   const cashierName = (id, fallback) => staff?.find((s) => s.id === id)?.name || fallback || 'Cashier'
   const since = PERIODS.find((p) => p.key === period).since()
 
+  const summary=collectionSummary(receipts(payments || [],sales || [],refunds || []),{since,until:startOfToday()+DAY,branch:repo.branchId})
   const totals = useMemo(() => {
     const inWindow = (sales || []).filter((s) => new Date(s.createdAt).getTime() >= since)
     const by = { cash: 0, pos: 0, transfer: 0, credit: 0 }
@@ -125,10 +132,13 @@ export default function ReportsPage() {
 
       {view === 'overview' && (
         <>
+          {management && <label>Branch<select value={branch} onChange={e=>setBranch(e.target.value)}><option value="">All branches</option>{branches?.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+          <StatCard label="Net received" value={naira(summary.net)} />
+          <p>Confirmed cash, card and transfers including walk-ins, less refunds and reversals. HMO and credit excluded. Lagos time.</p>
           <StatRow>
             <StatCard label="Net patient payments" value={naira(care.netPatientPayments / 100)} />
             <StatCard label="Billed to HMO" value={naira(care.hmo / 100)} />
-            <StatCard label="Pharmacy walk-in sales" value={naira(totals.total / 100)} />
+            <StatCard label="Gross walk-in sales including credit" value={naira(totals.total / 100)} />
           </StatRow>
           <CollectionsChart payments={payments} since={since} />
           <div className="reports-breakdown">

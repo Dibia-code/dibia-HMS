@@ -8,6 +8,7 @@ export function summarizePatientBilling(visits, payments, since, { prescriptions
   for (const payment of payments) {
     if (isUnsettledPayment(payment) || !(Date.parse(payment.createdAt) >= since)) continue
     for (const method of payment.methods || []) {
+      if(method.confirmed===false) continue
       add(methods, method.method, toKobo(method.amount) * (payment.type === 'refund' ? -1 : 1))
     }
   }

@@ -44,3 +44,15 @@ export function receipts(payments = [], sales = [], refunds = []) {
   }
   return rows.sort((a,b) => Date.parse(b.at) - Date.parse(a.at))
 }
+
+export function collectionSummary(rows,{since=0,until=Infinity,...filters}={}) {
+  const matches=rows.filter(r=>Date.parse(r.at)>=since && Date.parse(r.at)<until &&
+    Object.entries(filters).every(([k,v])=>!v || (r[k] || 'Unknown')===v))
+  let incoming=0, outgoing=0
+  for(const row of matches) {
+    const kobo=Math.round(row.amount*100)
+    if(kobo>0)incoming+=kobo
+    else outgoing-=kobo
+  }
+  return {matches,received:incoming/100,out:outgoing/100,net:(incoming-outgoing)/100}
+}
