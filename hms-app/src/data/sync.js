@@ -1,3 +1,4 @@
+import {orderedBatch} from '../../../backend/src/shared/reconcile.js'
 import { getDB } from './db'
 import { STORES } from './schema'
 import { dataBus } from './repository'
@@ -189,8 +190,7 @@ export class SyncEngine {
         // never let them block sync for the currently signed-in hospital.
         if (!eligible.length) break
         if (eligible[0].status === 'conflict') throw Error('Open the patient record to review conflicting edits.')
-        const boundary = eligible.findIndex(entry => ['patients','dispensings','payments'].includes(entry.entity))
-        const batch = eligible.slice(0, boundary < 0 ? BATCH_SIZE : Math.min(BATCH_SIZE, boundary + 1))
+        const batch = orderedBatch(eligible,BATCH_SIZE)
         const ops = batch.map((e) => ({
           opId: e.opId,
           entity: e.entity,
