@@ -125,3 +125,6 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 - [ ] Interactive Super Admin console verification remains pending.
 - [x] Gitleaks v8.24.3 through a1becd6, all 164 commits including merges. Without exclusions one generic-api-key match in historical ward-handoff-demo.html line 62, verified localStorage identifier. Zero findings with the repository exclusion.
 - [ ] Await owner confirmation of three Vercel production holds and live Render Auto-Deploy Off before merging PR 1. Preview main only. Wait for separate go before production.
+
+## Stage 2 stack
+- 01 Allergies. Owner confirmed Nurse sign-in separately. Red before shared guard, then 68 frontend and 57 backend/staging tests passed, staff build passed. Severe blocks at prescribing, dispensing, linked sales and ward rounds. Senior exception limited to signed-in superintendent pharmacist with documented reason at dispensing. Clinician review still needed for class coverage and end-to-end offline sync. Historical notes remain for manual review.

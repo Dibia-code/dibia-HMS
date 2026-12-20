@@ -1,3 +1,4 @@
+import { enforceAllergies } from '@/lib/interactions'
 import { canReadRecord } from '../../../backend/src/policy.js'
 import { advanceDiagnostic, diagnosticServices } from '@/lib/diagnostics'
 import { missingRequestDetails } from '@/lib/labForms'
@@ -206,12 +207,17 @@ export class LocalRepository {
     }
 
     const db = await getDB()
-    const tx = db.transaction(['sales', 'products', 'batches', 'stock_movements', 'audit_log', 'outbox'], 'readwrite')
+    const tx = db.transaction(['patients', 'sales', 'products', 'batches', 'stock_movements', 'audit_log', 'outbox'], 'readwrite')
 
     const products = tx.objectStore('products')
     const saleLines = await Promise.all((record.items || []).map(async (line) => ({
       line, product: await products.get(line.productId),
     })))
+    if (record.patientId) {
+      const patient = await tx.objectStore('patients').get(record.patientId)
+      if (!patient || patient.hospitalId !== this.hospitalId) throw Error('Linked patient unavailable.')
+      enforceAllergies(patient,saleLines.map(({product,line})=>product || line))
+    }
     for (const { product } of saleLines) {
       if (!product || product.hospitalId !== record.hospitalId) throw new Error('A sale item is no longer available.')
       if (product.rx || product.controlled) throw new Error(`${product.name} must be handled through Dispensing.`)
@@ -727,7 +733,7 @@ export class LocalRepository {
   async dispenseLine({ prescriptionId, lineId, qty, productId, forceBatchId, approvals = {}, flags = [], substituted, config, actor }) {
     const db = await getDB()
     const tx = db.transaction(
-      ['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'payments', 'audit_log', 'outbox'],
+      ['patients', 'prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'payments', 'audit_log', 'outbox'],
       'readwrite',
     )
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
@@ -736,6 +742,9 @@ export class LocalRepository {
     if (!line) { tx.abort(); throw new Error('Prescription line not found') }
     const product = await tx.objectStore('products').get(productId)
     if (!product) { tx.abort(); throw new Error('Product not found') }
+    const patient = await tx.objectStore('patients').get(rx.patientId)
+    if (!patient || patient.hospitalId !== this.hospitalId) throw Error('Patient unavailable.')
+    enforceAllergies(patient,[product],{roles:actor.roles,actorId:actor.id,reason:approvals.flagOverride?.reason})
     const visit = await tx.objectStore('visits').get(rx.visitId)
     const charges = [...(visit.charges || [])]
     const billed = charges.filter((c) => c.prescriptionId === prescriptionId && c.lineId === lineId && !c.dispensingId)
@@ -857,7 +866,7 @@ export class LocalRepository {
   // the drug is handed over, logged as "stock not recorded", and billed.
   async dispenseUntracked({ prescriptionId, lineId, qty, productId, drugName, unitPrice, approvals = {}, flags = [], config, actor }) {
     const db = await getDB()
-    const tx = db.transaction(['prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'audit_log', 'outbox'], 'readwrite')
+    const tx = db.transaction(['patients', 'prescriptions', 'visits', 'products', 'batches', 'stock_movements', 'dispensings', 'audit_log', 'outbox'], 'readwrite')
     const rx = await tx.objectStore('prescriptions').get(prescriptionId)
     if (!rx) { tx.abort(); throw new Error('Prescription not found') }
     const line = rx.lines.find((l) => l.id === lineId)
@@ -869,6 +878,9 @@ export class LocalRepository {
       throw new Error('Check the outstanding quantity and cashier bill first')
     }
     const product = productId ? await tx.objectStore('products').get(productId) : null
+    const patient = await tx.objectStore('patients').get(rx.patientId)
+    if (!patient || patient.hospitalId !== this.hospitalId) throw Error('Patient unavailable.')
+    enforceAllergies(patient,[product || {drugName}],{roles:actor.roles,actorId:actor.id,reason:approvals.flagOverride?.reason})
     if (product) {
       const batches = await tx.objectStore('batches').index('by_product').getAll(product.id)
       if (!fefoOrder(batches).length && expiredWithStock(batches).length) {
@@ -1618,9 +1630,14 @@ export class LocalRepository {
   // Apply a batch of {entity, op, record} atomically and queue each for sync.
   async _commit(changes) {
     const db = await getDB()
-    const stores = [...new Set(changes.map((c) => c.entity)), 'outbox']
+    const stores = [...new Set([...changes.map(c=>c.entity),'patients','outbox'])]
     const tx = db.transaction(stores, 'readwrite')
     for (const { entity, op, record } of changes) {
+      if (entity === 'prescriptions' && op === 'create') {
+        const patient = await tx.objectStore('patients').get(record.patientId)
+        if (!patient || patient.hospitalId !== this.hospitalId) throw Error('Patient unavailable.')
+        enforceAllergies(patient,record.lines)
+      }
       const store = tx.objectStore(entity)
       if (op === 'delete') await store.delete(record.id)
       else await store.put(record)

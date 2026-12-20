@@ -1,3 +1,4 @@
+import { allergySource, classOf, medicationAlerts } from '@/lib/interactions'
 import { useEffect, useRef, useState } from 'react'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import ResultMedia from '@/features/laboratory/ResultMedia'
@@ -46,7 +47,7 @@ const ROUND_SECTIONS = [
 const PLACEHOLDERS = {
   presentingComplaint: 'e.g. Fever and headache for 3 days',
   historyOfPresentingComplaint: 'Onset, duration, character, associated symptoms, what has been tried',
-  drugAllergyHistory: 'Current medicines, herbal remedies, drug allergies and reactions',
+  drugAllergyHistory: 'Current medicines and herbal remedies. Record allergies separately above.',
   pastMedicalSurgicalHistory: 'Hypertension, diabetes, sickle cell, asthma, previous surgery, transfusions',
   familySocialHistory: 'Family illness, occupation, alcohol, smoking, living situation',
   examination: 'General appearance, then systems: CVS, RS, abdomen, CNS',
@@ -62,14 +63,44 @@ const dispositions = {
   followup: 'Follow-up', referral: 'Referral', admission: 'Request admission', complete: 'Complete visit',
 }
 
-export default function ClinicalVisit({ visit, patient, history, prescriptions, onBack }) {
+export default function ClinicalVisit({ visit, patient: initialPatient, history, prescriptions, onBack }) {
   const { user } = useAuth()
   const repo = useRepo()
+  const [saved, setSaved] = useState(null)
+  const patient = saved?.id === initialPatient.id && saved.updatedAt >= initialPatient.updatedAt ? saved : initialPatient
+  const [substance, setSubstance] = useState('')
+  const [reaction, setReaction] = useState('')
+  const [severity, setSeverity] = useState('severe')
+  const [notes, setNotes] = useState('')
+  const legacy = allergySource(patient).filter(a=>typeof a==='string')
+  const historyText = form => form?.drugAllergyHistory || ''
+  const recorded = patient.allergyList?.length || patient.noKnownAllergies
+  async function recordAllergy(none) {
+    try {
+      const latest = await repo.get('patients',patient.id)
+      if (latest.updatedAt !== patient.updatedAt) throw Error('Patient record changed. Reopen this visit.')
+      const stamp = {by:user.userId, at:new Date().toISOString()}
+      const list = [...(patient.allergyList || [])]
+      if (none && (list.length || legacy.length)) throw Error('Review existing allergies before recording none.')
+      if (!none) {
+        if (!substance.trim() || !reaction.trim()) throw Error('Enter the substance and reaction.')
+        list.push({...stamp,substance:substance.trim(),drugClass:classOf(substance.toLowerCase()) || '',reaction:reaction.trim(),severity,notes})
+      }
+      const updated = await repo.update('patients',patient.id,{allergyList:list, allergyReview:stamp, noKnownAllergies:none,
+        legacyAllergies:legacy, allergies:none ? 'No known allergies' : [...new Set([...legacy,...list.map(a=>a.substance)])]})
+      setSaved(updated)
+      setReviewed(false)
+      setSubstance('')
+      setReaction('')
+      setNotes('')
+      setError('')
+    } catch(e) { setError(e.message) }
+  }
   const round = visit.type === 'inpatient'
   useRecordView({ recordType: round ? 'ward_round' : 'consultation', recordId: visit.id, patientId: patient.id, patientName: patient.fullName, label: `${round ? 'ward round notes' : 'consultation'} ${visit.visitNo}` })
   const [clinical, setClinical] = useState(visit.clinical || {})
   const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields ||
-    (!round && !clinical.consultation && patient.allergies ? { drugAllergyHistory: `Allergies: ${Array.isArray(patient.allergies) ? patient.allergies.join(', ') : patient.allergies}` } : {}))
+    {})
   const [test, setTest] = useState('')
   const [amendment, setAmendment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -216,6 +247,10 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
   const labels = round ? roundFields : Object.fromEntries(CONSULTATION_FIELDS.map((f) => [f.key, f.label]))
   const requiredKeys = round ? ['reason', 'assessment', 'plan'] : CONSULTATION_FIELDS.filter((f) => f.required).map((f) => f.key)
   const requiredDone = requiredKeys.filter((key) => String(form[key] || '').trim()).length
+  const oldNotes = history.map(v=>historyText(v.clinical?.consultation?.fields)).filter(Boolean)
+  const unresolved = /allerg|anaphyla|reaction/i.test(historyText(form)) && !/^(no known (drug )?allergies|nkda)\.?$/i.test(historyText(form).trim()) && !patient.allergyList?.length
+  const recheck = prescriptions.filter(rx=>rx.patientId===patient.id && !['cancelled','dispensed','completed'].includes(rx.status))
+    .flatMap(rx=>medicationAlerts({allergies:allergySource(patient), drugs:(rx.lines||[]).filter(l=>!['cancelled','dispensed'].includes(l.status)).map(l=>({name:l.drugName,generic:l.genericName}))}).filter(a=>a.kind==='allergy'))
   const age = ageFrom(patient.dob) || patient.ageAtRegistration || ''
   const saveState = busy || autosaving ? 'Saving…' : clinical[draftKey] && !unsaved ? `Draft saved ${clinicalDate(clinical[draftKey].at)}` : unsaved ? 'Unsaved changes' : ''
   const vitals = visit.vitals || {}
@@ -248,6 +283,20 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
       </div>
       <div className="cv-banner-side">
         <Pill tone={signed && !editing ? 'active' : clinical[draftKey] ? 'info' : 'pending'}>{signed && !editing ? 'Signed' : clinical[draftKey] ? 'Draft' : 'Not started'}</Pill>
+        <section>
+          {(patient.allergyList || []).map((a,i)=><div key={i}>{a.substance} · {a.drugClass} · {a.severity} · {a.reaction} {a.notes}</div>)}
+          {oldNotes.length>0 && <details><summary>Earlier drug and allergy notes for review</summary>{oldNotes.map((text,i)=><p key={i}>{text}</p>)}</details>}
+          {unresolved && <p role="alert">Review the allergy in drug history and record it separately before prescribing.</p>}
+          {legacy.length>0 && <p>Review earlier allergy text: {legacy.join(', ')}</p>}
+          {recheck.map((a,i)=><p role="alert" key={i}>Review active prescription: {a.message}</p>)}
+          <label>Allergy <input list="substances" value={substance} onChange={e=>setSubstance(e.target.value)}/></label>
+          <datalist id="substances">{['Penicillin','Amoxicillin','NSAID','Sulfa','Latex'].map(x=><option key={x}>{x}</option>)}</datalist>
+          <label>Reaction <input value={reaction} onChange={e=>setReaction(e.target.value)}/></label>
+          <label>Severity <select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="severe">Severe</option><option value="mild">Mild</option></select></label>
+          <label>Notes <input value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+          <button type="button" onClick={()=>recordAllergy(false)}>Add allergy</button>
+          {!recorded && !legacy.length && <button type="button" onClick={()=>recordAllergy(true)}>No known allergies</button>}
+        </section>
         <div className={`cv-allergy${allergy ? ' has' : ''}`}><Icon name="alert" size={16} />{allergy ? `Allergy: ${allergy}` : 'Allergies not recorded'}</div>
       </div>
       <div className="cv-vitals">
@@ -370,8 +419,8 @@ export default function ClinicalVisit({ visit, patient, history, prescriptions, 
           {visit.status !== 'closed' && <div className="cv-order-tiles">
             <div className="cv-order-tile">
               <h4><Icon name="pill" size={18} />Prescription</h4>
-              <label className="cv-check"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I reviewed allergies and current medicines</label>
-              <Button variant="primary" disabled={busy || !reviewed} onClick={async () => {
+              <label className="cv-check"><input type="checkbox" disabled={!recorded || unresolved || !!substance || !!reaction} checked={!!recorded && !unresolved && reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I reviewed allergies and current medicines</label>
+              <Button variant="primary" disabled={busy || !reviewed || !recorded || unresolved || !!substance || !!reaction} onClick={async () => {
                 if (!readyToOrder()) return
                 if ((currentEncounter && !(round && newRound && !clinical.roundDraft)) || await saveDraft()) setPrescribing(true)
               }}>Write prescription</Button>

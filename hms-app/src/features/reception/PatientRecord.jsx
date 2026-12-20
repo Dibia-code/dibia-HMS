@@ -64,7 +64,11 @@ export default function PatientRecord({ patient, onClose }) {
     }
     const nextValue = field.type === 'number' ? (value === '' ? null : Number(value)) : String(value).trim()
     const before = { [field.key]: patient[field.key] ?? '' }
-    await repo.update('patients', patient.id, { [field.key]: nextValue })
+    if (field.key==='allergies' && patient.allergyList?.length) {
+      toast.error('Structured allergies must be reviewed in clerking.')
+      return
+    }
+    await repo.update('patients', patient.id, { [field.key]: nextValue, ...(field.key==='allergies' ? {noKnownAllergies:false} : {}) })
     await repo.create('audit_log', { action: 'patient.updated', ref: patient.fullName, patientId: patient.id, kind: 'change', actorId: user.userId, at: new Date().toISOString(), before, after: { [field.key]: nextValue } })
     toast.success('Saved')
     setEditing(null)
