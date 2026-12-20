@@ -12,3 +12,10 @@ test('Lagos day audit includes missing consultations but excludes direct service
  const visit={openedAt:'2026-12-18T23:15:00Z'}
  assert.deepEqual(missingConsultationFees([visit,{...visit,labOnly:true},{...visit,pharmacyOnly:true},{openedAt:'2026-12-18T22:59:00Z'}],new Date('2026-12-19T09:00:00Z')),[visit])
 })
+import {cashReceipt} from '../src/lib/billing.js'
+import {formatDateTime} from '../src/lib/format.js'
+test('cash receipt separates tender and change and displays Lagos date',()=>{
+ assert.deepEqual(cashReceipt(5000,3500),{tendered:5000,change:1500})
+ assert.throws(()=>cashReceipt(10,100))
+ assert.match(formatDateTime('2026-12-19T23:30:00Z'),/20 Dec/)
+})

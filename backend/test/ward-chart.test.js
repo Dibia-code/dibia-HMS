@@ -132,7 +132,8 @@ test('nursing notes are signed by the nurse on duty, need a category, and stay c
 })
 
 test('structured vitals, assessment, care plan and partograph entries are validated', () => {
-  const { write } = setup()
+  const { write,scope } = setup()
+  scope.visit={...visit,pregnant:true}
   const obs = write(nurse, { kind: 'observation', vitals: { temperature: '37.8', pulse: 104, systolic: 200, diastolic: 120, oxygen: 96 }, actualAt: at(8) }, 10)
   assert.equal(obs.vitals.systolic, 200)
   assert.match(obs.values, /BP 200\/120/)
@@ -147,4 +148,9 @@ test('structured vitals, assessment, care plan and partograph entries are valida
   assert.equal(lcg.start.method, 'lcg')
   assert.equal(lcg.reading.posture, 'SP')
   assert.throws(() => write(nurse, { kind: 'partograph', reading: { companion: 'maybe' }, actualAt: at(9) }, 10), /companion/)
+})
+
+test('partograph requires pregnancy on the current record',()=>{
+ const {write}=setup()
+ assert.throws(()=>write(doctor,{kind:'partograph',reading:{fhr:140},actualAt:at(9)}),/pregnancy/)
 })

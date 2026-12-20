@@ -131,8 +131,9 @@ export function registerWardRoutes(app, auth, asyncRoute) {
         const row = result.rows[0]
         if (!isAdmission(row && decodeVisit(row)) || !scope) throw Object.assign(new Error('Ward admission is unavailable.'), { status: 404 })
         const visit = decodeVisit(row)
-        if (req.body.kind==='observation') {
+        if (['observation','partograph'].includes(req.body.kind)) {
           const patient=await db.query('select attributes from public.patients where hospital_id=$1 and id=$2 and not is_deleted',[req.auth.tenantId,visit.patientId])
+          visit.pregnant=visit.pregnant || patient.rows[0]?.attributes?.pregnant
           visit.age=ageYears(patient.rows[0]?.attributes)
         }
         const history = await db.query(`

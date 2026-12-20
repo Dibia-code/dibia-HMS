@@ -24,6 +24,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
       '',
       ...(payment.lines || []).map((l) => `${l.label} x${l.qty}  ${money(l.amount)}`),
       ...(Array.isArray(payment.methods) ? payment.methods : []).map((m) => `${isRefund ? 'Refunded via' : 'Paid by'} ${METHOD_LABEL[m.method] || m.method}: ${money(m.amount)}${m.reference ? ` (ref. ${m.reference})` : ''}`),
+      ...(!isRefund && payment.tendered!=null ? ['Tendered '+money(payment.tendered),'Change '+money(payment.change)] : []),
       `${isRefund ? 'Total refunded' : 'Amount received'}: ${money(payment.amount)}`,
       ...(!isRefund && outstanding > 0.005 ? [`Balance outstanding: ${money(outstanding)}`] : []),
       '',
@@ -123,6 +124,7 @@ export function ReceiptView({ payment, hospital, onClose, onDone, doneLabel }) {
               <span>{naira(m.amount)}</span>
             </div>
           ))}
+          {!isRefund && payment.tendered!=null && <><div><span>Tendered</span><span>{naira(payment.tendered)}</span></div><div><span>Change</span><span>{naira(payment.change)}</span></div></>}
           <div className="b"><span>{isRefund ? 'Total refunded' : 'Amount received'}</span><span>{naira(payment.amount)}</span></div>
           {!isRefund && outstanding > 0.005 && (
             <div className="owed"><span>Balance outstanding</span><span>{naira(outstanding)}</span></div>

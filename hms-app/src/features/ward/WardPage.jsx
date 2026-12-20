@@ -203,7 +203,7 @@ function AdmissionChart({ chart, service, writer }) {
     {clinical && <NursingNotes chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
     {clinical && <AdmissionAssessment chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
     {clinical && <CarePlan chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
-    {clinical && chart.sex !== 'male' && <Partograph chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
+    {clinical && chart.pregnant === true && <Partograph chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
     {clinical && <ClinicalRecords chart={chart} clock={service.clock} disabled={writer.disabled} save={save}
       patientSupplyEnabled={service.data.patientSupplyEnabled} />}
     {chart.access.nurse && user.hospitalId === 'hosp_demo' && <details className="ward-panel">
