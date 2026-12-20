@@ -1,3 +1,4 @@
+import {vitalSettings,requireVitals} from './vital-safety.js'
 const minute = 60_000
 const day = 1440 * minute
 export const outcomes = ['given', 'held', 'refused', 'omitted']
@@ -5,8 +6,7 @@ export const outcomes = ['given', 'held', 'refused', 'omitted']
 // Structured vital signs (optional on an observation). Plausible human limits only;
 // clinical judgement stays with the nurse.
 const VITAL_LIMITS = {
-  temperature: [30, 45], pulse: [20, 250], respiratoryRate: [4, 80], systolic: [40, 300], diastolic: [20, 200],
-  oxygen: [40, 100], weight: [0.3, 400], urine: [0, 10000], pain: [0, 10], glucose: [0.5, 50],
+  ...vitalSettings.adult, weight: [0.3, 400], urine: [0, 10000], pain: [0, 10], glucose: [0.5, 50],
   gcsEye: [1, 4], gcsVerbal: [1, 5], gcsMotor: [1, 6], pupilLeft: [1, 9], pupilRight: [1, 9],
 }
 const PUPIL_REACTIONS = ['brisk', 'sluggish', 'fixed']
@@ -209,6 +209,7 @@ export function wardChart(visit, events, access) {
     visitNo: visit.visitNo, current: isCurrentAdmission(visit),
     admission: { admittedAt: visit.admission.admittedAt, ward: visit.admission.ward, bed: visit.admission.bed,
       decisionBy: clinical ? visit.admission.decisionBy : undefined },
+    age:clinical ? visit.age : undefined, pregnant:clinical ? visit.pregnant : undefined,
     allergies: clinical ? visit.allergies : undefined,
     sex: clinical ? visit.sex : undefined,
     initialObservation: clinical ? visit.vitals : undefined,
@@ -274,6 +275,12 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, coverKi
     case 'observation': {
       permitted(nurse || doctor)
       const vitals = vitalSigns(request.vitals)
+      if (vitals) {
+        try {
+          const flags = requireVitals(request.vitals,visit.age)
+          if (flags.length) Object.assign(vitals,{flags,confirmed:true,reason:content(request.vitals.reason,'reason')})
+        } catch (error) { fail(error.message) }
+      }
       const values = typeof request.values === 'string' && request.values.trim() ? request.values : describeVitals(vitals)
       return { ...stamp, actualAt: actual(), values: content(values, 'observations with units and missing values', 2000), ...(vitals ? { vitals } : {}) }
     }

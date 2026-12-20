@@ -1,3 +1,4 @@
+import {requireVitals,ageYears} from './vital-safety.js'
 import { enforceAllergies } from './interactions.js'
 import { appendSyncChange, getBranch, getDomainRecord, getProfile, getStaff, listDomainRecordsAfter, query, saveDomainRecord, transaction } from './supabase-store.js'
 import { canReadRecord, canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
@@ -179,6 +180,14 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (entity==='visits' && payload.vitals && action!=='delete') {
+          const current=await getDomainRecord(tenantId,'visits',recordId,client)
+          if (JSON.stringify(stableValue(current?.vitals)) !== JSON.stringify(stableValue(payload.vitals))) {
+            const patient=await getDomainRecord(tenantId,'patients',payload.patientId,client)
+            try { payload.vitals.flags=requireVitals(payload.vitals,ageYears(patient || {})) }
+            catch { return {rejected:{code:'vitals',message:'Check readings and confirmation.',retryable:false}} }
+          }
+        }
         if (action === 'create' && (['prescriptions','dispensings'].includes(entity) || (entity==='sales' && payload.patientId))) {
           const reject = message => ({rejected:{code:'medication_safety',message,retryable:false}})
           if (entity==='dispensings') {

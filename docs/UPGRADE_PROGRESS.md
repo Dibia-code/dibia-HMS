@@ -128,3 +128,4 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 
 ## Stage 2 stack
 - 01 Allergies. Owner confirmed Nurse sign-in separately. Red before shared guard, then 68 frontend and 57 backend/staging tests passed, staff build passed. Severe blocks at prescribing, dispensing, linked sales and ward rounds. Senior exception limited to signed-in superintendent pharmacist with documented reason at dispensing. Clinician review still needed for class coverage and end-to-end offline sync. Historical notes remain for manual review.
+- 02 Vitals. NEWS2 exclusion failed before change. 71 frontend and 57 backend tests passed and staff app built. Provisional adult settings, manual confirmation for children pending consultant thresholds, correction history retained. Unknown ward age suppresses scoring.
