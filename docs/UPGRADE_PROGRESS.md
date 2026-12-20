@@ -23,7 +23,7 @@
 ## STAGE 3: MONEY AND DAILY WORK
 - [x] 5. Blood count form (high)
 - [x] 6. Missing fees (high)
-- [ ] 7. Pay before service (medium)
+- [x] 7. Pay before service (medium)
 - [ ] 8. Reports disagree (high)
 - [ ] 9. Small fixes
 
@@ -133,3 +133,4 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 - 04 BP interpretation failed on the first reading, now passed. 74 frontend tests, 57 backend tests, staff build passed. Stage 2 review still needs end-to-end server integration for browser-only screens, clinician sign-off on age and allergy settings and an independent security review.
 - 05 FBC. Minimum set failed before change. 76 frontend and 57 backend tests passed. Staff build passed. Catalogue checked for zero upper bounds. Differential tolerance is one percentage point.
 - 06 Fees. Seed vi_6 had neither department nor charge. Unassigned registration also reproduced in fee helper. New consultations require a department. Configured levy already computed once. Daily Lagos review includes waived and emergency exceptions. No historic rebilling. 78 frontend and 57 backend tests passed, build passed.
+- 07 Lab and imaging prepayment switches default off. Unpaid specimen collection test failed before fix. 79 frontend and 57 backend tests passed, staff build passed. Explicit administrator credit with reason or emergency bypass. Uses visit balance and applies to demo diagnostics pending Stage 4.

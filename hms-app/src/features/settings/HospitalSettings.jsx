@@ -24,6 +24,7 @@ export default function HospitalSettings() {
       showAddress: config.receipt.showAddress,
       showPhone: config.receipt.showPhone,
       paymentMethods: config.paymentMethods,
+      laboratoryPrepay:config.laboratoryPrepay, imagingPrepay:config.imagingPrepay,
       pharmacyCollectPayments: config.pharmacyCollectPayments,
       directWalkIns: config.directWalkIns,
       sensitiveDemographics: config.sensitiveDemographics,
@@ -62,6 +63,7 @@ export default function HospitalSettings() {
         receipt: { footer: f.footer, showAddress: f.showAddress, showPhone: f.showPhone },
         paymentMethods: f.paymentMethods,
         pharmacyCollectPayments: f.pharmacyCollectPayments,
+        laboratoryPrepay:f.laboratoryPrepay, imagingPrepay:f.imagingPrepay,
         directWalkIns: f.directWalkIns,
         sensitiveDemographics: f.sensitiveDemographics,
         expiryWindows: windows.sort((a, b) => a - b),
@@ -108,6 +110,11 @@ export default function HospitalSettings() {
         </div>
       </Card>
       <Card>
+        <CardHead title="Payment before service" />
+        {user.hospitalId==='hosp_demo' && ['laboratoryPrepay','imagingPrepay'].map(key=><div key={key} className="toggle-row">
+          <div className="tname">{key==='laboratoryPrepay'?'Laboratory':'Imaging'} · require payment before service</div>
+          <Switch checked={f[key]} disabled={!canManage} onChange={value=>set(key,value)} />
+        </div>)}
         <CardHead title="Pharmacy payment collection" />
         <div className="toggle-row">
           <div><div className="tname">Allow pharmacy staff to collect payment for drug sales</div><div className="tsub">{user.hospitalId === 'hosp_demo' ? 'Turn this off to have Pharmacy send prescription charges to the hospital cashier for payment before dispensing.' : 'Turn this off to keep pharmacy work to inventory and dispensing. The hospital Cashier can still collect patient bills.'}</div></div>

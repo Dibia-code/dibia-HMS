@@ -15,8 +15,8 @@ import ResultMedia from '@/features/laboratory/ResultMedia'
 import { useRecordView } from '@/hooks/useRecordView'
 import './diagnostics.css'
 
-const verifyActions = ['sign', 'release', 'amend', 'return', 'cancel']
-const detailsRequired = ['reject', 'refer', 'route', 'amend', 'return', 'cancel', 'notify']
+const verifyActions = ['approveCredit', 'sign', 'release', 'amend', 'return', 'cancel']
+const detailsRequired = ['approveCredit', 'reject', 'refer', 'route', 'amend', 'return', 'cancel', 'notify']
 
 const STATUS = {
   ordered: { label: 'To collect', tone: 'pending' },
@@ -412,7 +412,7 @@ function OrderDetail({ order, patient, onClose }) {
     {error && <p role="alert" className="lab-error">{error}</p>}
     {stale && <p role="alert" className="lab-error">This order changed. Close and reopen it before saving.</p>}
     {action && <form className="lab-action-form" onSubmit={(event) => { event.preventDefault(); apply(action) }}>
-      <Field label={({ refer: 'Referral provider and tracking reference', route: 'Destination location', reject: 'Rejection reason', amend: 'Amendment reason', return: 'Review feedback', cancel: 'Cancellation reason', notify: 'Recipient name and role' })[action]} htmlFor="lab-action-detail" required>
+      <Field label={({ approveCredit:'Reason for approved credit', refer: 'Referral provider and tracking reference', route: 'Destination location', reject: 'Rejection reason', amend: 'Amendment reason', return: 'Review feedback', cancel: 'Cancellation reason', notify: 'Recipient name and role' })[action]} htmlFor="lab-action-detail" required>
         <Input id="lab-action-detail" required value={detail} onChange={(event) => setDetail(event.target.value)} />
       </Field>
       {action === 'notify' && <>

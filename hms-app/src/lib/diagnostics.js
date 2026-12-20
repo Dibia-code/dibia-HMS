@@ -193,12 +193,15 @@ export function diagnosticActions(order) {
   if (['ordered', 'received', 'arrived'].includes(order.status)) actions.refer = 'Refer out'
   if (['ordered', 'collected', 'rejected', 'arrived'].includes(order.status)) actions.route = 'Change location'
   if (['ordered', 'collected', 'received', 'rejected', 'arrived', 'referred'].includes(order.status)) actions.cancel = 'Cancel order'
+  if (['ordered','rejected'].includes(order.status) && !order.creditApproval) actions.approveCredit='Approve credit'
   if (order.releases.length) actions.notify = 'Record critical notification'
   return actions
 }
 
 export function advanceDiagnostic(order, action, input, actor, at, sampleId) {
   if (!diagnosticActions(order)[action]) throw new Error('This action is unavailable for the current order.')
+  if (['collect','arrive','refer'].includes(action) && order.paymentRequired && !order.paid && !order.emergency &&
+      !(order.creditApproval?.by && order.creditApproval?.reason && order.creditApproval?.at)) throw Error('Awaiting payment. Emergency care and approved credit may proceed.')
   const detail = input.detail?.trim()
   if (['reject', 'refer', 'amend', 'route', 'return', 'cancel', 'notify'].includes(action) && !detail) {
     throw new Error('Enter the required handoff details.')
@@ -227,6 +230,10 @@ export function advanceDiagnostic(order, action, input, actor, at, sampleId) {
     const report = input.report
     if (action === 'review' && !reportComplete(order.service, report)) throw new Error('Complete all result fields before submitting.')
     next.report = report
+  }
+  if(action==='approveCredit'){
+    if(!actor.roles?.includes('facility_admin') || !detail) throw Error('Hospital administrator and credit reason required.')
+    next.creditApproval={by:actor.userId,reason:detail,at}
   }
   if (action === 'notify') {
     const channel = input.channel?.trim()

@@ -63,6 +63,8 @@ export function hospitalConfig(hospital, remoteSettings = null) {
     admission: { ...base.admission, ...(source.admission || {}) },
     expiryWindows: source.expiryWindows?.length ? source.expiryWindows : base.expiryWindows,
     notifyLowStock: source.notifyLowStock ?? base.notifyLowStock,
+    laboratoryPrepay: source.laboratoryPrepay ?? false,
+    imagingPrepay: source.imagingPrepay ?? false,
     pharmacyCollectPayments: source.pharmacyCollectPayments ?? base.pharmacyCollectPayments,
     doctorTeamLink: source.doctorTeamLink || '',
     wards: Array.isArray(source.wards) ? source.wards : [],
