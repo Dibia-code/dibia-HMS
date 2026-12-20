@@ -7,7 +7,7 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { Button, Card, CardHead, EmptyState, Field, FormGrid, Input, Pill, Select, StatCard, StatRow, Textarea, usePageHeader } from '@/components'
 import { diagnosticActions, diagnosticServices } from '@/lib/diagnostics'
-import { FORM_LABELS, MICRO_ANTIBIOTICS, ageFrom, criticalStatus, flagValue, missingRequestDetails, referenceText, requestFields, resultLayout, serviceForm } from '@/lib/labForms'
+import { FORM_LABELS, MICRO_ANTIBIOTICS, ageFrom, manualFilm, differentialWarning, criticalStatus, flagValue, missingRequestDetails, referenceText, requestFields, resultLayout, serviceForm } from '@/lib/labForms'
 import { settlement } from '@/lib/billing'
 import { naira, relativeTime } from '@/lib/format'
 import { uuid } from '@/lib/id'
@@ -253,11 +253,8 @@ function ResultEntry({ service, report, setReport, sex }) {
   const setField = (key, value) => setReport((prev) => ({ ...prev, [key]: value }))
 
   if (layout.type === 'table') {
-    return <>
-      {layout.rows.some(row=>flagValue(row,report.values?.[row.name]?.value,sex)==='CRITICAL') &&
-        <strong role="alert" style={{color:'#ad1827'}}>CRITICAL · Check the specimen and units. Repeat the test and notify the clinician immediately.</strong>}
-      <div className="lab-entry">
-        {layout.rows.map((row) => {
+    const film = row=>service.id==='fbc' && manualFilm.includes(row.name)
+    const renderRow = row=>{
           const v = report.values?.[row.name] || {}
           const flag = flagValue(row, v.value, sex)
           return <div key={row.name} className={`lab-entry-row${flag ? ' flagged' : ''}`}>
@@ -271,8 +268,16 @@ function ResultEntry({ service, report, setReport, sex }) {
             <span className="lab-ref">{referenceText(row, sex)}</span>
             <span className="lab-flag">{flag && <Pill tone="failed" dot={false}>{flag}</Pill>}</span>
           </div>
-        })}
-      </div>
+    }
+    return <>
+      {layout.rows.some(row=>flagValue(row,report.values?.[row.name]?.value,sex)==='CRITICAL') &&
+        <strong role="alert" style={{color:'#ad1827'}}>CRITICAL · Check the specimen and units. Repeat the test and notify the clinician immediately.</strong>}
+      {service.id==='fbc' && <>
+        <p>Required: haemoglobin or PCV, white cell count and platelets.</p>
+        {differentialWarning(report.values) && <p role="alert">{differentialWarning(report.values)}</p>}
+      </>}
+      <div className="lab-entry">{layout.rows.filter(row=>!film(row)).map(renderRow)}</div>
+      {layout.rows.some(film) && <details><summary>Manual film</summary><div className="lab-entry">{layout.rows.filter(film).map(renderRow)}</div></details>}
       {layout.extra?.map((f) => <Field key={f.key} label={f.label} htmlFor={`res-${f.key}`}>
         <Textarea id={`res-${f.key}`} rows={2} placeholder={f.placeholder} value={report[f.key] || ''} onChange={(e) => setField(f.key, e.target.value)} />
       </Field>)}
