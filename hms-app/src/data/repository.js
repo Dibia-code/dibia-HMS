@@ -178,8 +178,40 @@ export class LocalRepository {
     const existing = await db.get(entity, id)
     if (!existing) throw new Error(`${entity} ${id} not found`)
     const record = { ...existing, ...patch, id, updatedAt: new Date().toISOString() }
+    if (entity === 'patients') {
+      if (existing.hospitalId !== this.hospitalId || record.hospitalId !== this.hospitalId) throw Error('Patient unavailable')
+      record.revision = (existing.revision || 0) + 1
+    }
     await this._commit([{ entity, op: 'update', record }])
     return record
+  }
+
+  async patientConflict(id) {
+    const db = await getDB()
+    const rows = (await db.getAll('outbox')).filter(e => e.entity==='patients' && e.recordId===id && e.tenantId===this.hospitalId)
+    if (rows[0]?.status==='conflict') return {...rows[0],draft:rows.at(-1).payload,latestRevision:rows.at(-1).payload.revision}
+  }
+
+  async resolveConflict(entry, local, reason, actorId) {
+    const db = await getDB()
+    const tx = db.transaction(['outbox','meta','patients'],'readwrite')
+    const queue = tx.objectStore('outbox')
+    const rows = (await queue.getAll()).filter(e=>e.entity==='patients' && e.recordId===entry.recordId && e.tenantId===this.hospitalId)
+    const first = rows[0]
+    const server = first?.server
+    if (!reason.trim() || !server || server.hospitalId!==this.hospitalId || first.opId!==entry.opId ||
+        rows.at(-1).payload.revision!==entry.latestRevision || rows.some(e=>e.op!=='update')) throw Error('Refresh and review the latest edits.')
+    const updatedAt = new Date().toISOString()
+    const draft = rows.at(-1).payload
+    const record = {...server,...(local ? draft : {}),revision:(server.revision||0)+1,updatedAt}
+    const allergies = [server,draft].flatMap(p=>[p.allergies || []].flat())
+    record.allergies = [...new Map(allergies.map(a=>[JSON.stringify(a),a])).values()]
+    await tx.objectStore('meta').put({key:'review.'+first.opId,value:{rows,local,reason,actorId,updatedAt}})
+    for (const row of rows) await queue.delete(row.seq)
+    await queue.add({...first,opId:uuid(),server:undefined,status:'pending',payload:record})
+    await tx.objectStore('patients').put(record)
+    await tx.done
+    emitChange(['patients'])
   }
 
   async remove(entity, id) {
@@ -781,12 +813,8 @@ export class LocalRepository {
       throw new Error('No stock available to dispense')
     }
     const now = new Date().toISOString()
-    const done = await this._commitDraws(tx, product, all, draws, 0, {
-      type: 'dispense', staffId: actor.id, staffName: actor.name, ref: `${rx.patientName} · ${rx.visitNo}`,
-    })
-
     const records = []
-    for (const { batch, qty: take } of done) {
+    for (const { batch, qty: take } of draws) {
       const d = {
         id: uuid(),
         hospitalId: rx.hospitalId,
@@ -825,6 +853,10 @@ export class LocalRepository {
       else charges.push({ id: uuid(), type: 'pharmacy', label: product.name, qty: take, unitPrice: d.unitPrice, taxClass: productTaxClass(product), at: now, dispensingId: d.id })
       records.push(d)
     }
+
+    await this._commitDraws(tx, product, all, draws, 0, {
+      type: 'dispense', staffId: actor.id, staffName: actor.name, ref: `${rx.patientName} · ${rx.visitNo}`,
+    })
 
     const dispensed = (line.dispensedQty || 0) + given
     const lineStatus = dispensed >= line.qty ? 'done' : 'partial'

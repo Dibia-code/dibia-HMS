@@ -188,7 +188,9 @@ export class SyncEngine {
         // Keep other-tenant or unassigned entries intact for their owner, but
         // never let them block sync for the currently signed-in hospital.
         if (!eligible.length) break
-        const batch = eligible.slice(0, BATCH_SIZE)
+        if (eligible[0].status === 'conflict') throw Error('Open the patient record to review conflicting edits.')
+        const boundary = eligible.findIndex(entry => ['patients','dispensings','payments'].includes(entry.entity))
+        const batch = eligible.slice(0, boundary < 0 ? BATCH_SIZE : Math.min(BATCH_SIZE, boundary + 1))
         const ops = batch.map((e) => ({
           opId: e.opId,
           entity: e.entity,
@@ -214,7 +216,15 @@ export class SyncEngine {
           const payment = await delTx.objectStore('payments').get(entry.recordId)
           if (payment) await delTx.objectStore('payments').put({ ...payment, syncConflict: true })
         }
+        for (const item of rejected) {
+          const entry = batch.find(e => e.opId === item.opId)
+          if (item.code === 'patient_conflict' && entry?.entity === 'patients' && item.current?.id === entry.recordId) {
+            await delTx.objectStore('outbox').put({...entry,status:'conflict',server:item.current})
+          }
+        }
         await delTx.done
+        if (rejected.length) dataBus.dispatchEvent(new CustomEvent('change',{detail:{entities:['patients']}}))
+        if (!ackedSet.size && !rejected.length) throw Error('Missing sync acknowledgement')
         if (paymentRejections.length) dataBus.dispatchEvent(new CustomEvent('change', { detail: { entities: ['payments'] } }))
 
         queue = queue.filter((entry) => !ackedSet.has(entry.opId) && !paymentRejections.some((item) => item.opId === entry.opId))

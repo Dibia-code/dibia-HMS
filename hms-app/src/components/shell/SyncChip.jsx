@@ -12,7 +12,7 @@ export function syncStatus({ configured = true, authenticated = true, online, sy
 }
 
 const LABELS = {
-  online: { full: 'Online', short: 'Online' },
+  online: { full: 'All saved to server', short: 'Online' },
   local: { full: 'Saved on this device', short: 'On device' },
   auth: { full: 'Reconnect to sync', short: 'Reconnect' },
   offline: { full: 'Offline — syncing when reconnected', short: 'Offline' },
@@ -55,9 +55,9 @@ export function SyncChip() {
       aria-live="polite"
     >
       <span className="dot" />
-      <span className="lbl-full">{label.full}</span>
+      <span className="lbl-full">{status==='queued' ? state.pending+' waiting to send' : label.full}</span>
       <span className="lbl-short">{label.short}</span>
-      {(status === 'offline' || status === 'local' || status === 'auth' || status === 'queued') && state.pending > 0 && (
+      {(status === 'offline' || status === 'local' || status === 'auth') && state.pending > 0 && (
         <span className="count" aria-label={`${state.pending} changes waiting to sync`}>
           {state.pending}
         </span>

@@ -1,3 +1,4 @@
+import {patientConflict,canDispense} from './reconcile.js'
 import {clinicalWriteAllowed} from './clinical-write.js'
 import {isDeepStrictEqual} from 'node:util'
 import {requireVitals,ageYears} from './vital-safety.js'
@@ -196,12 +197,22 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
           payload.entity=payload.recordType || payload.entity || 'activity'
           payload.metadata={patientId:payload.patientId,recordType:payload.recordType,kind:payload.kind,at:payload.at}
         }
+        if(entity==='payments' && payload.receiptNo){
+          const number=String(payload.receiptNo).trim().toUpperCase()
+          await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[tenantId+':receipt:'+number])
+          const duplicate=await client.query("select 1 from public.payments where hospital_id=$1 and upper(trim(attributes->>'receiptNo'))=$2 and id<>$3",[tenantId,number,recordId])
+          if(!number || duplicate.rowCount) return {rejected:{code:'receipt_conflict',message:'Receipt number already used or invalid.',retryable:false}}
+        }
         if (['patients','visits'].includes(entity)) {
           const deny=()=>({rejected:{code:'forbidden',message:'Record unavailable or assignment changed',retryable:false}})
           await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[`${tenantId}:${entity}:${recordId}`])
           const original=await getDomainRecord(tenantId,entity,recordId,client)
           if (action==='create' ? !!original : !original || original.deleted) return deny()
           if(original?.branchId && !admin && original.branchId!==actor.branchId) return deny()
+          if(entity==='patients'){
+            if(action==='create') payload.revision=0
+            else if(patientConflict(original,payload)) return {rejected:{code:'patient_conflict',message:'Review conflicting patient edits.',current:original,retryable:false}}
+          }
           if(entity==='visits') {
             if(action!=='delete' && !isDeepStrictEqual(original?.clinical,payload.clinical) && !clinicalWriteAllowed(original,payload,actor)) return deny()
             if(action!=='delete' && !isDeepStrictEqual(original?.vitals,payload.vitals) && !roles.some(r=>['doctor','nurse'].includes(r))) return deny()
@@ -225,8 +236,12 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (action === 'create' && (['prescriptions','dispensings'].includes(entity) || (entity==='sales' && payload.patientId))) {
           const reject = message => ({rejected:{code:'medication_safety',message,retryable:false}})
           if (entity==='dispensings') {
+            await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[tenantId+':dispense:'+payload.prescriptionId])
             const rx = await getDomainRecord(tenantId,'prescriptions',payload.prescriptionId,client)
             if (!rx || rx.patientId !== payload.patientId) return reject('Patient and prescription must match.')
+            const prior=await client.query("select attributes from public.dispensings where hospital_id=$1 and prescription_id=$2 and attributes->>'lineId'=$3",[tenantId,rx.id,payload.lineId])
+            const line=rx.lines?.find(item=>item.id===payload.lineId)
+            if(!payload.lineId || !canDispense(line,prior.rows.reduce((sum,row)=>sum+Number(row.attributes.qty),0),payload.qty)) return reject('Review remaining prescription quantity.')
           }
           const patient = await client.query('select attributes from public.patients where hospital_id=$1 and id=$2 and not is_deleted for share',[tenantId,payload.patientId])
           if (!patient.rowCount) return reject('Patient unavailable.')
