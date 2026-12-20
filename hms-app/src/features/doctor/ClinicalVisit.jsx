@@ -1,3 +1,4 @@
+import CriticalAlert from '@/features/diagnostics/CriticalAlert'
 import { allergySource, classOf, medicationAlerts } from '@/lib/interactions'
 import { useEffect, useRef, useState } from 'react'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
@@ -299,6 +300,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
         </section>
         <div className={`cv-allergy${allergy ? ' has' : ''}`}><Icon name="alert" size={16} />{allergy ? `Allergy: ${allergy}` : 'Allergies not recorded'}</div>
       </div>
+      {diagnostics?.map(o=><CriticalAlert key={o.id} order={o}/>)}
       <div className="cv-vitals">
         {!!vitals.flags?.length && <strong role="alert">Review confirmed readings: {vitals.flags.join(", ")} · {vitals.reason}</strong>}
         {vitalTiles.length ? vitalTiles.map(([label, value, unit]) => <div key={label} className="cv-vital">

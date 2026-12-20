@@ -1335,7 +1335,16 @@ export class LocalRepository {
 
   async saveDiagnosticService(service, actor) {
     this._checkDiagnosticScope(actor)
-    if (!actor.roles.includes('facility_admin')) throw new Error('Catalogue administration required.')
+    if (!actor.roles.includes('facility_admin')) {
+      const current = await this.get('diagnostic_services',service.id)
+      if (!current || current.labHeadId!==actor.userId || !actor.roles.includes('laboratory_technician')) throw Error('Assigned laboratory head required.')
+      const fields=current.fields?.map((row,i)=>{
+        const proposed=service.fields?.[i]
+        if (row.name!==proposed?.name) throw Error('Cannot change test components.')
+        return {...row,criticalLow:proposed.criticalLow,criticalHigh:proposed.criticalHigh}
+      })
+      service={...current,fields,escalationMinutes:service.escalationMinutes}
+    }
     if (!service.name || !service.area || !Number.isSafeInteger(service.priceKobo) || service.priceKobo < 0) {
       throw new Error('Enter a service name, area and valid price.')
     }
