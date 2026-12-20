@@ -48,7 +48,7 @@ export default function HospitalSettings() {
     if (!Object.values(f.paymentMethods).some(Boolean)) return toast.error('Keep at least one payment method on')
     setBusy(true)
     try {
-      let savedSettings = { pharmacyCollectPayments: f.pharmacyCollectPayments }
+      let savedSettings = { laboratoryPrepay:f.laboratoryPrepay,imagingPrepay:f.imagingPrepay, pharmacyCollectPayments: f.pharmacyCollectPayments }
       if (sync.remote?.configured) {
         const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/hospital`, {
           method: 'PATCH', credentials: 'include',
@@ -111,7 +111,7 @@ export default function HospitalSettings() {
       </Card>
       <Card>
         <CardHead title="Payment before service" />
-        {user.hospitalId==='hosp_demo' && ['laboratoryPrepay','imagingPrepay'].map(key=><div key={key} className="toggle-row">
+        {['laboratoryPrepay','imagingPrepay'].map(key=><div key={key} className="toggle-row">
           <div className="tname">{key==='laboratoryPrepay'?'Laboratory':'Imaging'} · require payment before service</div>
           <Switch checked={f[key]} disabled={!canManage} onChange={value=>set(key,value)} />
         </div>)}

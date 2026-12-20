@@ -29,3 +29,6 @@ Read against the integrated review branch. All guest sessions store sample data 
 | Feedback and support | feedback and support routes and tables | Server |
 
 Sources: hms-app/src/features, hms-app/src/data/repository.js, backend/src/server.js, backend/src/ward-routes.js, backend/src/supabase-sync.js, backend/src/supabase-store.js and backend/supabase/migrations. Verify access control, tenant isolation and offline reconciliation separately before any clinical use.
+
+## Stage 4 changes on the review stack
+Registration and queue now reject patient reassignment. Staff triage and consultations use the visit outbox with server revision and author checks. Diagnostic services, orders and theatre cases use migration 15. Staff and API share clinical rules. The isolated API exercise covers registration through consultation, a new allergy before dispensing, lab collection and theatre booking. Existing pharmacy, cashier, HMO and ward routes remain in use. This does not certify all combinations of permissions or all patient views. Patient media, end-to-end browser verification, independent security testing and device conflict handling remain open.

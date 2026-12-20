@@ -35,7 +35,7 @@ export default function DoctorPage({ ward = false }) {
   const [prescribing, setPrescribing] = useState(null)
   const { config } = useHospital()
   const [legacyWard, setLegacyWard] = useState(false)
-  const demo = user?.hospitalId === 'hosp_demo'
+  const clinicalWorkspace = user?.hospitalId === 'hosp_demo' || (user?.roles?.includes(ROLE.DOCTOR) && !user.permDenies?.includes('clinical.workspace'))
   const showWard = ward || legacyWard
   const [wardVisit, setWardVisit] = useState(null)
   const [selected, setSelected] = useState(null)
@@ -60,10 +60,10 @@ export default function DoctorPage({ ward = false }) {
   )
   const departments = routingDepartments(config)
   const canOpen = (visit) => user?.roles?.includes(ROLE.DOCTOR) &&
-    canReviewVisit(visit, { id: user.userId, name: user.name }, departments)
+    canReviewVisit(visit, { id: staff?.find(s=>s.authUserId===user.userId)?.id || user.userId, name: user.name }, departments)
   const demoVisits = (visits || []).filter((visit) => (visit.type === 'inpatient') === showWard && canOpen(visit))
   const wards = [...new Set(demoVisits.map((visit) => visit.admission?.ward).filter(Boolean))].sort()
-  const worklist = demo
+  const worklist = clinicalWorkspace
     ? demoVisits.filter((visit) => showWard ? visit.status !== 'closed' && (!wardFilter || wardFilter === visit.admission?.ward) :
       worklistFilter === 'completed' ? Boolean(visit.clinical?.consultation) :
         !visit.clinical?.consultation && ['waiting', 'with_doctor'].includes(visit.status))
@@ -78,8 +78,8 @@ export default function DoctorPage({ ward = false }) {
   const doctors = (staff || []).filter((member) => member.active !== false && doctorIds.has(member.id))
 
   usePageHeader(
-    { title: demo ? (showWard ? 'Ward rounds' : 'Consultations') : 'Doctor workspace', subtitle: `${user?.hospitalName || 'Hospital'} · clinical work at a glance` },
-    [user?.hospitalName, demo, showWard],
+    { title: clinicalWorkspace ? (showWard ? 'Ward rounds' : 'Consultations') : 'Doctor workspace', subtitle: `${user?.hospitalName || 'Hospital'} · clinical work at a glance` },
+    [user?.hospitalName, clinicalWorkspace, showWard],
   )
 
   if (!isAdmin && !user?.roles?.includes(ROLE.DOCTOR)) {
@@ -99,7 +99,7 @@ export default function DoctorPage({ ward = false }) {
   return (
     <>
       <StatRow cols={3}>
-        <StatCard label="Patients to review" value={demo ? worklist.length : queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
+        <StatCard label="Patients to review" value={clinicalWorkspace ? worklist.length : queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
         <StatCard label="Prescriptions sent" value={mine.length} delta="visible to pharmacy" tone="info" />
         <StatCard label="Doctors on the team" value={doctors.length} delta="registered clinical staff" />
       </StatRow>
@@ -109,13 +109,13 @@ export default function DoctorPage({ ward = false }) {
           <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>
             <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
-          {demo && !showWard && worklist.length > 0 && (
+          {clinicalWorkspace && !showWard && worklist.length > 0 && (
             <p className="cell-sub mb-2">Click a patient or <strong>Clerk patient</strong> to write the clerking and consultation note, order tests and prescribe.</p>
           )}
-          {demo && showWard && user.roles?.includes(ROLE.DOCTOR) && (
+          {user.hospitalId==='hosp_demo' && showWard && user.roles?.includes(ROLE.DOCTOR) && (
             <a className="btn btn-quiet btn-sm mb-2" href="/ward-handoff-demo.html?view=doctor">Open fictional ward round walkthrough</a>
           )}
-          {demo ? (showWard ? <div className="mb-2"><Select aria-label="Filter by ward" value={wardFilter} onChange={(event) => setWardFilter(event.target.value)}>
+          {clinicalWorkspace ? (showWard ? <div className="mb-2"><Select aria-label="Filter by ward" value={wardFilter} onChange={(event) => setWardFilter(event.target.value)}>
             <option value="">All wards</option>{wards.map((wardName) => <option key={wardName}>{wardName}</option>)}
           </Select></div> : <div className="mb-2">
             <Button variant={worklistFilter === 'active' ? 'primary' : 'quiet'} aria-pressed={worklistFilter === 'active'} onClick={() => setWorklistFilter('active')}>Active</Button>
@@ -127,17 +127,17 @@ export default function DoctorPage({ ward = false }) {
           {worklist.length ? (
             <DataTable
               rows={worklist}
-              onRowClick={(visit) => demo && patientById.has(visit.patientId) ? setSelected(visit.id) : setPatient(patientById.get(visit.patientId) || null)}
+              onRowClick={(visit) => clinicalWorkspace && patientById.has(visit.patientId) ? setSelected(visit.id) : setPatient(patientById.get(visit.patientId) || null)}
               columns={[
                 { key: 'patient', header: 'Patient', render: (visit) => <div><div className="cell-strong">{visit.patientName}</div><div className="cell-sub">{visit.dibiaId}</div></div> },
-                ...(demo ? [{
+                ...(clinicalWorkspace ? [{
                   key: 'open', header: 'Action',
                   render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="primary" onClick={(event) => {
                     event.stopPropagation()
                     setSelected(visit.id)
                   }}>{showWard ? 'Open ward chart' : visit.clinical?.consultation ? 'View consultation' : 'Clerk patient'}</Button>,
                 }] : []),
-                ...(demo && !showWard ? [{
+                ...(clinicalWorkspace && !showWard ? [{
                   key: 'nursing', header: 'Nursing handover',
                   render: (visit) => visit.clinical?.triage ? <div><div className="cell-strong">{vitalsSummary(visit.vitals)}</div>
                     <div className="cell-sub">{visit.clinical.triage.author} · {relativeTime(visit.clinical.triage.at)}</div></div>
@@ -146,17 +146,17 @@ export default function DoctorPage({ ward = false }) {
                 showWard
                   ? { key: 'placement', header: 'Placement', render: (visit) => [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' · ') || 'Placement pending' }
                   : { key: 'department', header: 'Department', render: (visit) => visit.route?.emergency ? <Pill tone="critical">Emergency</Pill> : [visit.route?.department, visit.route?.unit].filter(Boolean).join(' / ') || 'Not assigned' },
-                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{demo ? !showWard && visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
+                { key: 'status', header: 'Status', render: (visit) => <Pill tone={visit.status === 'with_doctor' ? 'active' : 'pending'}>{clinicalWorkspace ? !showWard && visit.clinical?.consultation ? 'Completed' : (showWard ? visit.clinical?.roundDraft : visit.clinical?.draft) ? 'Draft in progress' :
                     showWard && visit.clinical?.rounds?.length ? 'Round signed' : !showWard && visit.clinical?.triage ? 'Ready for doctor' : 'Ready for review' : visit.status.replace(/_/g, ' ')}</Pill> },
                 { key: 'opened', header: showWard ? 'Admitted' : 'Waiting', render: (visit) => relativeTime(showWard ? visit.admission?.admittedAt || visit.openedAt : visit.openedAt) },
-                ...(user.hospitalId === 'hosp_demo' ? [{
+                ...(clinicalWorkspace ? [{
                   key: 'diagnostics', header: 'Diagnostics',
                   render: (visit) => <Button size="sm" variant="secondary" onClick={(event) => {
                     event.stopPropagation()
                     setDiagnosticVisit(visit)
                   }}>{(diagnostics || []).filter((order) => order.visitId === visit.id && order.releases.length).length || ''} Diagnostics</Button>,
                 }] : []),
-                ...(demo ? [{
+                ...(clinicalWorkspace ? [{
                   key: 'record', header: 'Record',
                   render: (visit) => patientById.has(visit.patientId) && <Button size="sm" variant="quiet" onClick={(event) => {
                     event.stopPropagation()
@@ -195,7 +195,7 @@ export default function DoctorPage({ ward = false }) {
         </Card>
       </div>
 
-      {(!demo || config.doctorTeamLink) && <div className="grid grid-2 mt-3">
+      {(!clinicalWorkspace || config.doctorTeamLink) && <div className="grid grid-2 mt-3">
         <Card>
           <CardHead title="Doctor communication" />
           <p className="text-muted">Connect with the doctor team using the hospital’s shared group link.</p>
@@ -210,7 +210,7 @@ export default function DoctorPage({ ward = false }) {
         </Card>
       </div>}
 
-      {user.hospitalId === 'hosp_demo' && diagnosticVisit && (
+      {clinicalWorkspace && diagnosticVisit && (
         <Card className="mt-3">
           <CardHead title={`Diagnostics · ${diagnosticVisit.patientName}`}>
             <Button variant="quiet" onClick={() => setDiagnosticVisit(null)}>Close Diagnostics</Button>

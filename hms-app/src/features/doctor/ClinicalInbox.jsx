@@ -21,9 +21,9 @@ export default function ClinicalInbox({ laboratory = false, embeddedVisitId }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const title = laboratory ? 'Laboratory worklist' : 'Nursing workspace'
-  if (user?.hospitalId !== 'hosp_demo' ||
+  if ((laboratory && user?.hospitalId !== 'hosp_demo') || user?.permDenies?.includes('clinical.workspace') ||
       !user?.roles?.includes(laboratory ? ROLE.LABORATORY_TECHNICIAN : ROLE.NURSE)) {
-    return <EmptyState icon="activity" title="This inbox requires the matching Demo Hospital role" />
+    return <EmptyState icon="activity" title="This inbox requires the matching clinical role" />
   }
   const items = (visits || []).filter((visit) => !embeddedVisitId || visit.id === embeddedVisitId).flatMap((visit) =>
     (laboratory ? visit.clinical?.orders || [] : visit.status !== 'closed' ? visit.clinical?.rounds || [] : [])

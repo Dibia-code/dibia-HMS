@@ -206,7 +206,7 @@ function AdmissionChart({ chart, service, writer }) {
     {clinical && chart.pregnant === true && <Partograph chart={chart} clock={service.clock} disabled={writer.disabled} save={save} />}
     {clinical && <ClinicalRecords chart={chart} clock={service.clock} disabled={writer.disabled} save={save}
       patientSupplyEnabled={service.data.patientSupplyEnabled} />}
-    {chart.access.nurse && user.hospitalId === 'hosp_demo' && <details className="ward-panel">
+    {chart.access.nurse && <details className="ward-panel">
       <summary>Signed doctor round handovers</summary>
       <ClinicalInbox embeddedVisitId={chart.id} />
     </details>}
@@ -243,7 +243,7 @@ export function DoctorWardChart({ visitId }) {
 
 export default function WardPage() {
   const repo=useRepo()
-  const {data:labOrders}=useLiveQuery(()=>repo.hospitalId==='hosp_demo' ? repo.list('diagnostic_orders') : [],[repo])
+  const {data:labOrders}=useLiveQuery(()=>repo.list('diagnostic_orders'),[repo])
   const { user } = useAuth()
   const [selected, setSelected] = useState('')
   const service = useWard()

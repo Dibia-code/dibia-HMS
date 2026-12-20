@@ -616,7 +616,7 @@ export default function DiagnosticsPage() {
   const canIntake = user.roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role))
   usePageHeader({ title: 'Laboratory and diagnostics', subtitle: 'Requests, specimens, results and reports' }, [])
 
-  if (user.hospitalId !== 'hosp_demo' || !canIntake) return <Card>Diagnostics preview access required.</Card>
+  if (user.permDenies?.includes('clinical.workspace') || !canIntake) return <Card>Diagnostics preview access required.</Card>
   const all = orders || []
   const visitMap = new Map((visits || []).map((visit) => [visit.id, visit]))
   const patientMap = new Map((patients || []).map((p) => [p.id, p]))

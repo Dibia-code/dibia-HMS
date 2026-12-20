@@ -372,7 +372,7 @@ export default function TheatrePage() {
   const { data: surgeries } = useLiveQuery(() => repo.list('surgeries'), [repo])
   usePageHeader({
     title: 'Surgery', subtitle: 'Bookings, theatre, recovery and past surgeries',
-    actions: canEdit && user.hospitalId === 'hosp_demo' ? <Button variant="primary" icon="plus" onClick={() => setBooking(true)}>Book surgery</Button> : null,
+    actions: canEdit ? <Button variant="primary" icon="plus" onClick={() => setBooking(true)}>Book surgery</Button> : null,
   }, [canEdit, user.hospitalId])
 
   const all = useMemo(() => (surgeries || []).slice().sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt))), [surgeries])
@@ -388,7 +388,6 @@ export default function TheatrePage() {
   const filter = groups[params.get('tab')] ? params.get('tab') : 'upcoming'
   const setFilter = (tab) => setParams(tab === 'upcoming' ? {} : { tab })
 
-  if (user.hospitalId !== 'hosp_demo') return <EmptyState icon="activity" title="Theatre is in the Demo Hospital for now" hint="Live hospitals need the theatre tables on the server first." />
   if (open) return <CaseDetail surgery={open} canEdit={canEdit} onBack={() => setParams(params.get('tab') ? { tab: params.get('tab') } : {})} />
 
   return (

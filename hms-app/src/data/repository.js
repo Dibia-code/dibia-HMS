@@ -40,7 +40,7 @@ function hasBranchIndex(entity) {
 }
 
 // Staff + record pairs viewed recently, so re-renders do not flood the audit trail.
-const RECENT_VIEWS = new Map()
+
 
 // Outpatient visits whose work is done once the bill is paid: the doctor signed with a
 // leaving next step (or pharmacy is finished), or it was a pharmacy-only walk-in.
@@ -652,15 +652,17 @@ export class LocalRepository {
     }
 
     const db = await getDB()
-    const tx = db.transaction(['visits', 'prescriptions', 'audit_log'], 'readwrite')
+    const tx = db.transaction(['visits','staff','patients','prescriptions','audit_log','outbox'], 'readwrite')
     const current = await tx.objectStore('visits').get(visit.id)
     const clinical = current?.clinical
     const encounter = [clinical?.draft, clinical?.consultation, clinical?.roundDraft, ...(clinical?.rounds || [])]
       .find((item) => item?.id === encounterId)
-    if (this.hospitalId !== 'hosp_demo' || current?.hospitalId !== this.hospitalId || current?.status === 'closed' ||
+    const clinician=current?.route?.doctorId && await tx.objectStore('staff').get(current.route.doctorId)
+    const currentPatient=await tx.objectStore('patients').get(patient.id)
+    if (!currentPatient || currentPatient.hospitalId!==this.hospitalId || current?.hospitalId !== this.hospitalId || current?.status === 'closed' ||
         (this.branchId && current.branchId !== this.branchId) || current.patientId !== patient.id ||
         !encounter || encounter.authorId !== actor?.id ||
-        (current.route?.doctorId && current.route.doctorId !== actor.id) ||
+        (current.route?.doctorId && current.route.doctorId !== actor.id && clinician?.authUserId!==actor.id) ||
         (!current.route?.doctorId && current.route?.doctor && current.route.doctor !== actor.name)) {
       throw new Error('This encounter is no longer available for prescribing.')
     }
@@ -672,7 +674,9 @@ export class LocalRepository {
         lineDetails(rx.lines || []) === lineDetails(record.lines))) {
       throw new Error('An identical prescription is already pending for this encounter.')
     }
+    enforceAllergies(currentPatient,record.lines)
     await prescriptions.add(record)
+    if(this.hospitalId!=='hosp_demo')await this._enqueue(tx,{entity:'prescriptions',op:'create',recordId:record.id,payload:record})
     await tx.objectStore('audit_log').add(changes.at(-1).record)
     await tx.done
     emitChange(['prescriptions', 'audit_log'])
@@ -753,7 +757,7 @@ export class LocalRepository {
       throw new Error('Quantity exceeds the remaining prescription')
     }
     let stock
-    if (billed.length || (rx.hospitalId === 'hosp_demo' && config?.pharmacyCollectPayments === false)) {
+    if (billed.length || (config?.pharmacyCollectPayments === false)) {
       const payments = await tx.objectStore('payments').index('by_visit').getAll(visit.id)
       if (!billed.length || settlement(visit, payments, config).balance > 0) {
         tx.abort()
@@ -872,7 +876,7 @@ export class LocalRepository {
     const line = rx.lines.find((l) => l.id === lineId)
     if (!line) { tx.abort(); throw new Error('Prescription line not found') }
     const visit = await tx.objectStore('visits').get(rx.visitId)
-    if ((rx.hospitalId === 'hosp_demo' && config?.pharmacyCollectPayments === false) || line.status === 'cancelled' || !Number.isInteger(qty) || qty < 1 || qty > line.qty - (line.dispensedQty || 0) ||
+    if ((config?.pharmacyCollectPayments === false) || line.status === 'cancelled' || !Number.isInteger(qty) || qty < 1 || qty > line.qty - (line.dispensedQty || 0) ||
         (visit.charges || []).some((c) => c.prescriptionId === prescriptionId && c.lineId === lineId && !c.dispensingId)) {
       tx.abort()
       throw new Error('Check the outstanding quantity and cashier bill first')
@@ -1065,11 +1069,8 @@ export class LocalRepository {
   }
 
   // ---------------------------------------------------------- theatre
-  // Surgeries live in the browser for the Demo Hospital (like clinical writes);
-  // live tenants need backend tables first. Fees and items used go onto the
-  // visit bill (visits sync as usual) so Cashier collects them.
+  // Staff cases sync after the linked visit. Demo cases stay local.
   async bookSurgery({ surgery, fees = {}, actor }) {
-    if (this.hospitalId !== 'hosp_demo') throw new Error('Theatre is available in the Demo Hospital only for now.')
     const db = await getDB()
     const tx = db.transaction(['surgeries', 'visits', 'patients', 'audit_log', 'outbox'], 'readwrite')
     const patient = await tx.objectStore('patients').get(surgery.patientId)
@@ -1081,7 +1082,7 @@ export class LocalRepository {
     const id = uuid()
     const record = {
       status: 'booked', urgency: 'elective', preOp: {}, who: {}, milestones: {}, events: [], items: [], counts: {}, opNote: {}, recovery: { obs: [] },
-      ...surgery, id, hospitalId: this.hospitalId, branchId: visit?.branchId ?? this.branchId,
+      ...surgery, id, revision:1,hospitalId: this.hospitalId, branchId: visit?.branchId ?? this.branchId,
       patientName: patient.fullName, dibiaId: patient.dibiaId, sex: patient.sex, allergies: patient.allergies || '',
       bookedBy: actor.userId, bookedByName: actor.name, createdAt: now, updatedAt: now,
     }
@@ -1098,6 +1099,7 @@ export class LocalRepository {
     await tx.objectStore('surgeries').put(record)
     await tx.objectStore('visits').put(nextVisit)
     await this._enqueue(tx, { entity: 'visits', op: visits.some((v) => v.id === visit.id) ? 'update' : 'create', recordId: nextVisit.id, payload: nextVisit })
+    if(this.hospitalId!=='hosp_demo') await this._enqueue(tx,{entity:'surgeries',op:'create',recordId:id,payload:record})
     await this._auditIn(tx, 'surgery.booked', `${patient.fullName} · ${record.procedure}`, { actorId: actor.userId, patientId: patient.id, kind: 'change', after: { scheduledAt: record.scheduledAt, fees: lines.reduce((t, l) => t + l.unitPrice, 0) } })
     await tx.done
     emitChange(['surgeries', 'visits', 'audit_log'])
@@ -1118,8 +1120,9 @@ export class LocalRepository {
     }
     const now = new Date().toISOString()
     const events = text ? [...(existing.events || []), { id: uuid(), at: now, kind: action.replace('surgery.', ''), text, by: actor.name }] : existing.events
-    const record = { ...existing, ...patch, events, id, updatedAt: now }
+    const record = { ...existing, ...patch, events, id,revision:(existing.revision||0)+1, updatedAt: now }
     await tx.objectStore('surgeries').put(record)
+    if(this.hospitalId!=='hosp_demo') await this._enqueue(tx,{entity:'surgeries',op:'update',recordId:id,payload:record})
     await this._auditIn(tx, action, `${existing.patientName} · ${existing.procedure}`, { actorId: actor.userId, patientId: existing.patientId, kind: 'change', ...(text ? { reason: text } : {}) })
     await tx.done
     emitChange(['surgeries', 'audit_log'])
@@ -1155,7 +1158,13 @@ export class LocalRepository {
     }
     const item = { id: charge.id, productId: product?.id || null, name: label, qty, unitPrice: price, at: now, by: actor.name, shortfall }
     const note = `Used ${qty} × ${label}${shortfall ? ` (${shortfall} not in stock records)` : ''}`
-    await tx.objectStore('surgeries').put({ ...surgery, items: [...(surgery.items || []), item], events: [...(surgery.events || []), { id: uuid(), at: now, kind: 'item', text: note, by: actor.name }], updatedAt: now })
+    const updatedCase={...surgery}
+    updatedCase.revision=(surgery.revision || 0)+1
+    updatedCase.items=[...(surgery.items || []),item]
+    updatedCase.events=[...(surgery.events || []),{id:uuid(),at:now,kind:'item',text:note,by:actor.name}]
+    updatedCase.updatedAt=now
+    await tx.objectStore('surgeries').put(updatedCase)
+    if(this.hospitalId!=='hosp_demo') await this._enqueue(tx,{entity:'surgeries',op:'update',recordId:surgeryId,payload:updatedCase})
     await this._auditIn(tx, 'surgery.item_used', `${surgery.patientName} · ${label}`, { actorId: actor.userId, patientId: surgery.patientId, kind: 'change', after: { qty, unitPrice: price } })
     await tx.done
     emitChange(['surgeries', 'visits', 'products', 'batches', 'stock_movements', 'audit_log'])
@@ -1163,13 +1172,8 @@ export class LocalRepository {
   }
 
   // Opening a record is logged like a change (NDPA: who saw a patient's data).
-  // The same person reopening the same record within 10 minutes counts once.
   async logRecordView({ recordType, recordId, patientId, patientName, label, actor }) {
     if (!actor?.userId || !recordId) return null
-    const key = `${this.hospitalId}|${actor.userId}|${recordType}|${recordId}`
-    const now = Date.now()
-    if (now - (RECENT_VIEWS.get(key) || 0) < 10 * 60_000) return null
-    RECENT_VIEWS.set(key, now)
     const record = this._audit('record.viewed', `${patientName || 'Patient'} · ${label || recordType}`, {
       actorId: actor.userId, kind: 'view', recordType, recordId, patientId: patientId || null,
       actorName: actor.name || '', actorRoles: actor.roles || [],
@@ -1246,13 +1250,13 @@ export class LocalRepository {
 
   // Clinical demo records belong to the existing visit and never enter the live sync queue.
   async recordDemoClinical({ visitId, revision, actorId, action, change }) {
-    if (this.hospitalId !== 'hosp_demo') throw new Error('This clinical workflow is available in Demo Hospital.')
     const db = await getDB()
-    const tx = db.transaction(['visits', 'staff', 'staff_roles', 'hospitals', 'audit_log'], 'readwrite')
+    const tx = db.transaction(['visits','staff','staff_roles','hospitals','audit_log','outbox'],'readwrite')
     const visits = tx.objectStore('visits')
     const visit = await visits.get(visitId)
-    const actor = await tx.objectStore('staff').get(actorId)
-    const links = await tx.objectStore('staff_roles').index('by_staff').getAll(actorId)
+    const staff = tx.objectStore('staff')
+    const actor = await staff.get(actorId) || (await staff.index('by_hospital').getAll(this.hospitalId)).find(s=>s.authUserId===actorId)
+    const links = actor ? await tx.objectStore('staff_roles').index('by_staff').getAll(actor.id) : []
     const role = action === 'clinical.result' ? 'laboratory_technician' :
       ['clinical.handover_acknowledged', 'clinical.triage_handover'].includes(action) ? 'nurse' : 'doctor'
     const branchId = this.branchId || actor?.branchId
@@ -1283,6 +1287,7 @@ export class LocalRepository {
     // Only nursing triage, or the doctor recording vitals (no nurse on shift), may replace the visit's vitals.
     const nextVitals = ['clinical.triage_handover', 'clinical.vitals_recorded'].includes(action) && vitals ? { vitals } : {}
     const record = { ...visit, ...nextVitals, status, clinical: { ...clinical, ...next, revision: revision + 1 }, updatedAt: at }
+    if(this.hospitalId!=='hosp_demo') await this._enqueue(tx,{entity:'visits',op:'update',recordId:visitId,payload:record})
     await visits.put(record)
     await tx.objectStore('audit_log').put({
       ...this._audit(action, visit.visitNo, { actorId }), branchId: visit.branchId, at,
@@ -1328,8 +1333,8 @@ export class LocalRepository {
   }
 
   _checkDiagnosticScope(actor) {
-    if (this.hospitalId !== 'hosp_demo' || actor.hospitalId !== this.hospitalId) {
-      throw new Error('Diagnostics is available in the fictional hospital preview.')
+    if (!this.hospitalId || actor.hospitalId !== this.hospitalId || actor.permDenies?.includes('clinical.workspace')) {
+      throw new Error('Diagnostics access required.')
     }
   }
 
@@ -1349,7 +1354,8 @@ export class LocalRepository {
       throw new Error('Enter a service name, area and valid price.')
     }
     const db = await getDB()
-    await db.put('diagnostic_services', { ...service, hospitalId: this.hospitalId })
+    const op=await db.get('diagnostic_services',service.id) ? 'update' : 'create'
+    await this._commit([{entity:'diagnostic_services',op,record:{...service,hospitalId:this.hospitalId}}])
     emitChange(['diagnostic_services'])
   }
 
@@ -1391,7 +1397,7 @@ export class LocalRepository {
     }
 
     const db = await getDB()
-    const tx = db.transaction(['diagnostic_orders', 'diagnostic_services', 'visits', 'audit_log'], 'readwrite')
+    const tx = db.transaction(['diagnostic_orders','staff','diagnostic_services','visits','audit_log','outbox'], 'readwrite')
     const orders = tx.objectStore('diagnostic_orders')
     const visits = tx.objectStore('visits')
     const visit = await visits.get(visitId)
@@ -1399,7 +1405,8 @@ export class LocalRepository {
         ((this.branchId || actor.branchId) && visit.branchId !== (actor.branchId || this.branchId))) {
       throw new Error('Select an open visit in your branch.')
     }
-    const assigned = visit.route?.doctorId ? visit.route.doctorId === actor.userId
+    const clinicianRecord=visit.route?.doctorId && await tx.objectStore('staff').get(visit.route.doctorId)
+    const assigned = visit.route?.doctorId ? (visit.route.doctorId === actor.userId || clinicianRecord?.authUserId===actor.userId)
       : visit.route?.doctor ? visit.route.doctor === actor.name : visit.status === 'with_doctor'
     if (source === 'clinical' && !assigned) throw new Error('Order from your assigned visit.')
     const existing = await orders.get(id)
@@ -1442,6 +1449,10 @@ export class LocalRepository {
     const audit = this._audit('diagnostics.ordered', id, { actorId: actor.userId })
     await orders.add(order)
     await visits.put(billed)
+    if(this.hospitalId!=='hosp_demo'){
+      await this._enqueue(tx,{entity:'visits',op:'update',recordId:visit.id,payload:billed})
+      await this._enqueue(tx,{entity:'diagnostic_orders',op:'create',recordId:id,payload:order})
+    }
     await tx.objectStore('audit_log').put(audit)
     await tx.done
     emitChange(['diagnostic_orders', 'visits', 'audit_log'])
@@ -1456,7 +1467,7 @@ export class LocalRepository {
       throw new Error('This action requires Diagnostics authorisation.')
     }
     const db = await getDB()
-    const tx = db.transaction(['diagnostic_orders', 'audit_log', 'visits','hospitals','payments'], 'readwrite')
+    const tx = db.transaction(['diagnostic_orders','audit_log','visits','hospitals','payments','outbox'], 'readwrite')
     const store = tx.objectStore('diagnostic_orders')
     const order = await store.get(orderId)
     if (!order || order.hospitalId !== this.hospitalId ||
@@ -1486,9 +1497,12 @@ export class LocalRepository {
       const charge = visit?.charges?.find((item) => item.id === order.id)
       if (!charge) throw new Error('The original charge is missing. Reconcile the bill before cancelling.')
       const reversal = { ...charge, id: `${order.id}:cancel`, unitPrice: -charge.unitPrice, at: next.updatedAt }
-      await visits.put({ ...visit, charges: [...visit.charges, reversal], updatedAt: next.updatedAt })
+      const adjusted={ ...visit, charges: [...visit.charges, reversal], updatedAt: next.updatedAt }
+      await visits.put(adjusted)
+      if(this.hospitalId!=='hosp_demo') await this._enqueue(tx,{entity:'visits',op:'update',recordId:visit.id,payload:adjusted})
     }
     await store.put(next)
+    if(this.hospitalId!=='hosp_demo') await this._enqueue(tx,{entity:'diagnostic_orders',op:'update',recordId:orderId,payload:next})
     await tx.objectStore('audit_log').put(this._audit('diagnostics.' + action, orderId, { actorId: actor.userId }))
     await tx.done
     emitChange(['diagnostic_orders', 'audit_log', 'visits'])

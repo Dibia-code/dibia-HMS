@@ -14,6 +14,9 @@ function databaseUrl() {
 }
 
 const entityTables = {
+  diagnostic_services:{table:'diagnostic_services',fields:{}},
+  diagnostic_orders:{table:'diagnostic_orders',fields:{visitId:'visit_id',patientId:'patient_id'}},
+  surgeries:{table:'surgeries',fields:{visitId:'visit_id',patientId:'patient_id'}},
   hospitals: { table: 'tenants', fields: { slug: 'slug', name: 'name', address: 'address', phone: 'phone', logoUrl: 'logo_url', status: 'status', createdAt: 'created_at', updatedAt: 'updated_at' } },
   branches: { table: 'branches', fields: { name: 'name', address: 'address', phone: 'phone', isMain: 'is_main', createdAt: 'created_at', updatedAt: 'updated_at' } },
   staff: { table: 'staff', fields: { name: 'name', email: 'email', phone: 'phone', profession: 'profession', active: 'active', pinHash: 'pin_hash', createdAt: 'created_at', updatedAt: 'updated_at' } },
@@ -45,8 +48,8 @@ const entityTables = {
   staff_roles: { table: 'staff_roles', fields: { staffId: 'staff_id', role: 'role', createdAt: 'created_at' } },
 }
 
-const branchTables = new Set(['staff', 'patients', 'visits', 'appointments', 'products', 'batches', 'sales', 'purchase_orders', 'stock_movements', 'stock_counts', 'prescriptions', 'dispensings', 'payments', 'refunds', 'expenses', 'shift_reports'])
-const updatedTables = new Set(['branches', 'staff', 'patients', 'visits', 'appointments', 'products', 'batches', 'customers', 'suppliers', 'sales', 'purchase_orders', 'transfers', 'prescriptions', 'devices'])
+const branchTables = new Set(['diagnostic_orders','surgeries','staff', 'patients', 'visits', 'appointments', 'products', 'batches', 'sales', 'purchase_orders', 'stock_movements', 'stock_counts', 'prescriptions', 'dispensings', 'payments', 'refunds', 'expenses', 'shift_reports'])
+const updatedTables = new Set(['diagnostic_services','diagnostic_orders','surgeries','branches', 'staff', 'patients', 'visits', 'appointments', 'products', 'batches', 'customers', 'suppliers', 'sales', 'purchase_orders', 'transfers', 'prescriptions', 'devices'])
 const deletedTables = new Set(['branches', ...Object.values(entityTables).map(({ table }) => table).filter((table) => !['tenants', 'hospital_settings', 'staff_roles'].includes(table))])
 const privateAttributes = new Set(['password','passwordhash','pin','pinhash','token','refreshtoken','accesstoken','secret','apikey',['service','account'].join(''),'privatekey','credential'])
 
@@ -303,18 +306,21 @@ function relationData(entity, tenantId, recordId, payload, deleted) {
     const authAssignment = updateAssignments.findIndex((assignment) => assignment.startsWith('auth_user_id='))
     if (authAssignment !== -1) updateAssignments[authAssignment] = 'auth_user_id=coalesce(excluded.auth_user_id,public.staff.auth_user_id)'
   }
-  const updateSql = updateAssignments.length ? `do update set ${updateAssignments.join(', ')}` : 'do nothing'
+  const updateSql = updateAssignments.length && entity !== 'audit_log'
+    ? `do update set ${updateAssignments.join(', ')} where ${config.table}.hospital_id=excluded.hospital_id` : 'do nothing'
   const sql = `insert into public.${config.table} (${columns.join(',')}) values (${placeholders.join(',')}) on conflict (${conflict}) ${updateSql}`
   return { sql, values, table: config.table }
 }
 
 export async function saveDomainRecord(client, tenantId, entity, recordId, payload, deleted = false) {
+  if(entity==='hospitals' && recordId!==tenantId) throw Object.assign(Error('Record unavailable'),{code:'SCOPE'})
   if (entity === 'staff_roles' && deleted) {
     await client.query('delete from public.staff_roles where hospital_id=$1 and id=$2', [tenantId, recordId])
     return
   }
   const result = relationData(entity, tenantId, recordId, payload, deleted)
-  await client.query(result.sql, result.values)
+  const write=await client.query(result.sql,result.values)
+  if (!write.rowCount) throw Object.assign(Error('Record unavailable'),{code:'SCOPE'})
 }
 
 export async function getDomainRecord(tenantId, entity, recordId, client = getPool()) {
@@ -376,7 +382,12 @@ function payloadFromRow(entity, row) {
   for (const [key, column] of Object.entries(config.fields)) {
     if (row[column] !== null && row[column] !== undefined) value[key] = row[column]
   }
-  if (entity === 'audit_log') value.metadata = row.metadata || {}
+  if(entity==='patients') {
+    value.fullName ||= [row.first_name,row.last_name].filter(Boolean).join(' ')
+    value.surname ||= row.last_name
+    if(!value.dob && row.date_of_birth) value.dob=String(row.date_of_birth).slice(0,10)
+  }
+  if (entity === 'audit_log') Object.assign(value,{metadata:row.metadata || {},at:row.created_at,patientId:row.metadata?.patientId,recordType:row.metadata?.recordType})
   if (row.branch_id) value.branchId = row.branch_id
   if (row.is_deleted) value.deleted = true
   return value

@@ -53,6 +53,7 @@ try {
   assert.equal(accounts.length,19)
   phase='seed'
   await db.query('select private.reset_training_hospital()')
+  const sessions={}
   for(const {identifier,password,code} of accounts) {
     phase='login'
     const login=await fetch(endpoint+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier,password})})
@@ -62,6 +63,7 @@ try {
     assert.equal(user.hospitalId,'isolated_fixture_v1')
     phase='help'
     const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'}
+    sessions[code]={user,headers}
     const help=await fetch(endpoint+'/assistant/help',{method:'POST',headers,body:JSON.stringify({topic:'sync'})})
     assert.equal(help.status,200)
     if(code==='doctor'||code==='cashier'){
@@ -69,6 +71,49 @@ try {
       assert.equal(bill.status,code==='doctor'?403:200)
     }
   }
+  phase='registration'
+  const push=async(role,entity,op,payload,allowed=true)=>{
+    const opId=randomBytes(16).toString('hex')
+    const response=await fetch(endpoint+'/sync',{method:'POST',headers:sessions[role].headers,
+      body:JSON.stringify({ops:[{opId,recordId:payload.id,entity,op,payload}]})})
+    phase=entity+' '+op+' '+role+' '+response.status
+    assert.equal(response.status,200)
+    const result=await response.json()
+    if(allowed)assert.deepEqual(result.acked,[opId])
+    else assert.equal(result.rejected.length,1)
+  }
+  const branchId=sessions.receptionist.user.branchId
+  const person={id:'test-registration',branchId,firstName:'Training',lastName:'Visitor',dibiaId:'TRAIN-001'}
+  await push('receptionist','patients','create',person)
+  const visit={id:'test-visit',patientId:person.id,branchId,route:{department:'General outpatient',doctorId:'isolated_fixture_v1doctor'},status:'waiting'}
+  await push('receptionist','visits','create',visit)
+  await push('receptionist','visits','update',{...visit,patientId:'isolated_fixture_v12'},false)
+  const vitals={pulse:'72',temperature:'37',bloodPressure:'120/80'}
+  const clinical={revision:1,triage:{vitals,authorId:sessions.nurse.user.id}}
+  await push('receptionist','visits','update',{...visit,vitals,clinical},false)
+  await push('nurse','visits','update',{...visit,vitals,clinical})
+  const signed={...visit,vitals,clinical:{...clinical,revision:2,consultation:{authorId:sessions.doctor.user.id,fields:{plan:'Training follow-up'}}}}
+  await push('doctor','visits','update',signed)
+  await push('doctor','visits','update',{...signed,clinical:{revision:3,consultation:null}},false)
+  assert.equal((await db.query("select 1 from public.audit_logs where record_id='test-visit'")).rowCount,3)
+  console.log('PASS isolated registration, queue, triage, consultation, audit and refusal cases')
+  const rx={id:'rx-test',branchId,visitId:visit.id,patientId:person.id,createdBy:sessions.doctor.user.id,source:'dibia',status:'pending',lines:[{id:'line',drugName:'Amoxicillin',qty:1}]}
+  await push('doctor','prescriptions','create',rx)
+  await push('doctor','patients','update',{...person,allergies:['Penicillin']})
+  await push('doctor','prescriptions','create',{...rx,id:'rx-block'},false)
+  await push('pharmacist','dispensings','create',{id:'dispense-test',branchId,prescriptionId:rx.id,patientId:person.id,drugName:'Amoxicillin',qty:1,lineId:'line'},false)
+  console.log('PASS rechecked allergy at prescribing and dispensing')
+  const order={id:'test-order',branchId,visitId:visit.id,patientId:person.id,service:{id:'fbc'},source:'clinical',status:'ordered',revision:1,question:'Sample request'}
+  const charges=[{id:order.id,qty:1,unitPrice:5000,type:'diagnostics'}]
+  await push('doctor','visits','update',{...signed,charges})
+  await push('doctor','diagnostic_orders','create',order)
+  const collect={...order,revision:2,history:[{action:'collect'}],specimenId:'training-sample'}
+  await push('cashier','diagnostic_orders','update',collect,false)
+  await push('laboratory_technician','diagnostic_orders','update',collect)
+  const surgery={id:'test-case',patientId:person.id,visitId:visit.id,procedure:'Fictional case',branchId,status:'booked',bookedBy:sessions.doctor.user.id,revision:1}
+  await push('doctor','surgeries','create',surgery)
+  await push('nurse','surgeries','update',{...surgery,revision:2,status:'completed'},false)
+  console.log('PASS isolated billed order, specimen collection, theatre booking and denied transitions')
   phase='reseed'
   await db.query('select private.reset_training_hospital()')
   assert.equal((await db.query("select 1 from public.patients where hospital_id='isolated_fixture_v1'")).rowCount,12)
