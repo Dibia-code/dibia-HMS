@@ -39,6 +39,15 @@ export default function PatientRecord({ patient, onClose }) {
   const [value, setValue] = useState('')
   const [tab, setTab] = useState('details')
   const [kind, setKind] = useState('all')
+  const { data: conflict } = useLiveQuery(()=>repo.patientConflict(patient.id),[repo,patient.id])
+  const [reason,setReason] = useState('')
+  async function resolve(local) {
+    try {
+      await repo.resolveConflict(conflict,local,reason,user.id)
+      toast.success('Reviewed version queued')
+      onClose()
+    } catch(error) { toast.error(error.message) }
+  }
   const canAudit = can(PERM.AUDIT_VIEW)
   const { config } = useHospital()
   const { data: surgeries } = useLiveQuery(() => repo.list('surgeries').catch(() => []), [repo])
@@ -76,6 +85,16 @@ export default function PatientRecord({ patient, onClose }) {
 
   return (
     <Modal title={patient.fullName} onClose={onClose} labelledBy="record-title" actions={<Button variant="primary" onClick={onClose}>Close</Button>}>
+      {conflict && can(PERM.PATIENTS_MANAGE) && <section role="alert">
+        <h3>Review conflicting edits</h3>
+        <p>Both drafts stay on this device. Allergy entries from both versions will be retained. Review them in clerking.</p>
+        <table><thead><tr><th>Field</th><th>Server</th><th>This device</th></tr></thead>
+        <tbody>{[...new Set([...Object.keys(conflict.server),...Object.keys(conflict.draft)])].filter(k=>JSON.stringify(conflict.server[k])!==JSON.stringify(conflict.draft[k])).map(k=>
+          <tr key={k}><th>{k}</th><td>{JSON.stringify(conflict.server[k])}</td><td>{JSON.stringify(conflict.draft[k])}</td></tr>)}</tbody></table>
+        <Input label="Reason for decision" value={reason} onChange={e=>setReason(e.target.value)}/>
+        <Button disabled={!reason.trim()} onClick={()=>resolve(false)}>Keep server fields</Button>
+        <Button disabled={!reason.trim()} onClick={()=>resolve(true)}>Keep device fields</Button>
+      </section>}
       {canAudit && <div className="filter-chips mb-2" role="tablist" aria-label="Record sections">
         <button type="button" role="tab" aria-selected={tab === 'details'} className={`filter-chip ${tab === 'details' ? 'active' : ''}`} onClick={() => setTab('details')}>Details</button>
         <button type="button" role="tab" aria-selected={tab === 'access'} className={`filter-chip ${tab === 'access' ? 'active' : ''}`} onClick={() => setTab('access')}>Access history</button>

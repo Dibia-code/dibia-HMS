@@ -81,6 +81,7 @@ try {
     const result=await response.json()
     if(allowed)assert.deepEqual(result.acked,[opId])
     else assert.equal(result.rejected.length,1)
+    return result
   }
   const branchId=sessions.receptionist.user.branchId
   const person={id:'test-registration',branchId,firstName:'Training',lastName:'Visitor',dibiaId:'TRAIN-001'}
@@ -99,7 +100,12 @@ try {
   console.log('PASS isolated registration, queue, triage, consultation, audit and refusal cases')
   const rx={id:'rx-test',branchId,visitId:visit.id,patientId:person.id,createdBy:sessions.doctor.user.id,source:'dibia',status:'pending',lines:[{id:'line',drugName:'Amoxicillin',qty:1}]}
   await push('doctor','prescriptions','create',rx)
-  await push('doctor','patients','update',{...person,allergies:['Penicillin']})
+  await push('doctor','patients','update',{...person,revision:1,allergies:['Penicillin']})
+  const stale=await push('receptionist','patients','update',{...person,revision:1,address:'Fixture'},false)
+  assert.equal(stale.rejected[0].code,'patient_conflict')
+  assert.deepEqual(stale.rejected[0].current.allergies,['Penicillin'])
+  await push('receptionist','patients','update',{...stale.rejected[0].current,revision:2,address:'Fixture'})
+  console.log('PASS stale patient rejected and reviewed revision accepted')
   await push('doctor','prescriptions','create',{...rx,id:'rx-block'},false)
   await push('pharmacist','dispensings','create',{id:'dispense-test',branchId,prescriptionId:rx.id,patientId:person.id,drugName:'Amoxicillin',qty:1,lineId:'line'},false)
   console.log('PASS rechecked allergy at prescribing and dispensing')
