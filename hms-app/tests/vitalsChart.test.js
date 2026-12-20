@@ -66,3 +66,15 @@ test('chart reading in plain words', () => {
   assert.equal(p.fhr.level, 'alert')
   assert.match(p.contractions.text, /strong/)
 })
+
+test('BP interpretation uses the higher ISH category and flags pregnancy emergencies',()=>{
+ for(const [systolic,diastolic,expected] of [[142,88,'Grade 1'],[156,96,'Grade 1'],[160,98,'Grade 2'],[129,84,'Normal'],[129,85,'High-normal'],[130,80,'High-normal'],[125,90,'Grade 1'],[125,100,'Grade 2']]){
+   const bp=interpretVitals([{systolic,diastolic}]).find(i=>i.key==='systolic')
+   assert.ok(bp.text.startsWith(expected),bp.text)
+ }
+ for(const [systolic,diastolic] of [[160,90],[150,110]]) {
+   const bp=interpretVitals([{systolic,diastolic,pregnant:true}]).find(i=>i.key==='systolic')
+   assert.equal(bp.level,'alert')
+   assert.match(bp.text,/Urgent/)
+ }
+})

@@ -1,3 +1,4 @@
+import {pressureCategory,ageYears} from '../../../../backend/src/vital-safety.js'
 import CriticalAlert from '@/features/diagnostics/CriticalAlert'
 import { allergySource, classOf, medicationAlerts } from '@/lib/interactions'
 import { useEffect, useRef, useState } from 'react'
@@ -255,6 +256,8 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   const age = ageFrom(patient.dob) || patient.ageAtRegistration || ''
   const saveState = busy || autosaving ? 'Saving…' : clinical[draftKey] && !unsaved ? `Draft saved ${clinicalDate(clinical[draftKey].at)}` : unsaved ? 'Unsaved changes' : ''
   const vitals = visit.vitals || {}
+  const [systolic,diastolic]=String(vitals.bloodPressure || '').split('/')
+  const category=pressureCategory({systolic,diastolic,age:ageYears(patient),pregnant:patient.pregnant || visit.pregnant || visit.admission?.pregnant})
   const vitalTiles = [
     ['BP', vitals.bloodPressure, 'mmHg'], ['Pulse', vitals.pulse, 'bpm'], ['Temp', vitals.temperature, '°C'],
     ['Resp', vitals.respiratoryRate, '/min'], ['SpO₂', vitals.oxygen, '%'], ['Weight', vitals.weight, 'kg'],
@@ -302,6 +305,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
       </div>
       {diagnostics?.map(o=><CriticalAlert key={o.id} order={o}/>)}
       <div className="cv-vitals">
+        {vitals.bloodPressure && <strong role={category.startsWith("Urgent")?"alert":undefined}>BP · {category}</strong>}
         {!!vitals.flags?.length && <strong role="alert">Review confirmed readings: {vitals.flags.join(", ")} · {vitals.reason}</strong>}
         {vitalTiles.length ? vitalTiles.map(([label, value, unit]) => <div key={label} className="cv-vital">
           <span>{label}</span><strong>{value}<small>{unit}</small></strong>

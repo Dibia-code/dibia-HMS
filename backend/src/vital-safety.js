@@ -41,3 +41,15 @@ export function requireVitals(values,age) {
   if(flags.length && (values.confirmed!==true || !values.reason?.trim())) throw Error('Confirm unusual readings and document the reason.')
   return flags
 }
+
+// ISH 2020 categories use the higher of the two readings.
+export function pressureCategory({systolic:s,diastolic:d,pregnant,age}) {
+  if (s==null || d==null || !Number.isFinite(+s) || !Number.isFinite(+d) || +d>=+s) return 'Check reading'
+  if (pregnant && (s>=160 || d>=110)) return 'Urgent pregnancy review'
+  if (pregnant) return s>=140 || d>=90 ? 'Raised in pregnancy' : 'Review in pregnancy'
+  if (age!=null && age<18) return 'Paediatric review'
+  if (s>=160 || d>=100) return 'Grade 2'
+  if (s>=140 || d>=90) return 'Grade 1'
+  if (s>=130 || d>=85) return 'High-normal'
+  return s<90 ? 'Low systolic pressure' : 'Normal'
+}

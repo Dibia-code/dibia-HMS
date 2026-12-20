@@ -1,3 +1,4 @@
+import {pressureCategory} from '../../../backend/src/vital-safety.js'
 // Vital-sign series for the ward TPR/BP chart and the partograph.
 // Structured `vitals` are used when present; older free-text observations
 // ("T 36.8, P 89, R 30, BP 190/130, SpO2 100%") are parsed so they chart too.
@@ -6,7 +7,7 @@ export const VITAL_PANELS = [
   { key: 'temperature', label: 'Temperature', unit: '°C', min: 35, max: 41, normal: [36.1, 37.5] },
   { key: 'pulse', label: 'Pulse', unit: '/min', min: 40, max: 160, normal: [60, 100] },
   { key: 'respiratoryRate', label: 'Respiration', unit: '/min', min: 5, max: 45, normal: [12, 20] },
-  { key: 'bp', label: 'Blood pressure', unit: 'mmHg', min: 40, max: 240, normal: [90, 140] },
+  { key: 'bp', label: 'Blood pressure', unit: 'mmHg', min: 40, max: 240, normal: [90, 129] },
   { key: 'oxygen', label: 'SpO₂', unit: '%', min: 80, max: 100, normal: [95, 100] },
 ]
 
@@ -49,7 +50,7 @@ export function vitalsSeries(events = [], initial) {
 }
 
 export function outOfRange(panel, row) {
-  if (panel.key === 'bp') return row.systolic != null && (row.systolic > 160 || row.systolic < 90 || (row.diastolic ?? 0) > 100)
+  if (panel.key === 'bp') return row.systolic != null && pressureCategory(row)!=='Normal'
   const v = row[panel.key]
   return v != null && (v < panel.normal[0] || v > panel.normal[1])
 }
@@ -98,7 +99,7 @@ export const TPR_BANDS = [
 ]
 export const TPR_BP = { min: 0, max: 280, major: 40 }
 // Digital view: blood pressure in its own lane (systolic–diastolic bar), instead of the paper chart's overlaid arrows.
-export const BP_BAND = { key: 'bp', label: 'Blood pressure', unit: 'mmHg', min: 40, max: 220, major: 40, minor: 20, normal: [90, 140], height: 140 }
+export const BP_BAND = { key: 'bp', label: 'Blood pressure', unit: 'mmHg', min: 40, max: 220, major: 40, minor: 20, normal: [90, 129], height: 140 }
 export const GCS_BAND = { key: 'gcs', label: 'GCS', unit: '/15', min: 3, max: 15, major: 3, minor: 1, normal: [15, 15], height: 120 }
 
 // Glasgow Coma Scale total, only when eye, verbal and motor are all recorded.
@@ -172,13 +173,13 @@ function describeSeries({ key, label, unit, normal, rows, read = (r) => r[key], 
 }
 
 export function interpretVitals(rows = []) {
-  if (rows.length < 2) return []
+  if (!rows.length) return []
   const panel = (k) => VITAL_PANELS.find((p) => p.key === k)
   const items = [
     describeSeries({ key: 'temperature', label: 'Temperature', unit: ' °C', normal: panel('temperature').normal, rows }),
     describeSeries({ key: 'pulse', label: 'Pulse', unit: '/min', normal: panel('pulse').normal, rows }),
     describeSeries({ key: 'respiratoryRate', label: 'Respiration', unit: '/min', normal: panel('respiratoryRate').normal, rows }),
-    describeSeries({ key: 'systolic', label: 'Blood pressure', unit: '', normal: [90, 140], rows, isOut: (r) => outOfRange(panel('bp'), r),
+    describeSeries({ key: 'systolic', label: 'Blood pressure', unit: '', normal: [90, 129], rows, isOut: (r) => outOfRange(panel('bp'), r),
       fmt: (v) => v, read: (r) => r.systolic, show: (r) => `${r.systolic}/${r.diastolic ?? '?'} mmHg` }),
     describeSeries({ key: 'oxygen', label: 'SpO₂', unit: '%', normal: [95, 100], rows }),
     describeSeries({ key: 'gcs', label: 'Glasgow Coma Scale', unit: '/15', normal: [15, 15], rows, read: (r) => r.gcs ?? gcsTotal(r) }),
@@ -188,7 +189,9 @@ export function interpretVitals(rows = []) {
   if (bp) {
     const withBp = rows.filter((r) => r.systolic != null)
     const f = withBp[0], l = withBp.at(-1)
-    bp.text = bp.text.replace(new RegExp(`from ${f.systolic} to ${l.systolic}`), `from ${f.systolic}/${f.diastolic ?? '?'} to ${l.systolic}/${l.diastolic ?? '?'} mmHg`)
+    const category=pressureCategory(l)
+    if (category.startsWith('Urgent')) bp.level='alert'
+    bp.text = bp.text.replace(/^[^,]+/, category).replace(new RegExp(`from ${f.systolic} to ${l.systolic}`), `from ${f.systolic}/${f.diastolic ?? '?'} to ${l.systolic}/${l.diastolic ?? '?'} mmHg`)
       .replace(new RegExp(`around ${l.systolic}(?!/)`), `around ${l.systolic}/${l.diastolic ?? '?'} mmHg`)
   }
   const scores = rows.map((r) => ({ t: Date.parse(r.at), s: news2(r) })).filter((x) => x.s)
@@ -243,8 +246,9 @@ export function interpretPartograph(entries = [], lines = {}) {
   const bp = take('systolic').at(-1)?.reading, t = take('temperature').at(-1)?.reading.temperature
   if (bp || t != null) {
     const hiBp = bp && (bp.systolic >= 140 || bp.diastolic >= 90), fever = t != null && Number(t) >= 37.5
-    items.push({ key: 'mother', label: 'Mother', level: hiBp || fever ? 'warn' : 'ok',
-      text: `${bp ? `BP ${bp.systolic}/${bp.diastolic ?? '?'}${hiBp ? ' (raised: check for pre-eclampsia)' : ''}` : 'BP not recorded'}${t != null ? `, temperature ${t} °C${fever ? ' (raised)' : ''}` : ''}.` })
+    const urgent = bp && pressureCategory({...bp,pregnant:true}).startsWith('Urgent')
+    items.push({ key: 'mother', label: 'Mother', level: urgent ? 'alert' : hiBp || fever ? 'warn' : 'ok',
+      text: `${bp ? `BP ${bp.systolic}/${bp.diastolic ?? '?'}${urgent ? ' (urgent pregnancy review)' : hiBp ? ' (raised: check for pre-eclampsia)' : ''}` : 'BP not recorded'}${t != null ? `, temperature ${t} °C${fever ? ' (raised)' : ''}` : ''}.` })
   }
   return items
 }

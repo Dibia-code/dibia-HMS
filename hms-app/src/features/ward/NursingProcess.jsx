@@ -24,7 +24,7 @@ const ROWS = [
 const TPR_LEGEND = <ul>
   <li>Columns are days, split into 4-hourly slots (6, 10, 2, 6, 10, 2), as on the paper chart.</li>
   <li><b className="lg-temp">Blue</b> temperature, <b className="lg-pulse">red</b> pulse, <b className="lg-resp">green</b> respiration and <b className="lg-gcs">brown</b> Glasgow Coma Scale, each against its own scale on the left. The shaded strip is the normal range.</li>
-  <li>Blood pressure is the dashed arrow: the top arrowhead is the systolic, the bottom one the diastolic, read on the BP scale on the right. Red arrows are outside 90–160 systolic or over 100 diastolic.</li>
+  <li>Blood pressure is the dashed arrow: the top arrowhead is the systolic, the bottom one the diastolic, read on the BP scale on the right. Red arrows indicate readings needing review.</li>
   <li>A hollow red dot is a reading outside normal. The ringed dot is the latest reading.</li>
   <li>NEWS2 (National Early Warning Score 2): 0–4 low, a single 3 or 5–6 needs urgent review, 7 or more needs emergency assessment. It needs respiration, SpO₂, systolic BP, pulse and temperature in the same set.</li>
   <li>The dotted vertical line shows when the next observations are due, from the NEWS2 frequency.</li>
@@ -32,7 +32,7 @@ const TPR_LEGEND = <ul>
 
 const TPR_LEGEND_DIGITAL = <ul>
   <li>Each lane has its own scale on the left: <b className="lg-temp">temperature</b>, <b className="lg-pulse">pulse</b>, <b className="lg-resp">respiration</b>, then <b>blood pressure</b>. The shaded strip is the normal range.</li>
-  <li>Blood pressure is a bar from the systolic (top) to the diastolic (bottom), with the reading written above it. A red bar is outside 90–160 systolic or over 100 diastolic.</li>
+  <li>Blood pressure is a bar from the systolic (top) to the diastolic (bottom), with the reading written above it. A red bar is outside the adult normal range or requires review.</li>
   <li>Glasgow Coma Scale is written as numbers (total and E/V/M) under the chart. A fall of 2 points or more is flagged for urgent review.</li>
   <li>A hollow red dot is outside normal; the ringed dot is the latest reading. NEWS2: 0–4 low, a single 3 or 5–6 urgent review, 7 or more emergency. The dotted line shows when the next observations are due.</li>
   <li><i>Paper chart</i> switches to the ward&apos;s paper layout (BP as arrows on the right-hand scale).</li>
@@ -69,7 +69,7 @@ export function VitalsChart({ age, pregnant, events, initial, onPickTime }) {
   const [ref, width] = useWidth()
   const [full, setFull] = useFullScreen()
   const uid = useId().replace(/:/g, '')
-  if (all.length < 2) return <p className="text-muted">The chart appears once there are two or more sets of observations.</p>
+  if (all.length < 2) return <p className="text-muted">{interpretVitals(all).find(i=>i.key==='systolic')?.text} The chart appears once there are two or more sets of observations.</p>
   const lastAt = Date.parse(all.at(-1).at)
   const inRange = range === 'all' ? all : all.filter((r) => Date.parse(r.at) >= lastAt - Number(range) * 24 * HOUR)
   const rows = inRange.length >= 2 ? inRange : all.slice(-2)

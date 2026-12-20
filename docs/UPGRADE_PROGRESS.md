@@ -18,7 +18,7 @@
 - [ ] 1. Allergies ignored (critical)
 - [ ] 2. Impossible vitals saved (critical)
 - [ ] 3. Critical lab results (critical)
-- [ ] 4. Raised BP called normal (high)
+- [x] 4. Raised BP called normal (high)
 
 ## STAGE 3: MONEY AND DAILY WORK
 - [ ] 5. Blood count form (high)
@@ -130,3 +130,4 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 - 01 Allergies. Owner confirmed Nurse sign-in separately. Red before shared guard, then 68 frontend and 57 backend/staging tests passed, staff build passed. Severe blocks at prescribing, dispensing, linked sales and ward rounds. Senior exception limited to signed-in superintendent pharmacist with documented reason at dispensing. Clinician review still needed for class coverage and end-to-end offline sync. Historical notes remain for manual review.
 - 02 Vitals. NEWS2 exclusion failed before change. 71 frontend and 57 backend tests passed and staff app built. Provisional adult settings, manual confirmation for children pending consultant thresholds, correction history retained. Unknown ward age suppresses scoring.
 - 03 Critical labs. Hb 3.0 failed before change. 73 frontend and 57 backend tests passed, staff app built. In-app escalation on current release after 30 minutes, adjustable by assigned laboratory head. Browser diagnostics only until server integration. No outbound messaging.
+- 04 BP interpretation failed on the first reading, now passed. 74 frontend tests, 57 backend tests, staff build passed. Stage 2 review still needs end-to-end server integration for browser-only screens, clinician sign-off on age and allergy settings and an independent security review.
