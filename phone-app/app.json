@@ -1,0 +1,15 @@
+{
+  "expo":{
+    "name":"Dibia Training",
+    "slug":"dibia-training",
+    "version":"0.1.0",
+    "platforms":["android","ios"],
+    "updates":{"enabled":false},
+    "android":{
+      "package":"app.dibia.training",
+      "allowBackup":false,
+      "blockedPermissions":["android.permission.RECORD_AUDIO","android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE","android.permission.SYSTEM_ALERT_WINDOW"]
+    },
+    "ios":{"bundleIdentifier":"app.dibia.training","supportsTablet":true}
+  }
+}

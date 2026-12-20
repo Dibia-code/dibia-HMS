@@ -1,0 +1,10 @@
+.expo/
+android/
+ios/
+*.keystore
+*.jks
+*.p12
+*.pem
+*.apk
+*.aab
+credentials.json

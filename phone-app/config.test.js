@@ -1,0 +1,10 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {expo}=require('./app.json')
+test('training package is separate, backup is off and no remote code updates run',()=>{
+  assert.equal(expo.android.package,'app.dibia.training')
+  assert.equal(expo.android.allowBackup,false)
+  assert.equal(expo.updates.enabled,false)
+  assert.equal(expo.android.blockedPermissions.includes('android.permission.RECORD_AUDIO'),true)
+  assert.equal(expo.android.permissions,undefined)
+})
