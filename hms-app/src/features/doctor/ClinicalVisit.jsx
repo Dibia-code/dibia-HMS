@@ -300,6 +300,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
         <div className={`cv-allergy${allergy ? ' has' : ''}`}><Icon name="alert" size={16} />{allergy ? `Allergy: ${allergy}` : 'Allergies not recorded'}</div>
       </div>
       <div className="cv-vitals">
+        {!!vitals.flags?.length && <strong role="alert">Review confirmed readings: {vitals.flags.join(", ")} · {vitals.reason}</strong>}
         {vitalTiles.length ? vitalTiles.map(([label, value, unit]) => <div key={label} className="cv-vital">
           <span>{label}</span><strong>{value}<small>{unit}</small></strong>
         </div>) : <p className="cv-novitals">No vitals for this visit yet.</p>}
@@ -308,7 +309,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
       </div>
     </header>
     {recordingVitals && <Card className="cv-vitals-form"><CardHead title="Record vitals"><Button size="sm" variant="quiet" onClick={() => setRecordingVitals(false)}>Cancel</Button></CardHead>
-      <VitalsForm visit={visit} action="clinical.vitals_recorded" submitLabel="Save vitals"
+      <VitalsForm patient={patient} visit={visit} action="clinical.vitals_recorded" submitLabel="Save vitals"
         record={(action, change) => save(action, change, 'Vitals saved.')} onDone={() => setRecordingVitals(false)} />
     </Card>}
     {round && <details className="ward-panel" open={/matern|labour|labor/i.test(visit.admission?.ward || '') || undefined}>

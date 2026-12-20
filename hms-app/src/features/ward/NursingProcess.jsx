@@ -54,8 +54,8 @@ const RISK_LABEL = { low: 'Low', 'low-medium': 'Low–medium', medium: 'Medium',
 // day columns with 4-hourly slots (6 10 2 6 10 2), temperature, pulse and respiration in bands
 // with their own scales on the left, BP as an arrow from systolic to diastolic on the right-hand
 // scale, and SpO₂, pain, urine, stool and weight written in rows underneath.
-export function VitalsChart({ events, initial, onPickTime }) {
-  const all = useMemo(() => vitalsSeries(events, initial).map((r) => ({ ...r, gcs: gcsTotal(r) ?? undefined })), [events, initial])
+export function VitalsChart({ age, pregnant, events, initial, onPickTime }) {
+  const all = useMemo(() => vitalsSeries(events, initial).map((r) => ({ ...r, age, pregnant, newsExcluded:age==null, gcs: gcsTotal(r) ?? undefined })), [events, initial, age, pregnant])
   const [hover, setHover] = useState(null)
   const [empty, setEmpty] = useState(null)
   const [table, setTable] = useState(false)
@@ -286,7 +286,7 @@ export function ObservationForm({ clock, disabled, save, at }) {
   return <WardForm title="Observed values" blocked={disabled} submit="Sign observation" onSave={(values) => save({
     kind: 'observation', actualAt: fromWAT(values.actualAt), values: values.values?.trim() || undefined,
     vitals: {
-      temperature: n(values.temperature), pulse: n(values.pulse), respiratoryRate: n(values.respiratoryRate),
+      reason:values.reason, confirmed:values.confirmed==='on', temperature: n(values.temperature), pulse: n(values.pulse), respiratoryRate: n(values.respiratoryRate),
       systolic: n(values.systolic), diastolic: n(values.diastolic), oxygen: n(values.oxygen), pain: n(values.pain),
       glucose: n(values.glucose), weight: n(values.weight), urine: n(values.urine), stool: values.stool || undefined,
       consciousness: values.consciousness || undefined, onOxygen: values.onOxygen === 'on' || undefined,
@@ -296,9 +296,11 @@ export function ObservationForm({ clock, disabled, save, at }) {
     },
   })}>
     <ActualTime clock={clock} at={at} />
+    <WardField label="Reason for unusual readings or paediatric review"><input name="reason" /></WardField>
+    <label><input type="checkbox" name="confirmed"/> I rechecked the unusual readings</label>
     <div className="ward-vitals-grid">
-      <WardField label="Temp (°C)"><input name="temperature" type="number" step="0.1" min="30" max="45" inputMode="decimal" /></WardField>
-      <WardField label="Pulse (/min)"><input name="pulse" type="number" min="20" max="250" inputMode="numeric" /></WardField>
+      <WardField label="Temp (°C)"><input name="temperature" type="number" step="0.1" min="25" max="45" inputMode="decimal" /></WardField>
+      <WardField label="Pulse (/min)"><input name="pulse" type="number" min="0" max="350" inputMode="numeric" /></WardField>
       <details className="ward-neuro">
         <summary>Neurological observations (Glasgow Coma Scale, pupils)</summary>
         <div className="ward-vitals-grid">
@@ -313,10 +315,10 @@ export function ObservationForm({ clock, disabled, save, at }) {
       </details>
       <WardField label="Consciousness (ACVPU)"><select name="consciousness" defaultValue=""><option value="">-</option><option value="A">A alert</option><option value="C">C new confusion</option><option value="V">V responds to voice</option><option value="P">P responds to pain</option><option value="U">U unresponsive</option></select></WardField>
       <WardField label="On oxygen"><input name="onOxygen" type="checkbox" /></WardField>
-      <WardField label="Resp (/min)"><input name="respiratoryRate" type="number" min="4" max="80" inputMode="numeric" /></WardField>
-      <WardField label="BP systolic"><input name="systolic" type="number" min="40" max="300" inputMode="numeric" /></WardField>
-      <WardField label="BP diastolic"><input name="diastolic" type="number" min="20" max="200" inputMode="numeric" /></WardField>
-      <WardField label="SpO₂ (%)"><input name="oxygen" type="number" min="40" max="100" inputMode="numeric" /></WardField>
+      <WardField label="Resp (/min)"><input name="respiratoryRate" type="number" min="0" max="120" inputMode="numeric" /></WardField>
+      <WardField label="BP systolic"><input name="systolic" type="number" min="1" max="300" inputMode="numeric" /></WardField>
+      <WardField label="BP diastolic"><input name="diastolic" type="number" min="1" max="299" inputMode="numeric" /></WardField>
+      <WardField label="SpO₂ (%)"><input name="oxygen" type="number" min="0" max="100" inputMode="numeric" /></WardField>
       <WardField label="Pain (0–10)"><input name="pain" type="number" min="0" max="10" inputMode="numeric" /></WardField>
       <WardField label="Blood glucose (mmol/L)"><input name="glucose" type="number" step="0.1" min="0.5" max="50" inputMode="decimal" /></WardField>
       <WardField label="Weight (kg)"><input name="weight" type="number" step="0.1" min="0.3" max="400" inputMode="decimal" /></WardField>

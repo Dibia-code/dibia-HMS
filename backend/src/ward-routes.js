@@ -1,3 +1,4 @@
+import {ageYears} from './vital-safety.js'
 import { checkRound } from './interactions.js'
 import { randomUUID } from 'node:crypto'
 import { query, transaction } from './supabase-store.js'
@@ -6,7 +7,7 @@ import { assignedWard, nursingRoster, chartEvent, isAdmission, isCurrentAdmissio
 const admins = ['facility_admin', 'ceo_owner', 'super_admin']
 const enabled = (name, hospital) => (process.env[name] || '').split(',').map((id) => id.trim()).includes(hospital)
 const decodeVisit = (row) => ({
-  ...row.attributes, id: row.id, patientId: row.patient_id, branchId: row.branch_id,
+  ...row.attributes, age:ageYears(row.demographics), pregnant:row.demographics?.pregnant || row.attributes?.pregnant || row.attributes?.admission?.pregnant, id: row.id, patientId: row.patient_id, branchId: row.branch_id,
   patientName: row.patient_name || row.attributes.patientName, dibiaId: row.dibia_id || row.attributes.dibiaId,
   clinicianId: row.clinician_id, status: row.status, allergies: row.allergies, deleted: row.is_deleted,
 })
@@ -66,7 +67,7 @@ export function registerWardRoutes(app, auth, asyncRoute) {
     const visitId = typeof req.query.visit === 'string' ? req.query.visit : null
     // A single SQL snapshot keeps event history, placement and patient identity consistent.
     const result = await query(`
-      select v.*, p.dibia_id, p.attributes->>'allergies' as allergies,
+      select v.*, p.attributes as demographics, p.dibia_id, p.attributes->>'allergies' as allergies,
         coalesce(nullif(trim(concat_ws(' ',p.first_name,p.last_name)),''), p.attributes->>'fullName') as patient_name,
         coalesce(jsonb_agg(e.event order by e.sequence) filter (where e.event_id is not null), '[]') as events
       from public.visits v
@@ -130,6 +131,10 @@ export function registerWardRoutes(app, auth, asyncRoute) {
         const row = result.rows[0]
         if (!isAdmission(row && decodeVisit(row)) || !scope) throw Object.assign(new Error('Ward admission is unavailable.'), { status: 404 })
         const visit = decodeVisit(row)
+        if (req.body.kind==='observation') {
+          const patient=await db.query('select attributes from public.patients where hospital_id=$1 and id=$2 and not is_deleted',[req.auth.tenantId,visit.patientId])
+          visit.age=ageYears(patient.rows[0]?.attributes)
+        }
         const history = await db.query(`
           select event from public.ward_events where hospital_id=$1 and visit_id=$2 order by sequence
         `, [req.auth.tenantId, visit.id])

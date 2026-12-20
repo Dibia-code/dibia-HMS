@@ -112,6 +112,7 @@ export function gcsTotal(r = {}) {
 // systolic BP, pulse and temperature are all recorded. Consciousness and supplemental oxygen
 // count only when recorded (`consciousness` other than 'A' scores 3; `onOxygen` scores 2).
 export function news2(r = {}) {
+  if (r.pregnant || r.newsExcluded || (r.age != null && r.age < 16)) return null
   const need = ['respiratoryRate', 'oxygen', 'systolic', 'pulse', 'temperature']
   if (need.some((k) => r[k] == null || r[k] === '' || Number.isNaN(Number(r[k])))) return null
   const rr = Number(r.respiratoryRate), sp = Number(r.oxygen), sbp = Number(r.systolic), hr = Number(r.pulse), t = Number(r.temperature)

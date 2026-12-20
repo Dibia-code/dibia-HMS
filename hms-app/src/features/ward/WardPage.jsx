@@ -106,7 +106,7 @@ function ClinicalRecords({ chart, clock, disabled, save, patientSupplyEnabled })
   return <div className="ward-secondary">
     <section className="ward-panel ward-panel-wide">
       <h3>Observations</h3>
-      <VitalsChart events={chart.events} initial={initial} onPickTime={chart.current ? (at) => {
+      <VitalsChart age={chart.age} pregnant={chart.pregnant} events={chart.events} initial={initial} onPickTime={chart.current ? (at) => {
         setPickAt(at)
         if (formRef.current) { formRef.current.open = true; formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
       } : null} />
