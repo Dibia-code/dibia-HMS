@@ -151,3 +151,6 @@ Both notices are marked for lawyer review. They name i.ebbing Ltd, Supabase in O
 
 ### Stage 5 · 14 · Shared code
 Kept the Vite PWA for hospital computers. No Tauri dependency. Expo phones and tablets can use the platform-independent @dibia/shared package under backend/src, with compatibility exports for staff and server builds. Shared safety, permissions, revision and queue rules have no native dependencies. Browser persistence and transport remain platform adapters. Phone installation and hardware checks are pending.
+
+### Stage 5 · 15 · Phone roles
+Shared navigation exposes 17 tasks across nursing, medical, lab, reception and management roles. Unknown and desktop-only roles have no phone tasks. Combined roles are deduplicated and denials are respected. Staff build and 151 tests passed. Navigation is not authorization. Device enrolment, clinical screens, barcode hardware and offline storage remain open.

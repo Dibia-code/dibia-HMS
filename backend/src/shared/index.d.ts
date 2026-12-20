@@ -7,3 +7,4 @@ export function hasPermission(check:Session & {permission:string}):boolean
 export function requireVitals(input:Record<string,unknown>,age:number|null):unknown
 export function enforceAllergies(patient:Record<string,unknown>,lines:Record<string,unknown>[]):unknown
 export function pressureCategory(input:{systolic:number,diastolic:number,pregnant:boolean,age:number}):unknown
+export function phoneTasks(session:Session):string[]
