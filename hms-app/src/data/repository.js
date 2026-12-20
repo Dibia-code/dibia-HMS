@@ -1452,11 +1452,11 @@ export class LocalRepository {
     this._checkDiagnosticScope(actor)
     const roles = actor.roles
     const verifier = roles.includes('facility_admin')
-    if (!verifier && (!roles.includes('laboratory_technician') || ['sign', 'release', 'amend', 'return', 'cancel'].includes(action))) {
+    if (!verifier && (!roles.includes('laboratory_technician') || ['approveCredit','sign', 'release', 'amend', 'return', 'cancel'].includes(action))) {
       throw new Error('This action requires Diagnostics authorisation.')
     }
     const db = await getDB()
-    const tx = db.transaction(['diagnostic_orders', 'audit_log', 'visits'], 'readwrite')
+    const tx = db.transaction(['diagnostic_orders', 'audit_log', 'visits','hospitals','payments'], 'readwrite')
     const store = tx.objectStore('diagnostic_orders')
     const order = await store.get(orderId)
     if (!order || order.hospitalId !== this.hospitalId ||
@@ -1464,7 +1464,22 @@ export class LocalRepository {
       throw new Error('Order is unavailable in your branch.')
     }
     if (order.revision !== revision) throw new Error('Order changed. Reopen it and review the latest version.')
-    const next = advanceDiagnostic(order, action, input, actor, new Date().toISOString(), uuid())
+    const context={...order}
+    if (['collect','arrive','refer'].includes(action)) {
+      const visit=await tx.objectStore('visits').get(order.visitId)
+      if (!visit || visit.hospitalId!==this.hospitalId || visit.patientId!==order.patientId) throw Error('Visit unavailable.')
+      const config=hospitalConfig(await tx.objectStore('hospitals').get(this.hospitalId))
+      context.emergency=!!(visit.route?.emergency || visit.emergencyHandoff || order.urgency==='emergency')
+      context.paymentRequired=order.service.kind==='study' ? config.imagingPrepay : config.laboratoryPrepay
+      if (context.paymentRequired && !context.emergency && !order.creditApproval) {
+        const payments=await tx.objectStore('payments').index('by_visit').getAll(visit.id)
+        context.paid=visit.charges?.some(c=>c.id===order.id) && settlement(visit,payments.filter(p=>p.hospitalId===this.hospitalId),config).balance===0
+      }
+    }
+    const next = advanceDiagnostic(context, action, input, actor, new Date().toISOString(), uuid())
+    delete next.paymentRequired
+    delete next.paid
+    delete next.emergency
     if (action === 'cancel') {
       const visits = tx.objectStore('visits')
       const visit = await visits.get(order.visitId)

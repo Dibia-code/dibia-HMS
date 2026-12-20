@@ -45,3 +45,12 @@ test('attributes diagnostic billing to its clinician and keeps receipts independ
   assert.equal(summary.doctors[0].diagnostics, 500001)
   assert.equal(summary.netPatientPayments, 0)
 })
+
+test('unpaid sample collection blocked except emergency or authorised credit',()=>{
+ const pending={...order('fbc'),paymentRequired:true}
+ assert.throws(()=>apply(pending,'collect',{},'a'),/payment/)
+ for (const extra of [{emergency:true},{creditApproval:{by:'admin',reason:'approved',at:now}},{paid:true}])
+  assert.equal(apply({...pending,...extra},'collect',{},'b').status,'collected')
+ assert.throws(()=>apply({...pending,service:{kind:'study'}},'arrive'),/payment/)
+ assert.throws(()=>apply(pending,'refer',{detail:'Referral'}),/payment/)
+})
