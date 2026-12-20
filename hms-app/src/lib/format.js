@@ -26,8 +26,8 @@ export function number(n) {
   return new Intl.NumberFormat('en-NG').format(Number(n) || 0)
 }
 
-const DATE = new Intl.DateTimeFormat('en-NG', { day: '2-digit', month: 'short', year: 'numeric' })
-const TIME = new Intl.DateTimeFormat('en-NG', { hour: '2-digit', minute: '2-digit' })
+const DATE = new Intl.DateTimeFormat('en-NG', { timeZone:'Africa/Lagos', day: '2-digit', month: 'short', year: 'numeric' })
+const TIME = new Intl.DateTimeFormat('en-NG', { timeZone:'Africa/Lagos', hour: '2-digit', minute: '2-digit' })
 
 export function formatDate(value) {
   const d = toDate(value)

@@ -11,7 +11,7 @@ import { permissionsFor, can as hasPerm, PERM } from '@/auth/permissions'
 import { hospitalConfig, routingDepartments } from '@/lib/hospital'
 import { canReviewVisit, consultationCharges } from '@/lib/consultation'
 import { unsignedNoteBlocksClose } from '@/lib/consultationRecord'
-import { settlement } from '@/lib/billing'
+import { cashReceipt, settlement } from '@/lib/billing'
 import { hashPin } from '@/lib/pin'
 import { resultMediaProblem, RESULT_MEDIA_MAX_FILES } from '@/lib/resultMedia'
 import { chargeTaxClass, productTaxClass } from '@/lib/tax'
@@ -1495,11 +1495,12 @@ export class LocalRepository {
     return next
   }
 
-  async recordPayment({ visit, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note, config, expectedBalance, advance = false, pending = false }) {
+  async recordPayment({ visit, tendered, methods, lines, totals, balanceAfter = 0, actorId, cashierName, note, config, expectedBalance, advance = false, pending = false }) {
     const now = new Date().toISOString()
     const amount = methods.reduce((sum, m) => sum + (Number(m.amount) || 0), 0)
     const record = {
       id: uuid(),
+      ...(!pending && methods.length===1 && methods[0].method==='cash' ? cashReceipt(tendered,amount) : {}),
       receiptNo: pending ? null : newReceiptNo(),
       type: pending ? 'pending' : 'payment',
       status: pending ? 'pending' : 'completed',

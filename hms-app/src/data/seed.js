@@ -150,8 +150,8 @@ function buildHospital() {
   ]
 
   const audit_log = [
-    { id: 'au_h_1', hospitalId: P, action: 'patient.registered', ref: 'Adaora Eze Â· V-DEMO-0006', actorId: 'st_h_recep', at: hoursAgo(0.1) },
-    { id: 'au_h_2', hospitalId: P, action: 'payment.recorded', ref: 'RCP-DEMO02 Â· Ngozi Adeleke', actorId: 'st_h_cash', amount: 2000, at: hoursAgo(1.5) },
+    { id: 'au_h_1', hospitalId: P, action: 'patient.registered', ref: 'Adaora Eze · V-DEMO-0006', actorId: 'st_h_recep', at: hoursAgo(0.1) },
+    { id: 'au_h_2', hospitalId: P, action: 'payment.recorded', ref: 'RCP-DEMO02 · Ngozi Adeleke', actorId: 'st_h_cash', amount: 2000, at: hoursAgo(1.5) },
   ]
 
   return { hospitals, branches, staff, staff_roles, products: products.map(withTaxClass), patients, visits, payments, audit_log }

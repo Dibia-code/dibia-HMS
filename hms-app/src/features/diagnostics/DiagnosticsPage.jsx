@@ -233,12 +233,12 @@ export function ReleasedDiagnostic({ order, hospital }) {
     <header>
       <h3>{hospital} · {order.service.name}</h3>
       <p className="text-muted">{order.patientName} · {order.dibiaId} · {order.visitNo}</p>
-      <p className="text-muted">Released {new Date(release.releasedAt).toLocaleString('en-NG')} · Version {order.releases.length}</p>
+      <p className="text-muted">Released {new Date(release.releasedAt).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})} · Version {order.releases.length}</p>
     </header>
     <CriticalAlert order={order}/>
     <ReportBody service={order.service} report={report} />
     {release.reason && <p>Amendment · {release.reason}</p>}
-    <p className="text-muted">Signed by {signature.name} · {new Date(signature.at).toLocaleString('en-NG')}</p>
+    <p className="text-muted">Signed by {signature.name} · {new Date(signature.at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</p>
     <Button className="diagnostic-no-print" variant="secondary" onClick={() => printDiagnostic(print.current)}>Print report</Button>
   </article>
 }
@@ -439,9 +439,9 @@ function OrderDetail({ order, patient, onClose }) {
     <ReleasedDiagnostic order={order} hospital={user.hospitalName} />
     {order.visitId && <ResultMedia visitId={order.visitId} orderId={order.id}
       editable={user.roles.includes('laboratory_technician') && order.status !== 'cancelled'} />}
-    {(order.notifications || []).map((notice, index) => <p key={index}>Critical result, version {notice.version} · {notice.recipient} · {notice.channel} · {new Date(notice.at).toLocaleString('en-NG')} · {notice.acknowledgement || 'Awaiting acknowledgement'}</p>)}
+    {(order.notifications || []).map((notice, index) => <p key={index}>Critical result, version {notice.version} · {notice.recipient} · {notice.channel} · {new Date(notice.at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})} · {notice.acknowledgement || 'Awaiting acknowledgement'}</p>)}
     <details className="mt-3"><summary>Order history</summary>
-      {order.history.map((item, index) => <p key={index} className="text-muted">{new Date(item.at).toLocaleString('en-NG')} · {item.name} · {item.action} {item.detail && `· ${item.detail}`}</p>)}
+      {order.history.map((item, index) => <p key={index} className="text-muted">{new Date(item.at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})} · {item.name} · {item.action} {item.detail && `· ${item.detail}`}</p>)}
     </details>
   </Card>
 }

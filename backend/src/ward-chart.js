@@ -293,6 +293,7 @@ export function chartEvent({ request, actor, visit, events, eligibleIds, coverKi
         objectives: content(request.objectives, 'the objectives (expected outcome)', 1000), orders: content(request.orders, 'the nursing orders', 2000) }
     case 'partograph': {
       permitted(nurse || doctor)
+      requireValue(visit.pregnant===true || visit.admission?.pregnant===true, "Confirm pregnancy before using the labour chart.")
       const reading = partographReading(request.reading)
       return { ...stamp, actualAt: actual(), reading, ...(request.start ? { start: labourStart(request.start) } : {}) }
     }

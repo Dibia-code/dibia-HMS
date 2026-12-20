@@ -104,3 +104,10 @@ export function taxClassRows(st) {
   return Object.entries(st?.byClass || {}).filter(([, amount]) => amount > 0)
     .map(([key, amount]) => ({ key, label: TAX_CLASSES[key].label, amount }))
 }
+
+export function cashReceipt(tendered,amount) {
+  const given=Math.round(Number(tendered ?? amount)*100)
+  const due=Math.round(Number(amount)*100)
+  if(!Number.isSafeInteger(given) || !Number.isSafeInteger(due) || given<due || due<0) throw Error('Check cash tendered.')
+  return {tendered:given/100,change:(given-due)/100}
+}

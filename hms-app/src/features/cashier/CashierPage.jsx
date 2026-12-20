@@ -167,6 +167,7 @@ export default function CashierPage() {
     try {
       const methods = methodsToRecord()
       const record = await repo.recordPayment({
+        tendered:method==='cash' && tendered ? money(tendered) : undefined,
         visit,
         methods: pending ? methods.map(({ method, amount, reference }) => ({ method, amount, reference })) : methods,
         pending,

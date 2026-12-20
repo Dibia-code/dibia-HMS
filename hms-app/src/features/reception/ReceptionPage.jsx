@@ -138,6 +138,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
           </Select>
         </Field>}
       </div>
+      {department && !direct && <label><input type="checkbox" checked={route.pregnant===true} onChange={e=>setRoute({...route,pregnant:e.target.checked})}/> Confirmed pregnancy this visit</label>}
       {department && !direct && <p>Consultation fee {naira(consultationRate(department, route.doctorId))}</p>}
       <div className="toggle-row">
         <div>
@@ -355,7 +356,7 @@ export default function ReceptionPage() {
       sentFromReception: true,
     } : {
       symptoms: existing ? [] : form.symptoms,
-      route: assignment,
+      route: assignment, pregnant:route.pregnant===true,
       hmo: hmo.on ? { scheme: hmo.scheme.trim(), memberId: hmo.memberId.trim() } : null,
       charges: consultationCharges([], assignment, consultationRate(department, doctor?.id)),
     }

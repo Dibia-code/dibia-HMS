@@ -25,7 +25,7 @@
 - [x] 6. Missing fees (high)
 - [x] 7. Pay before service (medium)
 - [x] 8. Reports disagree (high)
-- [ ] 9. Small fixes
+- [x] 9. Small fixes
 
 ## STAGE 4: MAKE IT REAL
 - [ ] 10. Server for every module (critical)
@@ -135,3 +135,4 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 - 06 Fees. Seed vi_6 had neither department nor charge. Unassigned registration also reproduced in fee helper. New consultations require a department. Configured levy already computed once. Daily Lagos review includes waived and emergency exceptions. No historic rebilling. 78 frontend and 57 backend tests passed, build passed.
 - 07 Lab and imaging prepayment switches default off. Unpaid specimen collection test failed before fix. 79 frontend and 57 backend tests passed, staff build passed. Explicit administrator credit with reason or emergency bypass. Uses visit balance and applies to demo diagnostics pending Stage 4.
 - 08 Reports. Management overview previously read one branch. Shared collection summary and scope tested with two branches. 80 frontend and 57 backend tests passed, build passed. Branch-limited readers remain scoped.
+- 09 Partograph refusal failed before change. 81 frontend and 58 backend tests passed. Staff build passed. New cash receipts include tender and change, activity separator repaired, shared timestamps use Lagos, ward form date field constrained at 1040px. Visual check at 1040px outstanding.

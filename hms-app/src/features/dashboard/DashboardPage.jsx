@@ -217,7 +217,7 @@ function PharmacyDashboard({ full }) {
                 <div key={a.id} className="row-line">
                   <span className="grow">
                     <span className="r-title">{a.action.replace(/[._]/g, ' ')}</span>
-                    <span className="r-sub">{a.ref}</span>
+                    <span className="r-sub">{typeof a.ref==='string' ? a.ref.replaceAll('Â·','·') : a.ref}</span>
                   </span>
                   <span className="r-sub tabular">{relativeTime(a.at)}</span>
                 </div>
