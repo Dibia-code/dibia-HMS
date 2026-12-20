@@ -154,3 +154,6 @@ Kept the Vite PWA for hospital computers. No Tauri dependency. Expo phones and t
 
 ### Stage 5 · 15 · Phone roles
 Shared navigation exposes 17 tasks across nursing, medical, lab, reception and management roles. Unknown and desktop-only roles have no phone tasks. Combined roles are deduplicated and denials are respected. Staff build and 151 tests passed. Navigation is not authorization. Device enrolment, clinical screens, barcode hardware and offline storage remain open.
+
+### Stage 5 · 16 · Android preview
+Expo SDK 58.1.4 and TypeScript role menu preview. No clinical data, sign-in or external calls. The preview configuration disables backups and OTA updates. Config test, type check and Android export passed (1.5 MB JavaScript bundle only). Android SDK absent in workspace. Signing choice requested before creating an installable APK. Owner retains release keys. Device verification and app size remain unmeasured.
