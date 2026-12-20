@@ -43,6 +43,8 @@ export function consultationRoute(department, unitId, doctor) {
 }
 
 export function consultationCharges(charges = [], route, fee, hasPayments = false) {
+  if(!route?.department?.trim()) throw Error('Choose a department before billing.')
+  if(!Number.isFinite(fee) || fee<0) throw Error('Check the consultation rate.')
   const original = charges.find((line) => line.source === 'visit-routing') ||
     charges.find((line) => line.type === 'consultation' && !line.source)
   const label = ['Consultation', route.doctor || route.unit || route.department].filter(Boolean).join(', ')
@@ -79,4 +81,13 @@ export function canReviewVisit(visit, clinician, departments) {
   if (visit.route.unitId && !unit) return false
   return Boolean(department.doctorIds?.includes(clinician.id) || unit?.doctorIds?.includes(clinician.id)) &&
     eligibleDoctors([clinician], department, visit.route.unitId).length > 0
+}
+
+const lagosDay = new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'})
+export function missingConsultationFees(visits,now=new Date()) {
+  const today=lagosDay.format(now)
+  return visits.filter(v=>!v.deleted && !v.labOnly && !v.pharmacyOnly && v.type!=='inpatient' &&
+    v.route?.department!=='Pharmacy walk-in' && Number.isFinite(Date.parse(v.openedAt)) &&
+    lagosDay.format(new Date(v.openedAt))===today &&
+    !(v.charges || []).some(c=>c.type==='consultation' && Number(c.unitPrice)>0))
 }
