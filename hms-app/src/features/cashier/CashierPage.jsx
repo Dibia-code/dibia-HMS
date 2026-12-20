@@ -1,4 +1,4 @@
-import TrainingPayments from './TrainingPayments'
+import TrainingPayments, {TrainingTransfer} from './TrainingPayments'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRecordView } from '@/hooks/useRecordView'
 import { useSearchParams } from 'react-router-dom'
@@ -195,6 +195,7 @@ export default function CashierPage() {
   return (
     <>
       {import.meta.env.VITE_DIBIA_STAGING === 'true' && !current && <TrainingPayments />}
+      {import.meta.env.VITE_DIBIA_STAGING === 'true' && current && due>0 && <TrainingTransfer key={visit.id} visitId={visit.id} />}
       {!current && (
         <>
           <Card className="mb-3">

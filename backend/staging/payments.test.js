@@ -4,10 +4,10 @@ import {randomBytes} from 'node:crypto'
 import {simulate, receive, providerMode} from './payments.js'
 const secret=randomBytes(32)
 test('staging payment events verify amount, duplicates, expiry and reversals', async()=>{
- for(const scenario of ['success','duplicate','underpaid','expired','reversed']){
+ for(const scenario of ['success','duplicate','underpaid','expired','reversed','refunded','overpaid','late']){
   const result=await simulate(300000,scenario,secret)
   assert.equal(result.status,scenario==='duplicate'?'success':scenario)
-  assert.equal(result.credits,['success','duplicate','reversed'].includes(scenario)?1:0)
+  assert.equal(result.credits,['success','duplicate','reversed','refunded'].includes(scenario)?1:0)
   assert.equal(result.balance,['success','duplicate'].includes(scenario)?300000:0)
   assert.ok(result.verifyCalls>=1)
  }

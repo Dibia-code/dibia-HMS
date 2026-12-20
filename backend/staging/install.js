@@ -1,3 +1,4 @@
+import {trainingTransfers} from './transfers.js'
 import { simulate, providerMode, receive, verifyTest } from './payments.js'
 // Separate entry point. No staging endpoints are imported by the normal API.
 import { createClient } from '@supabase/supabase-js'
@@ -33,8 +34,9 @@ export async function install(app,auth,requirePermission,rateLimit) {
   const mode=providerMode(env)
   await provision()
   mountTrainingConsole(app,env.TRAINING_SEED,rateLimit)
+  await query('create table if not exists private.training_orders(reference text primary key, state jsonb not null, hospital_id text references public.tenants(id) on delete cascade)')
+  if(mode==='simulator') trainingTransfers(app,auth,requirePermission,env.TEST_PAYMENT_SIGNING_SECRET)
   if (mode==='paystack-test') {
-    await query('create table if not exists private.training_orders(reference text primary key, state jsonb not null, hospital_id text references public.tenants(id) on delete cascade)')
     app.post('/staging/webhook',async(req,res)=>{
       try {
         const ref=req.body?.data?.reference

@@ -15,10 +15,10 @@ export async function receive(raw,signature,key,verify,order) {
   const checked=await verify(order.reference)
   if (checked.reference!==order.reference || checked.currency!=='NGN' ||
       !Number.isSafeInteger(checked.amount) || checked.amount < 0) throw Error('Verification mismatch')
-  if (order.status==='reversed') return
-  if (checked.status==='reversed') {
+  if (['refunded','reversed'].includes(order.status)) return
+  if (['refunded','reversed'].includes(checked.status)) {
     order.balance=0
-    order.status='reversed'
+    order.status=checked.status
     return
   }
   if (order.status==='success') return
@@ -31,11 +31,10 @@ export async function receive(raw,signature,key,verify,order) {
     order.status='success'
   }
 }
-export async function simulate(amount,scenario,key) {
-  if (!Number.isSafeInteger(amount) || amount<2 || !['success','duplicate','underpaid','expired','reversed'].includes(scenario)) throw Error('Invalid TEST scenario')
-  const reference='TEST-'+randomUUID()
-  const order={reference, amount, balance:0, credits:0, verifyCalls:0, expires:Date.now()+(scenario==='expired'?-1:900000)}
-  const transaction={reference,amount:scenario==='underpaid'?amount-1:amount,currency:'NGN',status:'success'}
+export async function simulate(amount,scenario,key,reference='TEST-'+randomUUID()) {
+  if (!Number.isSafeInteger(amount) || amount<2 || !['success','duplicate','underpaid','expired','reversed','refunded','overpaid','late'].includes(scenario)) throw Error('Invalid TEST scenario')
+  const order={reference, amount, balance:0, credits:0, verifyCalls:0, expires:Date.now()+(['expired','late'].includes(scenario)?-1:900000)}
+  const transaction={reference,amount:scenario==='underpaid'?amount-1:scenario==='overpaid'?amount+1:amount,currency:'NGN',status:'success'}
   const verify=async ref=>{
     order.verifyCalls++
     if(ref!==reference) throw Error('Unknown reference')
@@ -47,10 +46,11 @@ export async function simulate(amount,scenario,key) {
   }
   await send('charge.success')
   if(scenario==='duplicate') await send('charge.success')
-  if(scenario==='reversed') {
-    transaction.status='reversed'
+  if(['reversed','refunded'].includes(scenario)) {
+    transaction.status=scenario
     await send('charge.reversed')
   }
+  if(scenario==='late' && order.status==='expired') order.status='late'
   return order
 }
 
