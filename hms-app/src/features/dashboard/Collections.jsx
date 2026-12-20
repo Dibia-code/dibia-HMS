@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Card, CardHead, StatCard } from '@/components'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
-import { receipts, watDate } from '@/lib/collections'
+import { collectionSummary, receipts, watDate } from '@/lib/collections'
 import { naira } from '@/lib/format'
 
 export default function Collections({ repo, pharmacy = false }) {
@@ -19,9 +19,7 @@ export default function Collections({ repo, pharmacy = false }) {
     method: new Map([['pos','Card / POS'],['cash','Cash'],['transfer','Transfer']]),
   }
   const label = (r,key) => labels[key]?.get(r[key]) || (key === 'cashier' && r.name) || r[key] || 'Unknown'
-  const matches = rows.filter(r => Object.entries(filters).every(([k,v]) => !v || (r[k] || 'Unknown') === v))
-  const received = matches.reduce((n,r) => n + Math.max(0,r.amount),0)
-  const out = matches.reduce((n,r) => n - Math.min(0,r.amount),0)
+  const {matches,received,out,net}=collectionSummary(rows,filters)
   const groups = new Map()
   for (const r of matches) {
     const key = JSON.stringify([r.department,r.cashier,r.branch])
@@ -43,9 +41,9 @@ export default function Collections({ repo, pharmacy = false }) {
     <div className="stat-row cols-3">
       <StatCard label="Received" value={naira(received)}/>
       <StatCard label="Refunds & reversals" value={naira(out)}/>
-      <StatCard label="Net received" value={naira(received-out)} tone="ok"/>
+      <StatCard label="Net received" value={naira(net)} tone="ok"/>
     </div>
-    <p className="text-muted">Confirmed cash, card and transfer only. {pharmacy ? '' : 'Central includes mixed hospital bills.'}</p>
+    <p className="text-muted">Confirmed cash, card and transfer including walk-ins, less refunds and reversals. HMO and credit excluded. {pharmacy ? '' : 'Central includes mixed hospital bills.'}</p>
     {pharmacy && <p>Credit sales · all dates {naira(credit)} · excluded from receipts</p>}
     {[...groups].map(([key,{row,net}]) => <div key={key} className="row-line">
       <span className="grow"><strong>{row.department}</strong> · {label(row,'cashier')} · {label(row,'branch')}</span>

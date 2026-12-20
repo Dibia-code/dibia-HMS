@@ -26,3 +26,14 @@ test('patient checkout requires confirmation and a reference, without crediting 
   assert.equal(rows[0].providerReference,'demo-ps')
   assert.equal(rows[0].cashier,'patient_self_service')
 })
+
+import {collectionSummary} from '../src/lib/collections.js'
+test('dashboard day and reports period reconcile both branches and exclude unconfirmed money',()=>{
+ const at='2026-12-19T04:00:00Z'
+ const rows=receipts([{createdAt:at,branchId:'A',methods:[{method:'cash',amount:12440},{method:'transfer',amount:500,confirmed:false}]},{createdAt:at,branchId:'B',methods:[{method:'pos',amount:4940}]}],[{createdAt:at,branchId:'A',payment:'cash',status:'completed',total:1090}])
+ assert.equal(collectionSummary(rows,{date:'2026-12-19'}).net,18470)
+ for(const branch of ['','A','B']){
+   assert.equal(collectionSummary(rows,{date:'2026-12-19',branch}).net,collectionSummary(rows,{since:Date.parse('2026-12-18T23:00:00Z'),branch}).net)
+ }
+ assert.equal(collectionSummary(rows,{branch:'A'}).net,13530)
+})
