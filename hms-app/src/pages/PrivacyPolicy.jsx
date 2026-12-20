@@ -6,7 +6,19 @@ export default function PrivacyPolicy() {
     <div className="legal-page-wrap">
       <main className="legal-page">
         <Link to="/" className="legal-back">← Back to Dibia</Link>
-        <h1>Privacy Policy</h1><p className="legal-updated">Effective date: 12 October 2026</p>
+        <h1>Privacy Policy</h1><p className="legal-updated">Draft for lawyer review · Not yet effective</p>
+        <h2>Who is responsible</h2>
+        <p>i.ebbing Ltd operates Dibia HMS. Your hospital decides why and how to use your care record. We process that record on its instructions. We are responsible for our own service administration, account security and support records.</p>
+        <p>Under the Nigeria Data Protection Act 2023, each use needs a lawful basis. Hospitals must also establish a condition for handling sensitive health information, such as providing care under professional confidentiality. We rely on contracts, legal duties and legitimate interests in protecting accounts where applicable. If we rely on consent, you can withdraw it without affecting earlier lawful processing.</p>
+        <h2>Where records go</h2>
+        <p>Supabase hosts the live database in Oregon, USA (us-west-2) and provides authentication and storage. Render hosts the application server. Vercel delivers the websites. Devices may keep local copies for offline use. Cross-border transfers require an applicable legal basis and safeguards. Ask your hospital for details of the safeguards used for your information.</p>
+        <h2>Your rights and how to contact us</h2>
+        <p>Ask your hospital’s records desk to access or correct your information. You may also request erasure, restriction, portability or human review of significant automated decisions, or object to processing, subject to legal limits. You can complain to the Nigeria Data Protection Commission at <a href="https://ndpc.gov.ng/">ndpc.gov.ng</a>.</p>
+        <p>For an account request or suspected breach, ask your facility administrator to open a Dibia support request addressed to i.ebbing Ltd with the subject “Privacy”. Include a way to reach you. Keep medical details and passwords out of support messages.</p>
+        <h2>Retention and incident response</h2>
+        <p>Care records follow the hospital’s legal retention schedule. Keep security and support records only as long as needed to investigate incidents, resolve disputes and meet legal duties. At the end of retention, return, delete or anonymise records unless a legal hold applies. Backup copies expire on their rotation schedule.</p>
+        <p>As processor, we notify the hospital promptly on learning of a breach. If a breach is likely to put people’s rights or freedoms at risk, the controller must notify the Nigeria Data Protection Commission within 72 hours of awareness. For likely high risk, notify affected people immediately in plain language, subject to statutory exceptions.</p>
+        <p><strong>For counsel before publication</strong> Confirm the direct privacy contact, lawful bases, transfer safeguards, provider contracts, retention periods and backup schedule.</p>
         <p>Dibia HMS provides hospital administration and care coordination tools. This policy describes how information is handled when hospitals and their staff use the service.</p>
         <h2>Information handled</h2>
         <p>Depending on how a hospital uses Dibia, the service may process account and staff details, hospital and branch information, patient identity and contact details, demographic information, visit and care records, billing records, and technical information needed to operate and secure the service.</p>

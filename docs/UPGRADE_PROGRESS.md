@@ -31,7 +31,7 @@
 - [ ] 10. Server for every module (critical)
 - [ ] 11. Syncing (critical)
 - [ ] 12. Automatic payments (high)
-- [ ] 13. Privacy policy (high)
+- [x] 13. Privacy policy (high)
 
 ## STAGE 5: BUILD THE APPS
 - [ ] 14. Which app where
@@ -145,3 +145,6 @@ Stale patient edits now pause the queue and retain both versions for review in t
 
 ### Stage 4 · 12 · TEST transfers
 Staging simulator offers expiring fictional transfer identifiers for the synced bill, an SMS preview, reconnection checks and signed, verified events. Exact payments create a TEST receipt and update the shared ledger. The simulator exercises underpayment, overpayment, expiry, late payment, refund, reversal and duplicate delivery. A disposable Postgres replay confirmed one receipt, server pricing and refusal of a client edit. Staff build and 147 tests passed. Remains open for post-credit adjustments, provider settlement reconciliation, supervisor exceptions, printed bills, SMS delivery and Paystack/Flutterwave sandbox validation. No live keys, messages or transfers.
+
+### Stage 4 · 13 · Privacy draft
+Both notices are marked for lawyer review. They name i.ebbing Ltd, Supabase in Oregon, Render, Vercel, the hospital and support contact routes, NDPA rights, retention and breach reporting. Counsel must confirm the direct contact, schedules and cross-border safeguards before publication. Both builds and 149 tests passed.
