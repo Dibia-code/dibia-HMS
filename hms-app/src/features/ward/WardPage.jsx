@@ -1,3 +1,6 @@
+import CriticalAlert from '@/features/diagnostics/CriticalAlert'
+import {useRepo} from '@/data/RepositoryContext'
+import {useLiveQuery} from '@/hooks/useLiveQuery'
 import { ChartAudience } from '@/hooks/useChartView'
 import { useMemo, useRef, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
@@ -239,6 +242,8 @@ export function DoctorWardChart({ visitId }) {
 }
 
 export default function WardPage() {
+  const repo=useRepo()
+  const {data:labOrders}=useLiveQuery(()=>repo.hospitalId==='hosp_demo' ? repo.list('diagnostic_orders') : [],[repo])
   const { user } = useAuth()
   const [selected, setSelected] = useState('')
   const service = useWard()
@@ -286,7 +291,8 @@ export default function WardPage() {
           const due = rows.filter((row) => row.state === 'due').length
           return <button type="button" key={chart.id} className="ward-patient-link" aria-current={chart.id === chosen.id}
             disabled={Boolean(writer.pending)} onClick={() => setSelected(chart.id)}>
-            <strong>{chart.name}</strong><span>{chart.identifier} · {chart.admission.ward || 'Placement pending'}</span>
+            <strong>{chart.name}</strong>
+            {(chart.access.nurse || chart.access.doctor) && labOrders?.filter(o=>o.visitId===chart.id).map(o=><CriticalAlert key={o.id} order={o}/>)}<span>{chart.identifier} · {chart.admission.ward || 'Placement pending'}</span>
             {chart.access.nurse && <span>{overdue} overdue · {due} due</span>}
             {!chart.access.covered && <span>Coverage gap</span>}
             {chart.access.incoming && <span>Handover awaiting acceptance</span>}

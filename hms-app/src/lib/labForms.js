@@ -194,6 +194,8 @@ export function flagValue(row, value, sex) {
   if (row.options) return row.normal && text !== row.normal ? 'Abnormal' : ''
   const n = Number(text.replace(/,/g, ''))
   if (!Number.isFinite(n)) return ''
+  const lower = row.criticalLow ?? (row.name==='Haemoglobin' && row.unit==='g/dL' ? 7 : null)
+  if ((lower!=null && n<lower) || (row.criticalHigh!=null && n>row.criticalHigh)) return 'CRITICAL'
   const { low, high } = rangeFor(row, sex)
   if (low != null && n < low) return 'L'
   if (high != null && n > high) return 'H'
@@ -225,4 +227,15 @@ export function ageFrom(dob, now = new Date()) {
   const m = now.getMonth() - d.getMonth()
   if (m < 0 || (m === 0 && now.getDate() < d.getDate())) years -= 1
   return years >= 0 ? years : ''
+}
+
+export function criticalStatus(order,now=Date.now()) {
+  const release=order.releases?.at(-1)
+  if (!release) return null
+  const rows=resultLayout(order.service).rows || []
+  const names=rows.filter(row=>flagValue(row,release.report?.values?.[row.name]?.value)==='CRITICAL').map(row=>row.name)
+  if (!names.length) return null
+  const acknowledged=order.notifications?.some(n=>n.version===order.releases.length && n.acknowledgement?.trim()) || false
+  const overdue=!acknowledged && now-Date.parse(release.releasedAt)>=(order.service.escalationMinutes || 30)*60000
+  return {names,acknowledged,overdue}
 }

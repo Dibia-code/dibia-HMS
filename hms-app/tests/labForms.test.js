@@ -51,3 +51,20 @@ test('admin-added services fall back to a form from their area', () => {
   assert.equal(serviceForm({ area: 'Imaging', kind: 'study' }), 'radiology')
   assert.equal(ageFrom('2000-06-15', new Date('2026-06-14')), 25)
 })
+
+test('haemoglobin below seven is critical, not just low',()=>{
+ const hb=svc('fbc').fields.find(r=>r.name==='Haemoglobin')
+ assert.equal(flagValue(hb,'3.0'),'CRITICAL')
+ assert.equal(flagValue(hb,'7.0'),'L')
+})
+
+import {criticalStatus} from '../src/lib/labForms.js'
+test('critical alerts survive release and require acknowledgement of the current version',()=>{
+ const release={releasedAt:new Date(0).toISOString(),report:{values:{Haemoglobin:{value:'3.0'}}}}
+ const o={service:svc('fbc'),releases:[release,release],notifications:[{version:1,acknowledgement:'received'}]}
+ assert.equal(criticalStatus(o,1799999).overdue,false)
+ assert.equal(criticalStatus(o,1800000).overdue,true)
+ o.notifications.push({version:2,acknowledgement:'received'})
+ assert.equal(criticalStatus(o,1800000).overdue,false)
+ assert.equal(flagValue({name:'Test',criticalHigh:10},11),'CRITICAL')
+})

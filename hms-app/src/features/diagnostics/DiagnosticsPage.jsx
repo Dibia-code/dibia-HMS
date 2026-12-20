@@ -1,3 +1,4 @@
+import CriticalAlert from './CriticalAlert'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -6,7 +7,7 @@ import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
 import { Button, Card, CardHead, EmptyState, Field, FormGrid, Input, Pill, Select, StatCard, StatRow, Textarea, usePageHeader } from '@/components'
 import { diagnosticActions, diagnosticServices } from '@/lib/diagnostics'
-import { FORM_LABELS, MICRO_ANTIBIOTICS, ageFrom, flagValue, missingRequestDetails, referenceText, requestFields, resultLayout, serviceForm } from '@/lib/labForms'
+import { FORM_LABELS, MICRO_ANTIBIOTICS, ageFrom, criticalStatus, flagValue, missingRequestDetails, referenceText, requestFields, resultLayout, serviceForm } from '@/lib/labForms'
 import { settlement } from '@/lib/billing'
 import { naira, relativeTime } from '@/lib/format'
 import { uuid } from '@/lib/id'
@@ -234,6 +235,7 @@ export function ReleasedDiagnostic({ order, hospital }) {
       <p className="text-muted">{order.patientName} · {order.dibiaId} · {order.visitNo}</p>
       <p className="text-muted">Released {new Date(release.releasedAt).toLocaleString('en-NG')} · Version {order.releases.length}</p>
     </header>
+    <CriticalAlert order={order}/>
     <ReportBody service={order.service} report={report} />
     {release.reason && <p>Amendment · {release.reason}</p>}
     <p className="text-muted">Signed by {signature.name} · {new Date(signature.at).toLocaleString('en-NG')}</p>
@@ -252,6 +254,8 @@ function ResultEntry({ service, report, setReport, sex }) {
 
   if (layout.type === 'table') {
     return <>
+      {layout.rows.some(row=>flagValue(row,report.values?.[row.name]?.value,sex)==='CRITICAL') &&
+        <strong role="alert" style={{color:'#ad1827'}}>CRITICAL · Check the specimen and units. Repeat the test and notify the clinician immediately.</strong>}
       <div className="lab-entry">
         {layout.rows.map((row) => {
           const v = report.values?.[row.name] || {}
@@ -506,7 +510,9 @@ function WalkInIntake({ patients, visits, onReady }) {
 function CatalogueSettings() {
   const repo = useRepo()
   const { user } = useAuth()
-  const services = useDiagnosticCatalogue()
+  const admin=user.roles.includes('facility_admin')
+  const {data:staff}=useLiveQuery(()=>admin ? repo.list('staff') : [],[repo,admin])
+  const services = useDiagnosticCatalogue().filter(s=>admin || s.labHeadId===user.userId)
   const [selected, setSelected] = useState('')
   const [message, setMessage] = useState('')
   const service = services.find((item) => item.id === selected)
@@ -525,10 +531,17 @@ function CatalogueSettings() {
       const components = [...new Set(form.get('components').split(',').map((item) => item.trim()).filter(Boolean))]
       if (kind === 'specimen' && !components.length && !service?.fields?.length) throw new Error('Enter at least one result component.')
       const keepFields = service?.fields && components.join() === service.fields.map((row) => row.name).join()
+      const fields=keepFields ? service.fields.map((row,index)=>{
+        if(row.options)return row
+        const number=key=>form.get(key)?.trim() ? Number(form.get(key)) : null
+        const criticalLow=number('low'+index),criticalHigh=number('high'+index)
+        if(criticalLow!=null && criticalHigh!=null && criticalLow>=criticalHigh)throw Error('Check critical limits.')
+        return {...row,criticalLow,criticalHigh}
+      }) : undefined
       await repo.saveDiagnosticService({
         id: `${user.hospitalId}:${id}`, serviceId: id, name: form.get('name').trim(),
         kind, form: form.get('form'), components: kind === 'specimen' ? components : [],
-        fields: keepFields ? service.fields : undefined,
+        labHeadId:admin ? form.get('labHeadId') : service.labHeadId, fields, escalationMinutes:Number(form.get("escalation")) || 30,
         area: form.get('area').trim(), synonyms: form.get('synonyms'),
         location: form.get('location').trim(), instructions: form.get('instructions'),
         turnaroundMinutes: Number(form.get('turnaround')) || null,
@@ -541,14 +554,23 @@ function CatalogueSettings() {
     }
   }
 
+  if(!admin && !services.length)return null
   return <Card className="mt-3"><details><summary>Manage test catalogue and prices</summary>
     <Field label="Test" htmlFor="cat-pick" className="mt-2">
       <Select id="cat-pick" value={selected} onChange={(event) => { setSelected(event.target.value); setMessage('') }}>
-        <option value="">Add a test</option>
+        <option value="">{admin?'Add a test':'Select assigned test'}</option>
         {services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </Select>
     </Field>
     <form className="diagnostic-form" key={selected} onSubmit={save}>
+      {admin && <label>Head of laboratory<select name="labHeadId" defaultValue={service?.labHeadId || ''}><option value="">Unassigned</option>{staff?.filter(s=>s.active!==false).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+      <details><summary>Critical limits and escalation</summary>
+        <label>Escalate after minutes <input type="number" min="1" required name="escalation" defaultValue={service?.escalationMinutes || 30}/></label>
+        {service?.fields?.map((row,i)=>!row.options && <div key={row.name}>{row.name} {row.unit}
+          <label> Below <input type="number" step="any" name={'low'+i} defaultValue={row.criticalLow ?? (row.name==='Haemoglobin'?7:'')}/></label>
+          <label> Above <input type="number" step="any" name={'high'+i} defaultValue={row.criticalHigh ?? ''}/></label>
+        </div>)}
+      </details>
       <div className="diagnostic-fields">
         <label>Test name<input name="name" required defaultValue={service?.name} /></label>
         <label>Department<select name="form" defaultValue={service ? serviceForm(service) : 'haematology'}>
@@ -605,6 +627,7 @@ export default function DiagnosticsPage() {
     .sort((a, b) => a.openedAt.localeCompare(b.openedAt))
 
   return <>
+    {all.filter(o=>criticalStatus(o)?.acknowledged===false).map(o=><button type="button" key={o.id} onClick={()=>setSelected(o.id)}>{o.visitNo} · <CriticalAlert order={o}/></button>)}
     <StatRow cols={4}>
       <StatCard label="To collect" value={count('collect')} tone={count('collect') ? 'warn' : undefined} />
       <StatCard label="Results to enter" value={count('results')} />
@@ -656,7 +679,7 @@ export default function DiagnosticsPage() {
           return <li key={item.id}>
             <button type="button" className={`lab-row${selected === item.id ? ' on' : ''}`} onClick={() => setSelected(item.id)}>
               <span className="lab-row-who"><strong>{item.patientName}</strong><span className="text-muted">{item.dibiaId}</span></span>
-              <span className="lab-row-test">{item.service.name}<span className="text-muted">{FORM_LABELS[serviceForm(item.service)]} · {item.clinicianName || item.referrer?.facility || (item.source === 'walk-in' ? 'Walk-in' : 'Outside request')}</span></span>
+              <span className="lab-row-test"><CriticalAlert order={item}/>{item.service.name}<span className="text-muted">{FORM_LABELS[serviceForm(item.service)]} · {item.clinicianName || item.referrer?.facility || (item.source === 'walk-in' ? 'Walk-in' : 'Outside request')}</span></span>
               <span className="lab-row-time">{item.urgency === 'urgent' && <Pill tone="failed" dot={false}>Urgent</Pill>} {relativeTime(item.createdAt)}{late && <strong className="lab-late"> · late</strong>}</span>
               <span className="lab-row-bal">{balance == null ? '—' : balance > 0 ? <span className="lab-owing">{naira(balance)} owing</span> : 'Paid'}</span>
               <span className="lab-row-st"><Pill tone={st.tone}>{st.label}</Pill></span>
@@ -665,6 +688,6 @@ export default function DiagnosticsPage() {
         })}</ul>}
     </Card>
     {order && <OrderDetail key={order.id} order={order} patient={patientMap.get(order.patientId)} onClose={() => setSelected('')} />}
-    {user.roles.includes('facility_admin') && <CatalogueSettings />}
+    <CatalogueSettings />
   </>
 }
