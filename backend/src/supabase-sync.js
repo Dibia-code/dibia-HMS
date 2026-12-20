@@ -1,5 +1,5 @@
 import { appendSyncChange, getBranch, getDomainRecord, getProfile, getStaff, listDomainRecordsAfter, query, saveDomainRecord, transaction } from './supabase-store.js'
-import { canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
+import { canReadRecord, canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
 
 const tenantEntities = ['hospitals', 'branches', 'staff', 'staff_roles', 'patients', 'visits', 'appointments', 'payments', 'sales', 'products', 'batches', 'stock_movements', 'prescriptions', 'dispensings', 'refunds', 'expenses', 'customers', 'suppliers', 'purchase_orders', 'transfers', 'stock_counts', 'hmo_claims', 'devices', 'shift_reports', 'audit_log', 'complaints', 'hr_actions', 'staff_payments', 'settings']
 const stableValue = (value) => Array.isArray(value) ? value.map(stableValue) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableValue(value[key])])) : value
@@ -42,8 +42,8 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   const pharmacyCollectPayments = settingsResult.rows[0]?.value?.pharmacyCollectPayments !== false
   const saleProductIds = new Set(ops.filter((operation) => operation?.entity === 'sales').flatMap((operation) => (operation.payload?.items || []).map((item) => String(item.productId || ''))))
   const adminOnly = new Set(['hospitals'])
-  const elevatedRoles = new Set(['facility_admin', 'ceo_owner', 'super_admin'])
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view'])
+  const elevatedRoles = new Set(['general_manager','facility_admin', 'ceo_owner', 'super_admin'])
+  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   const acked = []
   const rejected = []
 
@@ -85,9 +85,33 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
       rejected.push({ opId, code: 'forbidden', message: 'Hospital admin permission is required for this record', retryable: false })
       continue
     }
-    if (!adminOnly.has(entity) && !canWriteEntity({ entity, operation: action, roles, grants, denies, pharmacyCollectPayments })) {
+    const doctorPrescription = entity === 'prescriptions' && action === 'create' &&
+      operation.payload.source === 'dibia' && roles.includes('doctor')
+    if (!doctorPrescription && !adminOnly.has(entity) && !canWriteEntity({ entity, operation: action, roles, grants, denies, pharmacyCollectPayments })) {
       rejected.push({ opId, code: 'forbidden', message: 'Your role does not have permission to change this record', retryable: false })
       continue
+    }
+    if (entity === 'payments' && (operation.payload.channel === 'patient_self_service' || operation.payload.providerReference)) {
+      rejected.push({opId, code:'forbidden', message:'Provider receipts require server confirmation', retryable:false})
+      continue
+    }
+    const can = permission => hasPermission({permission, roles, grants, denies})
+    if (entity === 'visits' && can('admissions.record') && !can('queue.manage') && !can('patients.manage')) {
+      const current = await getDomainRecord(tenantId,'visits',recordId)
+      const next = operation.payload
+      const admission = next.admission
+      const protectedFields = new Set([...Object.keys(current || {}), ...Object.keys(next)])
+      const changed = [...protectedFields].some(key => !['admission','type','updatedAt'].includes(key) &&
+        JSON.stringify(stableValue(current?.[key] ?? null)) !== JSON.stringify(stableValue(next[key] ?? null)))
+      if (changed || action !== 'update' || !current || current.status === 'closed' || !can('queue.view') ||
+          next.type !== 'inpatient' || !admission?.decisionBy?.trim() || admission.placementUpdatedBy !== actorId ||
+          admission.recordedBy !== (current.admission?.recordedBy || actorId) ||
+          (current.admission?.admittedAt && admission.admittedAt !== current.admission.admittedAt) ||
+          Object.keys(admission).some(key => !['ward','bed','recordedBy','admittedAt','decisionBy','placementUpdatedBy','placementUpdatedAt'].includes(key)
+            && admission[key] !== current.admission?.[key])) {
+        rejected.push({opId,code:'forbidden',message:'Only clinician-authorised admission and placement are permitted',retryable:false})
+        continue
+      }
     }
     const cashierOnlyFrontDesk = roles.includes('cashier') && !roles.some((role) => ['facility_admin', 'ceo_owner', 'super_admin', 'branch_manager', 'receptionist', 'doctor', 'nurse'].includes(role))
     const billingOnlyVisitEdit = entity === 'visits' && action === 'update' &&
@@ -115,6 +139,26 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
       rejected.push({ opId, code: 'forbidden', message: 'Record actor does not match the signed-in staff member', retryable: false })
       continue
     }
+    if (!admin && roles.includes('pharmacy_cashier') && ['sales','refunds','shift_reports'].includes(entity)) {
+      const sourceId = entity === 'refunds' ? operation.payload.saleId : recordId
+      const source = entity === 'refunds' || action === 'update'
+        ? await getDomainRecord(tenantId, entity === 'refunds' ? 'sales' : entity,sourceId) : null
+      if (operation.payload.cashierId !== actorId || ((entity === 'refunds' || action === 'update') &&
+          (!source || source.cashierId !== actorId || source.branchId !== operation.payload.branchId))) {
+        rejected.push({opId,code:'forbidden',message:'Only your own counter transactions are available',retryable:false})
+        continue
+      }
+    }
+    if (!admin && entity === 'payments' && operation.payload.type === 'refund' && !can('billing.refund')) {
+      rejected.push({opId,code:'forbidden',message:'Refund permission required',retryable:false})
+      continue
+    }
+    if (!admin && ['sales','refunds','shift_reports','payments'].includes(entity) &&
+        ((actor.branchId && actor.branchId !== operation.payload.branchId) ||
+        (action === 'create' && operation.payload.cashierId !== actorId))) {
+      rejected.push({ opId, code: 'forbidden', message: 'Wrong branch or cashier', retryable:false })
+      continue
+    }
     const branchId = operation.payload.branchId
     if (branchId) {
       if (actor.branchId && actor.branchId !== branchId && !admin) {
@@ -134,7 +178,99 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (entity === 'payments' && Array.isArray(payload.priorPaymentIds)) {
+          await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`payment-visit:${tenantId}:${payload.visitId}`])
+          const ledger = await client.query(
+            'select id, attributes from public.payments where hospital_id = $1 and visit_id = $2 and not is_deleted',
+            [tenantId, payload.visitId],
+          )
+          const previous = ledger.rows.find((entry) => entry.id === recordId)
+          const ids = ledger.rows.filter((entry) => entry.attributes?.type !== 'pending').map((entry) => entry.id).sort()
+          const references = (payload.methods || []).map((method) => method.reference?.trim().toLowerCase()).filter(Boolean)
+          const duplicateReference = ledger.rows.some((entry) => entry.id !== recordId &&
+            (entry.attributes?.methods || []).some((method) => references.includes(method.reference?.trim().toLowerCase())))
+          const duplicatePending = payload.type === 'pending' && ledger.rows.some((entry) => entry.id !== recordId && entry.attributes?.type === 'pending')
+          if (duplicateReference || duplicatePending || (action === 'update' && previous?.attributes?.type !== 'pending') ||
+              JSON.stringify(ids) !== JSON.stringify(payload.priorPaymentIds)) {
+            return { rejected: { code: 'payment_conflict', message: 'The visit payment ledger changed on another workstation. Reconcile this entry before collecting again.', retryable: false } }
+          }
+        }
+        if (entity === 'sales' && action === 'create') {
+          const productIds = [...new Set((Array.isArray(payload.items) ? payload.items : []).map((line) => String(line?.productId || '')))]
+          const products = await client.query(
+            'select id, attributes from public.products where hospital_id = $1 and id = any($2::text[]) and not is_deleted for share',
+            [tenantId, productIds],
+          )
+          if (!productIds.length || products.rowCount !== productIds.length) {
+            return { rejected: { code: 'validation_error', message: 'A sale item is missing from the hospital inventory', retryable: false } }
+          }
+          if (products.rows.some(({ attributes }) => attributes?.rx || attributes?.controlled)) {
+            return { rejected: { code: 'validation_error', message: 'Prescription-only and controlled medicines must be handled through Dispensing', retryable: false } }
+          }
+        }
+        if (doctorPrescription) {
+          const result = await client.query(
+            'select patient_id, branch_id, status, attributes from public.visits where hospital_id=$1 and id=$2 and not is_deleted',
+            [tenantId, payload.visitId],
+          )
+          const visit = result.rows[0]
+          const route = visit?.attributes?.route
+          const assigned = route?.doctorId ? route.doctorId === actorId :
+            route?.doctor ? route.doctor === actor.name : visit?.status === 'with_doctor'
+          if (!visit || visit.status === 'closed' || !assigned || visit.patient_id !== payload.patientId ||
+              (actor.branchId && visit.branch_id && actor.branchId !== visit.branch_id) ||
+              payload.createdBy !== actorId || payload.status !== 'pending') {
+            return { rejected: { code: 'forbidden', message: 'Prescriptions must be for an active consultation assigned to you', retryable: false } }
+          }
+          payload.prescriber = actor.name
+        }
+        if (entity === 'visits' && action !== 'delete') {
+          const current = await client.query(
+            'select attributes from public.visits where hospital_id = $1 and id = $2 for update',
+            [tenantId, recordId],
+          )
+          const previous = current.rows[0]?.attributes || {}
+          const changed = key => JSON.stringify(stableValue(previous[key] ?? null)) !== JSON.stringify(stableValue(payload[key] ?? null))
+          if ((changed('clinical') && (!roles.some(role => ['doctor','laboratory_technician'].includes(role)) || denies.includes('clinical.workspace'))) ||
+              (changed('admission') && !can('queue.manage') && !can('admissions.record') && !roles.includes('doctor'))) {
+            return {rejected:{code:'forbidden',message:'Clinical or admission access required',retryable:false}}
+          }
+          const route = payload.route
+          const oldRoute = current.rows[0]?.attributes?.route
+          if (route?.doctorId && (route.doctorId !== oldRoute?.doctorId ||
+              route.departmentId !== oldRoute?.departmentId || route.unitId !== oldRoute?.unitId)) {
+            const settings = await client.query('select value from public.hospital_settings where hospital_id=$1', [tenantId])
+            const department = settings.rows[0]?.value?.departments?.find((item) => item.id === route.departmentId)
+            const unit = department?.units?.find((item) => item.id === route.unitId)
+            if ([department, unit].some((destination) => destination?.doctorIds && !destination.doctorIds.includes(route.doctorId))) {
+              return { rejected: { code: 'validation_error', message: 'Doctor is not assigned to this department or unit', retryable: false } }
+            }
+          }
+          const handoff = current.rows[0]?.attributes?.emergencyHandoff
+          const next = payload.emergencyHandoff
+          if (next?.acknowledgedAt && !handoff?.acknowledgedAt) {
+            const clinician = roles.some((role) => ['doctor', 'nurse'].includes(role))
+            if (!handoff || !clinician || next.acknowledgedBy !== actorId ||
+                !hasPermission({ permission: 'queue.manage', roles, grants, denies })) {
+              return { rejected: { code: 'forbidden', message: 'Only clinical staff can acknowledge an existing emergency handoff', retryable: false } }
+            }
+            payload.emergencyHandoff = { ...handoff, acknowledgedAt: timestamp(), acknowledgedBy: actorId }
+          } else if (handoff) {
+            payload.emergencyHandoff = handoff
+          } else if (next && (action !== 'create' || !payload.route?.emergency || !next.requestedAt)) {
+            return { rejected: { code: 'invalid', message: 'An emergency handoff must be opened with an emergency visit', retryable: false } }
+          }
+        }
         const staffId = entity === 'staff' ? recordId : entity === 'staff_roles' ? String(payload.staffId || '') : null
+        if (!admin && (entity === 'staff' || entity === 'staff_roles')) {
+          const manager = await client.query(
+            "select 1 from public.staff_roles where hospital_id=$1 and (staff_id=$2 or id=$3) and role='general_manager' limit 1",
+            [tenantId, staffId || null, entity === 'staff_roles' ? recordId : null],
+          )
+          if (manager.rowCount) {
+            return { rejected: { code: 'forbidden', message: 'Only hospital administrators can change a manager account' } }
+          }
+        }
         let deletedStaffAuthUserId = null
         if (entity === 'staff' && action === 'delete') {
           const existing = await client.query('select auth_user_id from public.staff where hospital_id=$1 and id=$2', [tenantId, recordId])
@@ -178,13 +314,13 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   return { acked, rejected }
 }
 
-export async function readSupabaseChanges({ tenantId, cursor = 0 }) {
+export async function readSupabaseChanges({ tenantId, cursor = 0, auth }) {
   const result = await query('select sequence,entity,record_id,operation,payload,created_at from public.sync_changes where hospital_id = $1 and sequence > $2 order by sequence asc limit 500', [tenantId, Number(cursor || 0)])
-  const changes = result.rows.map((row) => ({ cursor: Number(row.sequence), entity: row.entity, recordId: row.record_id, op: row.operation, payload: row.payload, at: row.created_at }))
-  return { changes, cursor: changes.length ? changes.at(-1).cursor : Number(cursor || 0) }
+  const changes = result.rows.filter((row) => canReadRecord(row.entity, auth, row.payload)).map((row) => ({ cursor: Number(row.sequence), entity: row.entity, recordId: row.record_id, op: row.operation, payload: row.payload, at: row.created_at }))
+  return { changes, cursor: result.rows.length ? Number(result.rows.at(-1).sequence) : Number(cursor || 0) }
 }
 
-export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSize = 200 }) {
+export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSize = 200, auth }) {
   let highWater = pageState?.highWater
   let afterEntity = ''
   let afterId = ''
@@ -201,7 +337,7 @@ export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSiz
   const page = []
   let hasMore = false
   for (const entity of [...tenantEntities].sort()) {
-    if (afterEntity && entity < afterEntity) continue
+    if ((afterEntity && entity < afterEntity) || !canReadSyncEntity(entity, auth)) continue
     const cursor = entity === afterEntity ? afterId : ''
     const rows = await listDomainRecordsAfter(tenantId, entity, cursor, pageSize - page.length + 1)
     for (const payload of rows) {
@@ -212,5 +348,5 @@ export async function readSupabaseSnapshot({ tenantId, pageState = null, pageSiz
   }
   const last = page.at(-1)
   const nextState = hasMore && last ? { after: `${last.entity}|${last.recordId}`, highWater } : null
-  return { records: page, nextState, deltaCursor: highWater }
+  return { records: page.filter(item => canReadRecord(item.entity, auth, item.payload)), nextState, deltaCursor: highWater }
 }

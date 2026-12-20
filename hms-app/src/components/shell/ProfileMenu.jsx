@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
+import { WorkflowHelp } from './WorkflowHelp'
+import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import { roleLabel } from '@/auth/roles'
 import { useTheme } from '@/theme/ThemeContext'
 import { Icon } from '../Icon'
@@ -16,6 +18,8 @@ export function ProfileMenu() {
   const { user, logout } = useAuth()
   const { preference, choose } = useTheme()
   const [open, setOpen] = useState(false)
+  const [help,setHelp] = useState(false)
+  const showHelp = import.meta.env.VITE_DIBIA_ASSISTANT === 'true' && !hmsDemoModeEnabled()
   const ref = useRef(null)
 
   useEffect(() => {
@@ -44,6 +48,7 @@ export function ProfileMenu() {
       >
         {initials(user?.name)}
       </button>
+      {showHelp && help && <WorkflowHelp key={JSON.stringify([user?.hospitalId,user?.userId])} onClose={()=>setHelp(false)} />}
       {open && (
         <div className="profile-menu" role="menu">
           <div className="pm-name">{user?.name}</div>
@@ -62,6 +67,7 @@ export function ProfileMenu() {
               </button>
             ))}
           </div>
+          {showHelp && <Button variant="ghost" block onClick={()=>{setOpen(false);setHelp(true)}}>Dibia assistant</Button>}
           <Button variant="ghost" block className="pm-out" icon="logout" onClick={logout}>
             Sign out
           </Button>

@@ -66,6 +66,7 @@ function loadSession() {
 export function AuthProvider({ children }) {
   const baseRepo = useBaseRepo()
   const [, setScope] = useScope()
+
   const sync = useSyncEngine()
   const [session, setSession] = useState(() => backendAuthEnabled() ? null : loadSession())
   const [restoring, setRestoring] = useState(true)
@@ -373,6 +374,11 @@ export function AuthProvider({ children }) {
   }, [])
 
   // Permission union across all held roles — the single source for can()/guards.
+  useEffect(() => {
+    setScope({ reader: session && { sub:session.userId, roles:session.roles, branchId:session.branchId,
+      permGrants:session.permGrants, permDenies:session.permDenies } })
+  }, [session, setScope])
+
   const perms = useMemo(() => {
     const set = permissionsFor(session?.roles || [])
     for (const p of session?.permGrants || []) set.add(p)

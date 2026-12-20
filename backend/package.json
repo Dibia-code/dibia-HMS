@@ -12,6 +12,7 @@
     "migrate:source": "node scripts/migrate/transfer.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@supabase/supabase-js": "2.118.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

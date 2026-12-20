@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { landingPath, permissionsFor } from '@/auth/permissions'
 import { useAuth } from '@/auth/AuthContext'
 import { Button, Modal, useToast } from '@/components'
-import { DEMO_ROLES, DEMO_TOUR } from './demoData'
+import { DEMO_ROLES, DEMO_TOUR, rememberDemoRole } from './demoData'
 
 export default function DemoGuide({ triggerLabel = 'All roles and walkthrough', autoOpen = false }) {
   const [open, setOpen] = useState(autoOpen)
@@ -16,6 +16,7 @@ export default function DemoGuide({ triggerLabel = 'All roles and walkthrough', 
     setBusy(true)
     try {
       const session = await loginDemoAccount(roleId)
+      rememberDemoRole(roleId)
       const role = DEMO_ROLES.find((item) => item.id === roleId)
       navigate(`/${session.hospitalSlug}/${route || role?.route || landingPath(permissionsFor(session.roles))}`, { replace: true })
       setOpen(false)

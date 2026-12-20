@@ -39,7 +39,7 @@ export default defineConfig({
         // Cache the shell and preserve API requests.
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/console(?:\/|$)/],
       },
       devOptions: { enabled: false },
     }),
@@ -55,6 +55,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] },
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:4000',

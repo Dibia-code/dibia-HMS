@@ -36,4 +36,4 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerConsole />, 
     ],
   },
   { path: '*', element: <NotFound /> },
-]}])
+]}], { basename: import.meta.env.BASE_URL })

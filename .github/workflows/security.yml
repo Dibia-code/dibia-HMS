@@ -1,0 +1,38 @@
+name: Security
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [gitleaks, osv, semgrep]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check history for secrets
+        if: matrix.tool == 'gitleaks'
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP:/reports" -w /repo ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact=100 --no-banner --report-format json --report-path /reports/leaks.json . || {
+            jq -r '.[] | [.RuleID,.File,.StartLine] | @tsv' "$RUNNER_TEMP/leaks.json" | sed -E 's/[^a-zA-Z0-9._ /-]/ /g;s/^/::error::/' | head -40
+            exit 1
+          }
+      - name: Check lockfiles
+        if: matrix.tool == 'osv'
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/google/osv-scanner:v2.0.2 scan source --format json -r /repo > "$RUNNER_TEMP/osv.json" || {
+            jq -r '.results[].packages[] | [.package.name,.package.version,.vulnerabilities[].id] | @tsv' "$RUNNER_TEMP/osv.json" | sort -u | sed -E 's/[^a-zA-Z0-9._ /-]/ /g;s/^/::error::/' | head -40
+            exit 1
+          }
+      - name: Check code without printing source
+        if: matrix.tool == 'semgrep'
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.125.0 semgrep scan --metrics=off --config p/javascript --config p/security-audit --error --json > "$RUNNER_TEMP/results.json" || {
+            jq -r '.results[] | [.check_id, .path, .start.line] | @tsv' "$RUNNER_TEMP/results.json" | sed -E 's/[^a-zA-Z0-9._ /-]/ /g;s/^/::error::/' | head -40
+            exit 1
+          }

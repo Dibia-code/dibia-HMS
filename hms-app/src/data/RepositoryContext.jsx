@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { LocalRepository } from './repository'
 import { RemoteApiClient } from './remoteClient'
 import { SyncEngine } from './sync'
-import { clearHospitalDemoData, ensureHospitalSeed, ensureHospitalDemoStaff, ensureHospitalPharmacySeed, ensureHospitalOperationsSeed } from './seed'
+import { clearHospitalDemoData, ensureHospitalSeed, ensureHospitalDemoStaff, ensureHospitalPharmacySeed, ensureHospitalOperationsSeed, ensureClinicalDemoSeed, ensureDiagnosticsDemoSeed, ensureShowcaseDemoSeed } from './seed'
 import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 
 // Wires the local-first data layer into React. Provider order matters: this sits
@@ -34,6 +34,9 @@ export function RepositoryProvider({ children }) {
         await ensureHospitalDemoStaff()
         await ensureHospitalPharmacySeed()
         await ensureHospitalOperationsSeed()
+        await ensureClinicalDemoSeed()
+        await ensureDiagnosticsDemoSeed()
+        await ensureShowcaseDemoSeed()
         await new LocalRepository().ensureBatches()
       }
       if (cancelled) return
@@ -86,7 +89,7 @@ export function useRepo() {
   const { baseRepo, scope } = useRepositoryCtx()
   return useMemo(
     () => baseRepo.withScope(scope),
-    [baseRepo, scope.hospitalId, scope.branchId], // eslint-disable-line react-hooks/exhaustive-deps
+    [baseRepo, scope.hospitalId, scope.branchId, scope.reader], // eslint-disable-line react-hooks/exhaustive-deps
   )
 }
 

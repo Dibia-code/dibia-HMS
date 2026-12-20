@@ -6,6 +6,7 @@ import { useModule } from './useModule'
 import { Button } from '../ui/Button'
 import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import DemoGuide from '@/features/demo/DemoGuide'
+import DemoRoleSwitcher from '@/features/demo/DemoRoleSwitcher'
 
 export function Topbar({ onMenu, menuOpen }) {
   const { user } = useAuth()
@@ -19,7 +20,8 @@ export function Topbar({ onMenu, menuOpen }) {
       <div className="mb-module">{mod.label}</div>
       {user?.hospitalName && <div className="mb-hospital">{user.hospitalName}</div>}
       <div className="mb-right">
-        {hmsDemoModeEnabled() && <DemoGuide triggerLabel="Demo guide" />}
+        {hmsDemoModeEnabled() && <DemoRoleSwitcher />}
+        {hmsDemoModeEnabled() && <span className="mb-guide"><DemoGuide triggerLabel={<><span className="lbl-full">Demo guide</span><span className="lbl-short">Guide</span></>} /></span>}
         <SyncChip />
         <div className="mb-who">
           <div className="n">{user?.name}</div>

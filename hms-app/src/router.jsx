@@ -33,6 +33,11 @@ const ReceptionPage = lazy(() => import('@/features/reception/ReceptionPage'))
 const QueuePage = lazy(() => import('@/features/queue/QueuePage'))
 const HmoPage = lazy(() => import('@/features/hmo/HmoPage'))
 const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
+const WardSettings = lazy(() => import('@/features/settings/WardSettings'))
+const WardPage = lazy(() => import('@/features/ward/WardPage'))
+const ClinicalInbox = lazy(() => import('@/features/doctor/ClinicalInbox'))
+const DiagnosticsPage = lazy(() => import('@/features/diagnostics/DiagnosticsPage'))
+const TheatrePage = lazy(() => import('@/features/theatre/TheatrePage'))
 const DoctorPage = lazy(() => import('@/features/doctor/DoctorPage'))
 const DevicesPage = lazy(() => import('@/features/devices/DevicesPage'))
 const DeviceJoin = lazy(() => import('@/pages/DeviceJoin'))
@@ -85,7 +90,13 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
               guarded('bills', <BillsPage />, PERM.BILLING_VIEW, 'cashier'),
               guarded('hmo', <HmoPage />, PERM.HMO_MANAGE, 'billing'),
               guarded('audit', <AuditPage />, PERM.AUDIT_VIEW),
-              guarded('doctor', <DoctorPage />, PERM.CLINICAL_WORKSPACE, 'emr'),
+              guarded('ward-settings', <WardSettings />, [PERM.SETTINGS_MANAGE, PERM.QUEUE_VIEW]),
+              guarded('doctor', <DoctorPage key="consultations" />, PERM.CLINICAL_WORKSPACE, 'emr'),
+              guarded('ward-rounds', <DoctorPage key="ward-rounds" ward />, PERM.CLINICAL_WORKSPACE, 'inpatient'),
+              guarded('nursing', <WardPage />, [PERM.CLINICAL_WORKSPACE, PERM.WARD_SUPPORT], 'inpatient'),
+              guarded('laboratory', <ClinicalInbox key="laboratory" laboratory />, PERM.QUEUE_VIEW, 'laboratory'),
+              { path: 'diagnostics', element: <DiagnosticsPage /> },
+              guarded('theatre', <TheatrePage />, [PERM.CLINICAL_WORKSPACE, PERM.BILLING_COLLECT]),
               guarded('devices', <DevicesPage />, PERM.SETTINGS_MANAGE),
               guarded('dispensing', <DispensingPage />, PERM.DISPENSE, 'pharmacy'),
               guarded('dispensing/:id', <PrescriptionPage />, PERM.DISPENSE, 'pharmacy'),

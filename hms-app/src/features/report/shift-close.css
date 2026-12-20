@@ -1,0 +1,40 @@
+.shift-close {
+  display: grid;
+  gap: 1rem;
+}
+
+.shift-cash {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.shift-cash strong {
+  display: block;
+  margin-top: .25rem;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shift-result {
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.shift-last-report {
+  border-top: 1px solid var(--hairline);
+  margin-top: 1rem;
+  padding-top: .75rem;
+}
+
+.shift-breakdown summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .shift-cash {
+    grid-template-columns: 1fr;
+  }
+}

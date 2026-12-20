@@ -13,7 +13,7 @@ export function RepositoryProvider({ children }) {
   // across navigation (approvals, suspensions, etc.).
   const repoRef = useRef(null)
   if (!repoRef.current) {
-    repoRef.current = import.meta.env.PROD || import.meta.env.VITE_CONSOLE_BACKEND_AUTH === 'true'
+    repoRef.current = import.meta.env.VITE_DIBIA_STAGING !== 'true' && (import.meta.env.PROD || import.meta.env.VITE_CONSOLE_BACKEND_AUTH === 'true')
       ? new RemoteConsoleClient()
       : new LocalConsoleRepository()
   }
