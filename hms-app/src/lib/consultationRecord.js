@@ -9,7 +9,7 @@
 export const CONSULTATION_FIELDS = [
   { key: 'presentingComplaint', label: 'Presenting complaint', required: true },
   { key: 'historyOfPresentingComplaint', label: 'History of presenting complaint' },
-  { key: 'drugAllergyHistory', label: 'Drug and allergy history' },
+  { key: 'drugAllergyHistory', label: 'Drug history' },
   { key: 'pastMedicalSurgicalHistory', label: 'Past medical and surgical history' },
   { key: 'familySocialHistory', label: 'Family and social history' },
   { key: 'examination', label: 'Examination findings' },

@@ -1,3 +1,4 @@
+import { checkRound } from './interactions.js'
 import { randomUUID } from 'node:crypto'
 import { query, transaction } from './supabase-store.js'
 import { assignedWard, nursingRoster, chartEvent, isAdmission, isCurrentAdmission, wardAccess, wardChart } from './ward-chart.js'
@@ -136,6 +137,11 @@ export function registerWardRoutes(app, auth, asyncRoute) {
         if (req.body.kind === 'order' && req.body.source === 'patient' && !reconcileSupply(req)) throw Object.assign(new Error('Patient-brought supply requires facility approval.'), { status: 403 })
         const event = chartEvent({ ...assignedWard(scope, visit), request: req.body, visit, events, medicationEnabled: medication(req) })
         if (events.includes(event)) return
+        if (event.kind==='order' || event.kind==='administration') {
+          const patient = await db.query('select attributes from public.patients where hospital_id=$1 and id=$2 and not is_deleted for share',[req.auth.tenantId,visit.patientId])
+          if (!patient.rowCount) throw Object.assign(Error('Patient unavailable'),{status:409})
+          checkRound(patient.rows[0].attributes,event,events)
+        }
         await db.query(`
           insert into public.ward_events (hospital_id,visit_id,patient_id,event_id,occurrence,event)
           values ($1,$2,$3,$4,$5,$6)

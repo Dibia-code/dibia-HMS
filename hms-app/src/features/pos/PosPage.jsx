@@ -30,6 +30,7 @@ export default function PosPage() {
   const [query, setQuery] = useState('')
   const [cart, setCart] = useState([]) // [{ productId, name, price, qty, rx, stock }]
   const [payment, setPayment] = useState('cash')
+  const [patientId,setPatientId] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [walkIn, setWalkIn] = useState({ name: '', phone: '' })
   const [busy, setBusy] = useState(false)
@@ -137,6 +138,7 @@ export default function PosPage() {
         payment,
         // Walk-in customers need not be hospital patients; name and phone are optional.
         walkIn: true,
+        patientId: patientId || customer?.patientId || null,
         customerId: customerId || null,
         customerName: customer?.name || walkIn.name.trim() || null,
         customerPhone: walkIn.phone.trim() || null,
@@ -147,6 +149,7 @@ export default function PosPage() {
       setCart([])
       setWalkIn({ name: '', phone: '' })
       setPayment('cash')
+      setPatientId('')
       setCustomerId('')
       setQuery('')
     } catch (err) {
@@ -236,6 +239,7 @@ export default function PosPage() {
         <div className="cart-total-row"><span>{tax.vat > 0 ? `VAT (${tax.vatRate}% on ${naira(tax.byClass.standard)} standard-rated)` : 'VAT (medicines are zero-rated)'}</span><span>{naira(tax.vat)}</span></div>
         <div className="cart-total-row grand"><span>Total</span><span>{naira(total)}</span></div>
 
+        <label>Linked patient record ID (optional)<input value={patientId} onChange={e=>setPatientId(e.target.value.trim())}/></label>
         <SectionLabel style={{ marginTop: 16 }}>Walk-in customer (optional)</SectionLabel>
         <p className="text-muted" style={{ margin: '0 0 8px' }}>No hospital registration needed. The sale counts as pharmacy revenue.</p>
         <div className="row" style={{ gap: 8 }}>

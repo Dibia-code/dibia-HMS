@@ -1,3 +1,4 @@
+import { allergySource } from '@/lib/interactions'
 import { useMemo, useState } from 'react'
 import { Button, Field, Input, Modal } from '@/components'
 import { useAuth } from '@/auth/AuthContext'
@@ -24,10 +25,10 @@ export default function ConsultationPrescription({ visit, patient, encounterId, 
   const current = useMemo(() => activeMedicines({ patientId: patient.id, prescriptions: prescriptions || [], visits: visits || [], products: products || [] }),
     [patient.id, prescriptions, visits, products])
   const alerts = useMemo(() => medicationAlerts({
-    allergies: patient.allergies,
+    allergies: allergySource(patient),
     drugs: lines.filter((line) => line.drugName.trim()).map((line) => ({ name: line.drugName.trim(), generic: genericFor(line.drugName.trim(), products) })),
     current,
-  }), [patient.allergies, lines, products, current])
+  }), [patient, lines, products, current])
   // The acknowledgement covers exactly the alerts on screen; any new alert needs a fresh tick.
   const alertKey = alerts.map((alert) => alert.id).join(',')
   const alertsAcknowledged = !alerts.length || acknowledged === alertKey
@@ -49,7 +50,7 @@ export default function ConsultationPrescription({ visit, patient, encounterId, 
       await repo.createPrescription({
         visit, patient, encounterId, source: 'dibia', prescriber: user.name, actor: { id: user.userId, name: user.name }, acknowledgedAlerts: alerts,
         lines: lines.map(({ drugName, dose, frequency, duration, qty }) => ({
-          drugName: drugName.trim(), dose: dose.trim(), frequency: frequency.trim(), duration: duration.trim(), qty: Number(qty),
+          genericName: genericFor(drugName.trim(), products), drugName: drugName.trim(), dose: dose.trim(), frequency: frequency.trim(), duration: duration.trim(), qty: Number(qty),
           productId: (products || []).find((product) => product.name.toLowerCase() === drugName.trim().toLowerCase())?.id ?? null,
         })),
       })

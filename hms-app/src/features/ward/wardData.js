@@ -1,3 +1,4 @@
+import { checkRound } from '@/lib/interactions'
 import { getDB } from '@/data/db'
 import { assignedWard, nursingRoster, chartEvent, isCurrentAdmission, wardAccess, wardChart } from '../../../../backend/src/ward-chart.js'
 
@@ -58,6 +59,7 @@ async function demoRequest(user, path, body) {
     if (!visit || visit.hospitalId !== 'hosp_demo' || !isCurrentAdmission(visit)) throw new Error('Demo admission is unavailable.')
     const scope = demoScope(await withAllergies(visit), user, wards, policy)
     const event = chartEvent({ ...scope, request: body })
+    if (!scope.events.includes(event)) checkRound(await tx.objectStore('patients').get(visit.patientId),event,scope.events)
     if (!scope.events.includes(event)) await tx.objectStore('visits').put({ ...visit, demoWardEvents: [...(visit.demoWardEvents || []), event] })
     await tx.done
     return { ok: true }

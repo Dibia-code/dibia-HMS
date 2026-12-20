@@ -1,3 +1,4 @@
+import { enforceAllergies } from './interactions.js'
 import { appendSyncChange, getBranch, getDomainRecord, getProfile, getStaff, listDomainRecordsAfter, query, saveDomainRecord, transaction } from './supabase-store.js'
 import { canReadRecord, canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
 
@@ -178,6 +179,32 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (action === 'create' && (['prescriptions','dispensings'].includes(entity) || (entity==='sales' && payload.patientId))) {
+          const reject = message => ({rejected:{code:'medication_safety',message,retryable:false}})
+          if (entity==='dispensings') {
+            const rx = await getDomainRecord(tenantId,'prescriptions',payload.prescriptionId,client)
+            if (!rx || rx.patientId !== payload.patientId) return reject('Patient and prescription must match.')
+          }
+          const patient = await client.query('select attributes from public.patients where hospital_id=$1 and id=$2 and not is_deleted for share',[tenantId,payload.patientId])
+          if (!patient.rowCount) return reject('Patient unavailable.')
+          const lines = entity==='sales' ? payload.items : entity==='prescriptions' ? payload.lines : [payload]
+          if (!Array.isArray(lines) || !lines.length) return reject('Medicine required.')
+          const drugs = []
+          for (const line of lines) {
+            if (line.drugName || line.name) drugs.push(line)
+            if (line.productId) {
+              const product = await getDomainRecord(tenantId,'products',line.productId,client)
+              if (!product) return reject('Product unavailable.')
+              drugs.push(product)
+            } else if (!line.drugName) return reject('Medicine name required.')
+          }
+          try {
+            const reason = entity==='dispensings' && payload.approvals?.flagOverride?.reason
+            const flags = enforceAllergies(patient.rows[0].attributes,drugs,{roles,actorId,reason:reason || ''})
+            delete payload.allergyOverride
+            if (flags.some(a=>a.severity==='major')) payload.allergyOverride={actorId,reason,at:timestamp()}
+          } catch { return reject('Medication blocked. Review patient allergies.') }
+        }
         if (entity === 'payments' && Array.isArray(payload.priorPaymentIds)) {
           await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`payment-visit:${tenantId}:${payload.visitId}`])
           const ledger = await client.query(

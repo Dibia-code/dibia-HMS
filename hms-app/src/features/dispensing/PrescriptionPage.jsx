@@ -1,3 +1,4 @@
+import { allergySource } from '@/lib/interactions'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useRecordView } from '@/hooks/useRecordView'
@@ -91,7 +92,7 @@ export default function PrescriptionPage() {
       ...activeMedicines({ patientId: rx.patientId, prescriptions: prescriptions || [], visits: visits || [], products: products || [], excludePrescriptionId: rx.id }),
       ...earlier.map((name) => ({ name, source: 'dispensed earlier this visit' })),
     ]
-    const alerts = medicationAlerts({ allergies: patient?.allergies, drugs, current })
+    const alerts = medicationAlerts({ allergies: allergySource(patient), drugs, current })
     const map = {}
     for (const alert of alerts) {
       for (const drug of alert.drugs) (map[rx.lines.find((l) => l.drugName === drug)?.id] ||= []).push({ ...alert, drug })
@@ -212,7 +213,7 @@ export default function PrescriptionPage() {
           config,
           flags: p.flags,
           substituted: p.substituted || !!alt[p.line.id],
-          actor: { id: user.userId, name: user.name },
+          actor: { id: user.userId, name: user.name, roles:user.roles },
         })
         records.push(...out.records)
         if (out.short > 0) toast.info(`${p.product.name}: ${out.short} outstanding`)
@@ -251,7 +252,7 @@ export default function PrescriptionPage() {
     try {
       const out = await repo.dispenseUntracked({
         prescriptionId: rx.id, lineId: line.id, qty: line.qty - (line.dispensedQty || 0), productId: product?.id ?? null,
-        drugName: line.drugName, unitPrice: price, approvals, flags, config, actor: { id: user.userId, name: user.name },
+        drugName: line.drugName, unitPrice: price, approvals, flags, config, actor: { roles:user.roles, id: user.userId, name: user.name },
       })
       toast.success('Dispensed. Stock was not recorded for this drug.')
       setUntracked(null)

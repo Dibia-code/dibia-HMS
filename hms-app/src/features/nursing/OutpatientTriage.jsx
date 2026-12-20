@@ -106,7 +106,7 @@ export default function OutpatientTriage() {
       const child = patient && isChild(patient.dob)
       return <div className="row-line triage-row" key={visit.id}>
         <span className="grow">
-          <span className="r-title">{visit.patientName}</span>
+          <span className="r-title">{visit.patientName}</span><span className="r-sub">Allergies: {String(patient?.allergies || "") || "Not recorded"}</span>
           <span className="r-sub">{visit.dibiaId} · {visit.visitNo} · {[visit.route?.department, visit.route?.doctor].filter(Boolean).join(' · ') || 'Not assigned'}</span>
           {triage && <span className="r-sub">{vitalsSummary(triage.vitals)} · {triage.author} · {clinicalDate(triage.at)}</span>}
         </span>
