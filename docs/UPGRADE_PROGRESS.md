@@ -148,3 +148,6 @@ Staging simulator offers expiring fictional transfer identifiers for the synced 
 
 ### Stage 4 · 13 · Privacy draft
 Both notices are marked for lawyer review. They name i.ebbing Ltd, Supabase in Oregon, Render, Vercel, the hospital and support contact routes, NDPA rights, retention and breach reporting. Counsel must confirm the direct contact, schedules and cross-border safeguards before publication. Both builds and 149 tests passed.
+
+### Stage 5 · 14 · Shared code
+Kept the Vite PWA for hospital computers. No Tauri dependency. Expo phones and tablets can use the platform-independent @dibia/shared package under backend/src, with compatibility exports for staff and server builds. Shared safety, permissions, revision and queue rules have no native dependencies. Browser persistence and transport remain platform adapters. Phone installation and hardware checks are pending.
