@@ -79,6 +79,12 @@ export function canWriteEntity({ entity, operation, roles = [], grants = [], den
   const pharmacyStaff = roles.some((role) => ['pharmacist', 'superintendent_pharmacist', 'pharmacy_cashier', 'dispenser', 'sales_staff'].includes(role))
   if (!pharmacyCollectPayments && !admin && pharmacyStaff && ['payments', 'sales', 'refunds'].includes(entity)) return false
   if (operation === 'delete' && !admin && !['staff', 'staff_roles'].includes(entity)) return false
+  if(['diagnostic_orders','diagnostic_services','surgeries'].includes(entity)){
+    if(operation==='delete' || denies.includes('clinical.workspace'))return false
+    if(entity==='surgeries')return roles.some(r=>['doctor','nurse'].includes(r))
+    return roles.some(r=>['facility_admin','laboratory_technician'].includes(r)) ||
+      (entity==='diagnostic_orders' && operation==='create' && roles.includes('doctor'))
+  }
   if (entity === 'audit_log') return operation === 'create'
   const required = REQUIRED_BY_ENTITY[entity]
   if (!required) return false
@@ -106,6 +112,10 @@ export function canReadSyncEntity(entity, auth) {
   if (auth.roles?.length === 1 && auth.roles.includes('general_manager') && !auth.permGrants?.length)
     return ['hospitals','branches'].includes(entity)
   const review = auth.roles?.includes('cashier') && can('billing.view') && can('collections.review')
+  if(['diagnostic_orders','diagnostic_services','surgeries'].includes(entity)){
+    if(auth.permDenies?.includes('clinical.workspace'))return false
+    return auth.roles?.some(r=>['doctor','nurse','facility_admin'].includes(r) || (entity!=='surgeries' && r==='laboratory_technician')) || false
+  }
   if (entity === 'payments') return can('billing.view')
   if (entity === 'visits') return can('billing.view') || can('queue.view') || can('patients.manage') || can('pharmacy.dispense') || can('reports.view')
   if (['patients','appointments','complaints'].includes(entity)) return can('patients.manage') || can('billing.view') || can('pharmacy.dispense')
@@ -120,7 +130,7 @@ export function canReadSyncEntity(entity, auth) {
   return true
 }
 
-const financial = new Set(['visits','sales','refunds','shift_reports','payments','expenses','customers'])
+const financial = new Set(['diagnostic_orders','surgeries','visits','sales','refunds','shift_reports','payments','expenses','customers'])
 export function canReadRecord(entity, auth, row) {
   // The sync query scopes the tenant. Also reject conflicting payload IDs,
   // even for administrators with cross-branch visibility.

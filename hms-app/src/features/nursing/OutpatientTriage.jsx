@@ -93,7 +93,7 @@ export default function OutpatientTriage() {
   const [open, setOpen] = useState(null)
   const [growth, setGrowth] = useState(null)
   const [message, setMessage] = useState('')
-  if (user?.hospitalId !== 'hosp_demo' || !user?.roles?.includes(ROLE.NURSE)) return null
+  if (user?.permDenies?.includes('clinical.workspace') || !user?.roles?.includes(ROLE.NURSE)) return null
 
   const outpatients = (visits || []).filter(awaitingConsultation)
     .sort((a, b) => Boolean(a.clinical?.triage) - Boolean(b.clinical?.triage) ||

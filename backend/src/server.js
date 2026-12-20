@@ -22,7 +22,7 @@ const HOST = process.env.HOST || (production ? '0.0.0.0' : '127.0.0.1')
 const JWT_SECRET = process.env.JWT_SECRET || (production ? '' : 'local-development-secret-change-me')
 const minPasswordLength = production ? 12 : 8
 const origins = String(process.env.FRONTEND_ORIGINS || 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174,http://127.0.0.1:5175,http://localhost:5175').split(',').map((value) => value.trim()).filter(Boolean)
-const allowedEntities = new Set(['hospitals','branches','staff','staff_roles','patients','visits','appointments','payments','sales','products','batches','stock_movements','prescriptions','dispensings','refunds','expenses','customers','suppliers','purchase_orders','transfers','stock_counts','hmo_claims','devices','shift_reports','audit_log','complaints','hr_actions','staff_payments','settings'])
+const allowedEntities = new Set(['diagnostic_services','diagnostic_orders','surgeries','hospitals','branches','staff','staff_roles','patients','visits','appointments','payments','sales','products','batches','stock_movements','prescriptions','dispensings','refunds','expenses','customers','suppliers','purchase_orders','transfers','stock_counts','hmo_claims','devices','shift_reports','audit_log','complaints','hr_actions','staff_payments','settings'])
 const id = (prefix) => `${prefix}_${crypto.randomUUID()}`
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex')
 const approvalPinAttempts = new Map()
@@ -211,6 +211,7 @@ async function seedPlatform() {
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'dibia-hms-backend', time: now(), dataStore: 'supabase-postgres', supabase: supabaseStatus() }))
 function hospitalSettingsResponse(settings) {
   return {
+    laboratoryPrepay:settings.laboratoryPrepay===true, imagingPrepay:settings.imagingPrepay===true,
     pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
     doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
     wards: Object.values(settings.wards || {}),
@@ -241,6 +242,7 @@ app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
 }))
 app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
   const settings = {}
+  for(const key of ['laboratoryPrepay','imagingPrepay']) if(typeof req.body?.[key]==='boolean') settings[key]=req.body[key]
   if (typeof req.body?.pharmacyCollectPayments === 'boolean') settings.pharmacyCollectPayments = req.body.pharmacyCollectPayments
   if (Object.hasOwn(req.body || {}, 'doctorTeamLink')) {
     const value = req.body.doctorTeamLink === null ? '' : String(req.body.doctorTeamLink).trim()

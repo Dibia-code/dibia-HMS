@@ -37,7 +37,7 @@ export default function PrescriptionPage() {
 
   const { data: visit } = useLiveQuery(() => rx && repo.get('visits', rx.visitId), [repo, rx?.visitId])
   const { data: payments } = useLiveQuery(() => rx && repo.listByIndex('payments', 'by_visit', rx.visitId), [repo, rx?.visitId])
-  const centralCashier = user.hospitalId === 'hosp_demo' && !config.pharmacyCollectPayments
+  const centralCashier = !config.pharmacyCollectPayments
   const balance = visit && payments ? settlement(visit, payments, config).balance : null
 
   const [showSummary, setShowSummary] = useState(false)

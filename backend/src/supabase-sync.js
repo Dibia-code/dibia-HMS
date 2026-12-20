@@ -1,9 +1,12 @@
+import {clinicalWriteAllowed} from './clinical-write.js'
+import {isDeepStrictEqual} from 'node:util'
 import {requireVitals,ageYears} from './vital-safety.js'
 import { enforceAllergies } from './interactions.js'
 import { appendSyncChange, getBranch, getDomainRecord, getProfile, getStaff, listDomainRecordsAfter, query, saveDomainRecord, transaction } from './supabase-store.js'
 import { canReadRecord, canReadSyncEntity, canWriteEntity, hasPermission, sanitizeSyncPayload } from './policy.js'
 
-const tenantEntities = ['hospitals', 'branches', 'staff', 'staff_roles', 'patients', 'visits', 'appointments', 'payments', 'sales', 'products', 'batches', 'stock_movements', 'prescriptions', 'dispensings', 'refunds', 'expenses', 'customers', 'suppliers', 'purchase_orders', 'transfers', 'stock_counts', 'hmo_claims', 'devices', 'shift_reports', 'audit_log', 'complaints', 'hr_actions', 'staff_payments', 'settings']
+import {moduleWrite} from './module-write.js'
+const tenantEntities = ['diagnostic_services','diagnostic_orders','surgeries','hospitals', 'branches', 'staff', 'staff_roles', 'patients', 'visits', 'appointments', 'payments', 'sales', 'products', 'batches', 'stock_movements', 'prescriptions', 'dispensings', 'refunds', 'expenses', 'customers', 'suppliers', 'purchase_orders', 'transfers', 'stock_counts', 'hmo_claims', 'devices', 'shift_reports', 'audit_log', 'complaints', 'hr_actions', 'staff_payments', 'settings']
 const stableValue = (value) => Array.isArray(value) ? value.map(stableValue) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableValue(value[key])])) : value
 
 async function existingBootstrapCreate(entity, tenantId, recordId, payload) {
@@ -35,6 +38,7 @@ async function acknowledgeExistingCreate(opId, tenantId, actorId) {
 export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntities, timestamp }) {
   const actor = await getProfile(actorId)
   if (!actor || actor.active === false || actor.tenantId !== tenantId) throw new Error('Active hospital staff session required')
+  if(actor.roles.includes('doctor')) actor.staffId=(await query('select id from public.staff where hospital_id=$1 and auth_user_id=$2 and active and not is_deleted',[tenantId,actorId])).rows[0]?.id
   const roles = Array.isArray(actor.roles) ? actor.roles : []
   const grants = Array.isArray(actor.permGrants) ? actor.permGrants : []
   const denies = Array.isArray(actor.permDenies) ? actor.permDenies : []
@@ -179,7 +183,37 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         const prior = await client.query('select result from public.sync_operations where op_id = $1 and hospital_id = $2', [opId, tenantId])
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
-        const payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        let payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        if (['diagnostic_services','diagnostic_orders','surgeries'].includes(entity)){
+          try { payload=await moduleWrite(client,entity,payload,action,actor,tenantId,settingsResult.rows[0]?.value || {}) }
+          catch(error){
+            if(error.code)throw error
+            return {rejected:{code:'clinical_conflict',message:'Check assignment, current revision, payment and clinical requirements.',retryable:false}}
+          }
+        }
+        if (entity==='audit_log') {
+          payload.actorId=actorId
+          payload.entity=payload.recordType || payload.entity || 'activity'
+          payload.metadata={patientId:payload.patientId,recordType:payload.recordType,kind:payload.kind,at:payload.at}
+        }
+        if (['patients','visits'].includes(entity)) {
+          const deny=()=>({rejected:{code:'forbidden',message:'Record unavailable or assignment changed',retryable:false}})
+          await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[`${tenantId}:${entity}:${recordId}`])
+          const original=await getDomainRecord(tenantId,entity,recordId,client)
+          if (action==='create' ? !!original : !original || original.deleted) return deny()
+          if(original?.branchId && !admin && original.branchId!==actor.branchId) return deny()
+          if(entity==='visits') {
+            if(action!=='delete' && !isDeepStrictEqual(original?.clinical,payload.clinical) && !clinicalWriteAllowed(original,payload,actor)) return deny()
+            if(action!=='delete' && !isDeepStrictEqual(original?.vitals,payload.vitals) && !roles.some(r=>['doctor','nurse'].includes(r))) return deny()
+            if(action!=='delete' && (!payload.patientId || (original && original.patientId!==payload.patientId))) return deny()
+            if(action==='create') {
+              if(!payload.route?.department?.trim() || (!admin && !can('queue.manage') && !payload.labOnly && !payload.pharmacyOnly)) return deny()
+              const patient=await getDomainRecord(tenantId,'patients',payload.patientId,client)
+              if(!patient || patient.deleted) return deny()
+              payload.openedBy=actorId
+            }
+          }
+        }
         if (entity==='visits' && payload.vitals && action!=='delete') {
           const current=await getDomainRecord(tenantId,'visits',recordId,client)
           if (JSON.stringify(stableValue(current?.vitals)) !== JSON.stringify(stableValue(payload.vitals))) {
@@ -251,7 +285,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
           )
           const visit = result.rows[0]
           const route = visit?.attributes?.route
-          const assigned = route?.doctorId ? route.doctorId === actorId :
+          const assigned = route?.doctorId ? [actorId,actor.staffId].includes(route.doctorId) :
             route?.doctor ? route.doctor === actor.name : visit?.status === 'with_doctor'
           if (!visit || visit.status === 'closed' || !assigned || visit.patient_id !== payload.patientId ||
               (actor.branchId && visit.branch_id && actor.branchId !== visit.branch_id) ||
@@ -267,7 +301,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
           )
           const previous = current.rows[0]?.attributes || {}
           const changed = key => JSON.stringify(stableValue(previous[key] ?? null)) !== JSON.stringify(stableValue(payload[key] ?? null))
-          if ((changed('clinical') && (!roles.some(role => ['doctor','laboratory_technician'].includes(role)) || denies.includes('clinical.workspace'))) ||
+          if ((changed('clinical') && (!roles.some(role => ['doctor','nurse'].includes(role)) || denies.includes('clinical.workspace'))) ||
               (changed('admission') && !can('queue.manage') && !can('admissions.record') && !roles.includes('doctor'))) {
             return {rejected:{code:'forbidden',message:'Clinical or admission access required',retryable:false}}
           }
@@ -334,6 +368,10 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
             for (const role of assigned) await client.query('insert into public.profile_roles (id,user_id,hospital_id,role) values ($1,$2,$3,$4) on conflict (user_id,hospital_id,role) do nothing', [`${staff.rows[0].auth_user_id}:${tenantId}:${role}`,staff.rows[0].auth_user_id,tenantId,role])
           }
         }
+        if (['diagnostic_services','diagnostic_orders','surgeries','patients','visits','prescriptions','dispensings','payments','hmo_claims'].includes(entity)) {
+          await client.query('insert into public.audit_logs(id,hospital_id,actor_id,action,entity,record_id,metadata) values(gen_random_uuid()::text,$1,$2,$3,$4,$5,$6::jsonb)',
+            [tenantId,actorId,entity+'.'+action,entity,recordId,JSON.stringify({patientId:entity==='patients'?recordId:payload.patientId})])
+        }
         const changePayload = action === 'delete' ? null : payload
         await appendSyncChange(client, tenantId, entity, recordId, action, changePayload, actorId)
         const ack = { acked: true }
@@ -343,7 +381,8 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
       if (result.acked) acked.push(opId)
       else rejected.push({ opId, ...result.rejected })
     } catch (error) {
-      if (error.code === '23503') rejected.push({ opId, code: 'not_found', message: 'A linked record is missing from this hospital', retryable: false })
+      if(error.code==='SCOPE' || error.code==='23505') rejected.push({opId,code:'conflict',message:'Record unavailable or already saved',retryable:false})
+      else if (error.code === '23503') rejected.push({ opId, code: 'not_found', message: 'A linked record is missing from this hospital', retryable: false })
       else throw error
     }
   }
