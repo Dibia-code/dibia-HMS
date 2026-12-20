@@ -118,3 +118,9 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 - [x] GitHub run 50452215507 passed Gitleaks, OSV-Scanner and Semgrep. The integration demo preview is ready. Both staging login pages returned HTTP 200 on the staging alias.
 - [ ] Render startup failed with PostgreSQL 28P01. London inventory shows zero training patients, staff and tagged Auth accounts. Owner to correct the protected session pooler DATABASE_URL in dibia-staging-api. Deploy the reviewed staging revision, check health and provisioning, then deliver unique credentials privately. No automated tests against London.
 - [ ] Main previews and nightly reset remain pending. Do not merge into auto-deploying main or switch live sites without explicit owner approval.
+
+## Stage 1 after owner credential update
+- [x] The previous 28P01 blocker is resolved. Staging /api/health returned 200 with the approved London reference. Found 12 training patients, 19 staff and 19 distinct tagged Auth roles. No reseed required. Console Super Admin uses the separate training sandbox.
+- [ ] Both login pages returned 200. Interactive verification pending because the browser proxy denied staging access. Allow dibia-staging.vercel.app and dibia-staging-api.onrender.com in the workspace.
+- [x] Gitleaks v8.24.3 through a1becd6, all 164 commits including merges. Without exclusions one generic-api-key match in historical ward-handoff-demo.html line 62, verified localStorage identifier. Zero findings with the repository exclusion.
+- [ ] Await owner confirmation of three Vercel production holds and live Render Auto-Deploy Off before merging PR 1. Preview main only. Wait for separate go before production.

@@ -1,6 +1,6 @@
 # Proposed integration | production held
 
-No main merge or production switch yet. The owner must review main previews and reply “go” first. Disable automatic production promotion for staff, console and API before merging, and verify the hold. Keep the current demo deployment until approved.
+Merge only after the owner confirms automatic production deploys are held on all three Vercel projects and the live Render service. Then build previews from main. Production switching requires separate owner approval (“go”). Disable automatic production promotion for staff, console and API before merging, and verify the hold. Keep the current demo deployment until approved.
 
 CLAUDE.md and AGENTS.md now route development through PRs to main. The target demo uses main with demo mode on. Staging uses an isolated training tenant of London dibia-hms-dev through dibia-staging-api only. Production is out of scope. Tests require disposable local databases.
 
