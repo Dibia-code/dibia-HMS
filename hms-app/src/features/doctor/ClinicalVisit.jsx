@@ -282,7 +282,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
           {age !== '' && <span>{age} yrs</span>}
           <span>{patient.dibiaId}</span>
           <span>{visit.visitNo}</span>
-          <span>{round ? [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' / ') || 'Placement pending' : visit.route?.department || 'General outpatient'}</span>
+          <span>{round ? [visit.admission?.ward, visit.admission?.bed].filter(Boolean).join(' / ') || 'Placement pending' : visit.route?.department || 'Not assigned'}</span>
         </div>
       </div>
       <div className="cv-banner-side">

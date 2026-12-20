@@ -10,7 +10,7 @@ import { STATUS_BY_KEY, routingDepartments, walkInService } from '@/lib/hospital
 import { naira, relativeTime, formatDate } from '@/lib/format'
 import PatientRecord from './PatientRecord'
 import WalkInModal from './WalkInModal'
-import { activeDoctors, eligibleDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
+import { missingConsultationFees, activeDoctors, eligibleDoctors, consultationCharges, consultationRate, consultationRoute } from '@/lib/consultation'
 
 const EMPTY = {
   firstName: '', surname: '', otherNames: '', dob: '', age: '', sex: '', phone: '', stateOfOrigin: '', tribe: '', occupation: '', religion: '', maritalStatus: '', address: '', kinName: '', kinPhone: '', photo: '', allergies: [], symptoms: [],
@@ -332,6 +332,10 @@ export default function ReceptionPage() {
       }
     }
     const department = routingDepartments(config).find((item) => item.id === route.departmentId)
+    if (!department) {
+      toast.error('Choose a department before opening the visit.')
+      return
+    }
     const doctor = eligibleDoctors(doctors, department, route.unitId).find((item) => item.id === route.doctorId)
     if (route.doctorId && !doctor) {
       toast.error('Choose an eligible doctor for this department and unit.')
@@ -678,6 +682,11 @@ export default function ReceptionPage() {
 
       {record && <PatientRecord patient={patients.find((p) => p.id === record.id) || record} onClose={() => setRecord(null)} />}
 
+      <details>
+        <summary>Visits without a consultation charge today · Lagos</summary>
+        <p>Review emergencies and waived fees before billing. No automatic back charges.</p>
+        {missingConsultationFees(visits || []).map(v=><p key={v.id}>{v.visitNo} · {v.route?.department || 'Not assigned'}</p>)}
+      </details>
       <div className="section-label">Opened today</div>
       <Card>
         <DataTable
