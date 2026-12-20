@@ -121,6 +121,7 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 
 ## Stage 1 after owner credential update
 - [x] The previous 28P01 blocker is resolved. Staging /api/health returned 200 with the approved London reference. Found 12 training patients, 19 staff and 19 distinct tagged Auth roles. No reseed required. Console Super Admin uses the separate training sandbox.
-- [ ] Both login pages returned 200. Interactive verification pending because the browser proxy denied staging access. Allow dibia-staging.vercel.app and dibia-staging-api.onrender.com in the workspace.
+- [x] Owner verified that the staging Nurse account signs in and the dashboard loads from the real London development database. Both login pages returned 200.
+- [ ] Interactive Super Admin console verification remains pending.
 - [x] Gitleaks v8.24.3 through a1becd6, all 164 commits including merges. Without exclusions one generic-api-key match in historical ward-handoff-demo.html line 62, verified localStorage identifier. Zero findings with the repository exclusion.
 - [ ] Await owner confirmation of three Vercel production holds and live Render Auto-Deploy Off before merging PR 1. Preview main only. Wait for separate go before production.
