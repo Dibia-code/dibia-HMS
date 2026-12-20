@@ -120,6 +120,21 @@ try {
   await push('doctor','surgeries','create',surgery)
   await push('nurse','surgeries','update',{...surgery,revision:2,status:'completed'},false)
   console.log('PASS isolated billed order, specimen collection, theatre booking and denied transitions')
+  phase='simulated transfer'
+  const {transfer}=await import('../staging/transfers.js')
+  await db.query('create table if not exists private.training_orders(reference text primary key, state jsonb not null, hospital_id text references public.tenants(id) on delete cascade)')
+  const key=randomBytes(32)
+  const cashier=(await db.query("select auth_user_id from public.staff where hospital_id='isolated_fixture_v1' and id=$1",[sessions.cashier.user.id])).rows[0]?.auth_user_id || sessions.cashier.user.id
+  const pay=args=>transfer(db,'isolated_fixture_v1',cashier,{visitId:visit.id,amount:1,...args},key)
+  const bill=await pay({})
+  assert.ok(bill.amount>=500000)
+  phase='verified receipt'
+  const event={reference:bill.reference,scenario:'duplicate'}
+  assert.equal((await pay(event)).receipt,bill.reference)
+  assert.equal((await pay(event)).receipt,bill.reference)
+  assert.equal((await db.query('select 1 from public.payments where id=$1',[bill.reference])).rowCount,1)
+  await push('cashier','payments','update',{id:bill.reference,branchId,visitId:visit.id,status:'void'},false)
+  console.log('PASS server bill amount, signed TEST transfer and duplicate receipt prevention')
   phase='reseed'
   await db.query('select private.reset_training_hospital()')
   assert.equal((await db.query("select 1 from public.patients where hospital_id='isolated_fixture_v1'")).rowCount,12)
