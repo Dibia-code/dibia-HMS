@@ -182,6 +182,7 @@ export function referenceText(row, sex) {
   if (row.options) return row.normal || ''
   const { low, high } = rangeFor(row, sex)
   if (low == null && high == null) return row.range || ''
+  if (low == null && high===0) return "0"
   if (low == null) return `< ${high}`
   if (high == null) return `> ${low}`
   return `${low} – ${high}`
@@ -205,6 +206,10 @@ export function flagValue(row, value, sex) {
 // Every field the report needs before it can go for review.
 export function reportComplete(service, report = {}) {
   const layout = resultLayout(service)
+  if (service.id==='fbc') {
+    const present=name=>/^\d+(\.\d+)?$/.test(String(report.values?.[name]?.value??'').trim())
+    return present('White cell count') && present('Platelets') && (present('Haemoglobin') || present('PCV'))
+  }
   if (layout.type === 'table') return layout.rows.length > 0 && layout.rows.every((row) => row.optional || String(report.values?.[row.name]?.value ?? '').trim())
   if (layout.type === 'microbiology') {
     if (!report.culture?.trim()) return false
@@ -238,4 +243,14 @@ export function criticalStatus(order,now=Date.now()) {
   const acknowledged=order.notifications?.some(n=>n.version===order.releases.length && n.acknowledgement?.trim()) || false
   const overdue=!acknowledged && now-Date.parse(release.releasedAt)>=(order.service.escalationMinutes || 30)*60000
   return {names,acknowledged,overdue}
+}
+
+export const manualFilm = ['Blasts','Promyelocytes','Myelocytes','Metamyelocytes','Bands','Nucleated red cells','Prolymphocytes','Promonocytes']
+export function differentialWarning(values={}) {
+  const cells=['Neutrophils','Lymphocytes','Monocytes','Eosinophils','Basophils',...manualFilm.filter(name=>name!=='Nucleated red cells')]
+  const entries=cells.map(name=>String(values[name]?.value??'').trim()).filter(Boolean)
+  if(!entries.length)return ''
+  const total=entries.reduce((sum,v)=>sum+Number(v),0)
+  if(entries.some(v=>!Number.isFinite(Number(v)) || Number(v)<0 || Number(v)>100))return 'Check differential percentages.'
+  return Math.abs(total-100)>1 ? 'Differential totals '+Number(total.toFixed(2))+'%. Check for missing or duplicated cells.' : ''
 }

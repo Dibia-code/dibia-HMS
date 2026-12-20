@@ -21,7 +21,7 @@
 - [x] 4. Raised BP called normal (high)
 
 ## STAGE 3: MONEY AND DAILY WORK
-- [ ] 5. Blood count form (high)
+- [x] 5. Blood count form (high)
 - [ ] 6. Missing fees (high)
 - [ ] 7. Pay before service (medium)
 - [ ] 8. Reports disagree (high)
@@ -131,3 +131,4 @@ Smoke tests now use HTTPS with an ephemeral trusted local certificate. Local int
 - 02 Vitals. NEWS2 exclusion failed before change. 71 frontend and 57 backend tests passed and staff app built. Provisional adult settings, manual confirmation for children pending consultant thresholds, correction history retained. Unknown ward age suppresses scoring.
 - 03 Critical labs. Hb 3.0 failed before change. 73 frontend and 57 backend tests passed, staff app built. In-app escalation on current release after 30 minutes, adjustable by assigned laboratory head. Browser diagnostics only until server integration. No outbound messaging.
 - 04 BP interpretation failed on the first reading, now passed. 74 frontend tests, 57 backend tests, staff build passed. Stage 2 review still needs end-to-end server integration for browser-only screens, clinician sign-off on age and allergy settings and an independent security review.
+- 05 FBC. Minimum set failed before change. 76 frontend and 57 backend tests passed. Staff build passed. Catalogue checked for zero upper bounds. Differential tolerance is one percentage point.

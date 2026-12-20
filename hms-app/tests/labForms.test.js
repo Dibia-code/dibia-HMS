@@ -68,3 +68,20 @@ test('critical alerts survive release and require acknowledgement of the current
  assert.equal(criticalStatus(o,1800000).overdue,false)
  assert.equal(flagValue({name:'Test',criticalHigh:10},11),'CRITICAL')
 })
+
+test('blood count needs white cells and platelets plus either Hb or PCV',()=>{
+ const service=svc('fbc')
+ const values={'White cell count':{value:'5'},Platelets:{value:'230'}}
+ assert.equal(reportComplete(service,{values}),false)
+ for(const name of ['Haemoglobin','PCV'])assert.equal(reportComplete(service,{values:{...values,[name]:{value:'12'}}}),true)
+ assert.equal(referenceText(service.fields.find(r=>r.name==='Blasts')),'0')
+})
+import {differentialWarning} from '../src/lib/labForms.js'
+test('differential allows rounding and counts manual cells',()=>{
+ assert.ok(differentialWarning({Neutrophils:{value:'60'}}))
+ assert.equal(differentialWarning({Neutrophils:{value:'60'},Lymphocytes:{value:'37'},Bands:{value:'2'}}),'')
+ for(const service of diagnosticServices) {
+   const layout=resultLayout(service)
+   if(layout.type==='table')for(const row of layout.rows)assert.notEqual(referenceText(row),'< 0')
+ }
+})
