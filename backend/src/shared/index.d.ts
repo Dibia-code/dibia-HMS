@@ -8,3 +8,4 @@ export function requireVitals(input:Record<string,unknown>,age:number|null):unkn
 export function enforceAllergies(patient:Record<string,unknown>,lines:Record<string,unknown>[]):unknown
 export function pressureCategory(input:{systolic:number,diastolic:number,pregnant:boolean,age:number}):unknown
 export function phoneTasks(session:Session):string[]
+export function notification(event:{kind:string}):{title:string,body:string}
