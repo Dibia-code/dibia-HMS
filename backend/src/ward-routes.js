@@ -1,3 +1,4 @@
+import {permits} from './shared/doctor-level.js'
 import {ageYears} from './vital-safety.js'
 import { checkRound } from './interactions.js'
 import { randomUUID } from 'node:crypto'
@@ -33,8 +34,10 @@ async function actorAndRoster(db, auth) {
   const staff = result.rows.filter((row) => (row.roles.includes('nurse') || row.roles.includes('doctor')) &&
     row.staff_ids.length && !row.perm_denies?.includes('clinical.workspace'))
     .map((row) => ({ ...row, verified: row.roles.includes('nurse') && Date.parse(row.expires_at) > now }))
+  const doctorAllowed=permits(settings.rows[0]?.value?.doctorPolicy,auth.sub,'order')
   const actor = {
     id: profile.id, name: profile.name, staffIds: profile.staff_ids, branchId: profile.branch_id,
+    doctorAllowed,
     roles: profile.perm_denies?.includes('clinical.workspace') ? profile.roles.filter((role) => role !== 'doctor') : profile.roles,
     desk: profile.perm_grants?.includes('ward.support') && !profile.perm_denies?.includes('ward.support'),
     manager: profile.roles.some((role) => admins.includes(role)) && !profile.perm_denies?.includes('ward.manage'),
@@ -140,6 +143,7 @@ export function registerWardRoutes(app, auth, asyncRoute) {
           select event from public.ward_events where hospital_id=$1 and visit_id=$2 order by sequence
         `, [req.auth.tenantId, visit.id])
         const events = history.rows.map(({ event }) => event)
+        if (['order','order-state'].includes(req.body.kind) && !scope.actor.doctorAllowed) throw Object.assign(new Error('Qualified doctor review required.'),{status:403})
         if (req.body.kind === 'order' && req.body.source === 'patient' && !reconcileSupply(req)) throw Object.assign(new Error('Patient-brought supply requires facility approval.'), { status: 403 })
         const event = chartEvent({ ...assignedWard(scope, visit), request: req.body, visit, events, medicationEnabled: medication(req) })
         if (events.includes(event)) return

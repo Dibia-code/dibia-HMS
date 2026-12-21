@@ -76,9 +76,10 @@ try {
     const opId=randomBytes(16).toString('hex')
     const response=await fetch(endpoint+'/sync',{method:'POST',headers:sessions[role].headers,
       body:JSON.stringify({ops:[{opId,recordId:payload.id,entity,op,payload}]})})
-    phase=entity+' '+op+' '+role+' '+response.status+' rev '+(payload.revision||0)
+    phase=entity+' '+op+' '+role+' '+response.status+' rev '+(payload.revision||payload.clinical?.revision||0)+' expected '+allowed+' status '+(payload.status||'')
     assert.equal(response.status,200)
     const result=await response.json()
+    phase+=' code '+(result.rejected?.[0]?.code||'ack')
     if(allowed)assert.deepEqual(result.acked,[opId])
     else assert.equal(result.rejected.length,1)
     return result
@@ -108,11 +109,29 @@ try {
   await push('receptionist','visits','update',{...visit,vitals,clinical},false)
   await push('nurse','visits','update',{...visit,vitals,clinical})
   const signed={...visit,vitals,clinical:{...clinical,revision:2,consultation:{authorId:sessions.doctor.user.id,fields:{plan:'Training follow-up'}}}}
+  const setLevel=async level=>{
+    const policy={levels:{[sessions.doctor.user.id]:level},senior:['prescribe']}
+    const update=await fetch(endpoint+'/settings/hospital',{method:'PATCH',headers:sessions.facility_admin.headers,body:JSON.stringify({doctorPolicy:policy})})
+    assert.equal(update.status,200)
+  }
+  await setLevel('student')
+  await push('doctor','visits','update',signed,false)
+  await push('doctor','visits','update',{...visit,vitals,clinical,status:'closed'},false)
+  await push('doctor','diagnostic_orders','create',{id:'student-order',visitId:visit.id,branchId},false)
+  await push('doctor','prescriptions','create',{id:'student-script',visitId:visit.id,branchId,source:'dibia'},false)
+  const draft={authorId:sessions.doctor.user.id,fields:{plan:'Practice draft'}}
+  await push('doctor','visits','update',{...visit,vitals:{...vitals,flags:[]},clinical:{...clinical,draft,revision:2}})
+  await setLevel('house_officer')
+  signed.clinical.revision=3
+  signed.clinical.draft=null
   await push('doctor','visits','update',signed)
+  console.log('PASS student draft, refused signing, discharge, orders and prescriptions')
   await push('doctor','visits','update',{...signed,clinical:{revision:3,consultation:null}},false)
-  assert.equal((await db.query("select 1 from public.audit_logs where record_id='test-visit'")).rowCount,3)
+  assert.equal((await db.query("select 1 from public.audit_logs where record_id='test-visit'")).rowCount,4)
   console.log('PASS isolated registration, queue, triage, consultation, audit and refusal cases')
   const rx={id:'rx-test',branchId,visitId:visit.id,patientId:person.id,createdBy:sessions.doctor.user.id,source:'dibia',status:'pending',lines:[{id:'line',drugName:'Amoxicillin',qty:1}]}
+  await push('doctor','prescriptions','create',rx,false)
+  await setLevel('registrar')
   await push('doctor','prescriptions','create',rx)
   await push('doctor','patients','update',{...person,revision:1,allergies:['Penicillin']})
   const stale=await push('receptionist','patients','update',{...person,revision:1,address:'Fixture'},false)
