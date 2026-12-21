@@ -198,3 +198,6 @@ Owner requested rural location checks, full clinical access, registration consen
 
 ### Staff notifications · simulated
 Urgent plays a bundled signal and persists a per-role flag until acknowledged. Action displays decision buttons. Info stays quiet. No FCM or SMS delivery. Android secure window flag retained throughout the activity. Six phone tests and three alert tests, TypeScript, Android export and npm audit passed. Device sound and capture behaviour remain unverified. No patient-app code added.
+
+### Capture policy clarification
+Protect all facility workspaces, records and credentials. Explicitly allow sharing the standalone public help view. Updated proposed iPhone policy. Seven phone tests, npm audit, type check and Android export passed. Real device checks remain open. Remote access still awaits approval.

@@ -22,6 +22,8 @@ Log every view and change in patient-visible history. Mark changes **remote** in
 
 ## Screens and research
 
-Watermark screens with staff name, facility and time. Disable downloads, copying, printing and sharing. Block screenshots and recording throughout the native app wherever supported. On Android use secure windows. On iPhones prefer managed devices with capture disabled by policy. iOS apps cannot prevent ordinary screenshots. For facility-approved unmanaged iPhones, obscure background and recorded or mirrored content, lock and audit after screenshot detection, and warn that the image may already exist. Require managed devices for sensitive results. Browsers cannot guarantee screenshot blocking.
+**Protect sensitive screens only.** This includes the entire facility workspace, internal operations, sign-in and anyone else’s records. Allow screenshots and recording on explicitly safe screens such as public help. Watermark remote views with staff name, facility and time. Disable downloads, copying, printing and sharing.
+
+Block screenshots and recording on protected Android windows. Prefer managed iPhones with capture restricted. iOS cannot reliably block ordinary screenshots per screen. For approved personal iPhones, mask sensitive content during recording, mirroring and app switching. Warn, lock and audit after a screenshot, which may already exist. Require managed devices for sensitive results. Device-wide management policies may also block safe screens. Browsers cannot guarantee capture blocking.
 
 Research is separate. Release only reviewed, de-identified exports for a study with a recorded, validated ethics approval number. Never release identifiable records for research.
