@@ -248,3 +248,6 @@ Review sheet in docs/department-review/32-nhia.md. Interactive fictional choices
 
 ### 33 · Government statistics exercise
 Review sheet in docs/department-review/33-statistics.md. Interactive fictional choices and role handovers only. ℹ pass 95 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 34 · Rota, leave and attendance exercise
+Review sheet in docs/department-review/34-rota.md. Interactive fictional choices and role handovers only. ℹ pass 96 in web tests. Outstanding — departmental review, production implementation and real-device verification.
