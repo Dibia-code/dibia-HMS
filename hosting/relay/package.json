@@ -1,0 +1,1 @@
+{"name":"dibia-relay-rehearsal","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"jose":"^6.3.1"}}
