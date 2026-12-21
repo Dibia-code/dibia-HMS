@@ -1,3 +1,4 @@
+import TrainingVitals from './TrainingVitals'
 import {useState} from 'react'
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
 import {phoneTasks} from '@dibia/shared'
@@ -19,6 +20,7 @@ export default function App(){
         <Text style={[s.label,id===role && s.selected]}>{label}</Text>
       </Pressable>)}</View>
     <Text style={s.section} accessibilityLiveRegion="polite">{roles.find(r=>r[0]===role)?.[1]} · {tasks.length} tasks</Text>
+    {role==='nurse' && <TrainingVitals/>}
     {tasks.map((task,index)=><View style={s.row} key={task}>
       <Text style={s.brand}>{String(index+1).padStart(2,'0')}</Text>
       <Text style={s.task}>{task}</Text>

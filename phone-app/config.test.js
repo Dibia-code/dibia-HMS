@@ -8,3 +8,4 @@ test('training package is separate, backup is off and no remote code updates run
   assert.equal(expo.android.blockedPermissions.includes('android.permission.RECORD_AUDIO'),true)
   assert.equal(expo.android.permissions,undefined)
 })
+test('requires SQLCipher in native builds',()=>assert.ok(expo.plugins.some(([name,options])=>name==='expo-sqlite' && options.useSQLCipher)))

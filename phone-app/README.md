@@ -8,3 +8,5 @@ Expo 58 provides the native project and bundler. React and React Native render t
 
 Before using real records, verify enrolment, device lock, revocation, encrypted persistence, offline recovery, background privacy and certificate trust in a native build. Measure the signed APK and startup time on target hardware.
 Expo fingerprinting uses a scoped minimatch 11.0.19 override for security advisories affecting 10.2.6. Recheck this pin on SDK changes.
+
+The nurse training form uses expo-sqlite with SQLCipher. Expo Crypto generates a random key and operation IDs. SecureStore holds the key on this device. The form stays locked without SQLCipher. fflate compresses changed fields before transport. No clinical upload endpoint is connected in this preview. Run `node --test *.test.js` for configuration and disposable SQLite checks.
