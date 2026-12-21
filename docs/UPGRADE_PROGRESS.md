@@ -236,3 +236,6 @@ Review sheet in docs/department-review/28-mortuary.md. Interactive fictional cho
 
 ### 29 · Births, deaths and discharge exercise
 Review sheet in docs/department-review/29-records.md. Interactive fictional choices and role handovers only. ℹ pass 91 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 30 · Imaging exercise
+Review sheet in docs/department-review/30-imaging.md. Interactive fictional choices and role handovers only. ℹ pass 92 in web tests. Outstanding — departmental review, production implementation and real-device verification.
