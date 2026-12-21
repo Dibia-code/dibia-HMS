@@ -14,3 +14,7 @@
 .roundGrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:20px}
 .rounds aside{padding-top:12px}
 @media(max-width:740px){.roundGrid{display:block}}
+.rounds button:disabled{opacity:.55;cursor:default}
+.rounds article button{margin-block:4px}
+.rounds [role=alert]{background:#ffefdb;color:#762d0c;padding:12px;border-radius:8px}
+.rounds li{margin-bottom:8px;overflow-wrap:anywhere}

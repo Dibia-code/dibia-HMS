@@ -2,6 +2,7 @@ import {useState,useEffect} from 'react'
 import {Link} from 'react-router-dom'
 import {tasks,people,initial,change} from './rounds'
 import './rounds.css'
+import Practice from './Practice'
 
 const time=t=>new Date(t).toLocaleTimeString('en-GB',{timeZone:'Africa/Lagos',hour:'2-digit',minute:'2-digit'})
 export default function Rounds(){
@@ -14,6 +15,7 @@ export default function Rounds(){
  }
  return <main className="rounds">
   <header><Link to="/demo">← All demo roles</Link><b>TRAINING · LAGOS</b></header>
+  <Practice/>
   <h1>Morning rounds</h1>
   <p>Medical ward · Fictional case 014 · Changes last until refresh. Switch roles to rehearse the handover.</p>
   <section><label>Act as<select value={actor} onChange={e=>{as(e.target.value);warn('')}}>{Object.entries(people).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
