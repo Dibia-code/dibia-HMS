@@ -260,3 +260,6 @@ Review sheet in docs/department-review/36-incidents.md. Interactive fictional ch
 
 ### 37 · Specialist forms exercise
 Review sheet in docs/department-review/37-specialties.md. Interactive fictional choices and role handovers only. ℹ pass 99 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 38 · Help desk and training exercise
+Review sheet in docs/department-review/38-support.md. Interactive fictional choices and role handovers only. ℹ pass 100 in web tests. Outstanding — departmental review, production implementation and real-device verification.
