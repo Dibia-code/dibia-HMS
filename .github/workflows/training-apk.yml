@@ -1,0 +1,61 @@
+name: Training APK
+on:
+  push:
+    branches: [stage5/19-training-security]
+    paths: ['phone-app/**', '.github/workflows/training-apk.yml']
+permissions:
+  contents: read
+jobs:
+  training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: phone-app
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check training app
+        run: |
+          npm ci --include=dev --ignore-scripts --no-fund
+          node --test *.test.js
+          npm run check
+          ./node_modules/.bin/expo prebuild --no-install --platform android
+          node native-training.cjs
+      - name: Build standalone training APK with a disposable debug certificate
+        run: |
+          set -eu
+          cd android
+          export TRAINING_PASS="$(openssl rand -hex 32)"
+          trap 'rm -f app/debug.keystore' EXIT
+          rm -f app/debug.keystore
+          keytool -genkeypair -keystore app/debug.keystore -storepass:env TRAINING_PASS -keypass:env TRAINING_PASS -alias androiddebugkey -keyalg RSA -keysize 3072 -validity 120 -dname "CN=Dibia Training Only"
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk ../Dibia-TRAINING.apk
+          cd ..
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs Dibia-TRAINING.apk
+          "$tools/aapt" dump badging Dibia-TRAINING.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='app.dibia.training'" "$RUNNER_TEMP/badging"
+          sha256sum Dibia-TRAINING.apk | tee Dibia-TRAINING.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Dibia-TRAINING
+          path: |
+            phone-app/Dibia-TRAINING.apk
+            phone-app/Dibia-TRAINING.sha256
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

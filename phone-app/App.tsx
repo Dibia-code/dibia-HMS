@@ -1,6 +1,8 @@
 import TrainingVitals from './TrainingVitals'
-import {useState} from 'react'
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
+import {signIn} from './staging'
+import {notification} from '@dibia/shared'
+import {useEffect,useRef,useState} from 'react'
+import {AppState,TextInput,Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
 import {phoneTasks} from '@dibia/shared'
 
 const roles = [
@@ -10,25 +12,62 @@ const roles = [
 export default function App(){
   const [role, selectRole] = useState('nurse')
   const tasks = phoneTasks({roles:[role]})
-  return <ScrollView style={s.canvas} contentContainerStyle={s.page}>
-    <Text style={s.brand}>DIBIA    /    TRAINING</Text>
-    <Text accessibilityRole="header" style={s.title}>Shift preview</Text>
-    <Text style={s.info}>Explore the tasks for each role. No sign-in or patient records are connected.</Text>
+  const [password,setPassword]=useState('')
+  const [active,setActive]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [message,setMessage]=useState('')
+  const generation=useRef(0)
+  function lock(){
+    generation.current++
+    setActive(false);setBusy(false);setMessage('');setPassword('')
+  }
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{if(state!=='active')lock()})
+    return ()=>sub.remove()
+  },[])
+  useEffect(()=>{
+    if(!active)return
+    const timer=setTimeout(lock,5*60*1000)
+    return ()=>clearTimeout(timer)
+  },[active])
+  async function enter(){
+    const current=++generation.current
+    setBusy(true);setMessage('Checking staging…');setPassword('')
+    try {
+      await signIn(role,password)
+      if(current===generation.current){setActive(true);setMessage('')}
+    } catch {if(current===generation.current)setMessage('Cannot sign in. Check staging availability and your training password.')}
+    finally {if(current===generation.current)setBusy(false)}
+  }
+  return <View style={{flex:1,backgroundColor:'#075f58'}}>
+    <Text style={{paddingTop:46,paddingBottom:14,textAlign:'center',fontWeight:'800',color:'white',letterSpacing:2}}>DIBIA  /  TRAINING</Text>
+    <ScrollView style={s.canvas} keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
+    {!active ? <>
+    <Text accessibilityRole="header" style={s.title}>Staging sign-in</Text>
+    <Text style={s.info}>Select a sample account. Only use fictional data.</Text>
     <View style={s.tabs}>{roles.map(([id,label])=>
       <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:role===id}}
-        onPress={()=>selectRole(id)} style={[s.tab,id===role && s.active]}>
+        disabled={busy} onPress={()=>{lock();selectRole(id)}} style={[s.tab,id===role && s.active]}>
         <Text style={[s.label,id===role && s.selected]}>{label}</Text>
       </Pressable>)}</View>
+    <Text style={s.info}>{role}@staff.example.com</Text>
+    <TextInput placeholder="Training password" accessibilityLabel="Training password" secureTextEntry autoComplete="off" editable={!busy} value={password} onChangeText={setPassword} style={s.row}/>
+    <Pressable disabled={busy||!password} style={[s.tab,s.active]} onPress={enter}><Text style={s.selected}>Sign in to staging</Text></Pressable>
+    </> : <>
+    <Pressable onPress={lock} style={s.tab}><Text style={s.label}>Sign out</Text></Pressable>
     <Text style={s.section} accessibilityLiveRegion="polite">{roles.find(r=>r[0]===role)?.[1]} · {tasks.length} tasks</Text>
     {role==='nurse' && <TrainingVitals/>}
     {tasks.map((task,index)=><View style={s.row} key={task}>
       <Text style={s.brand}>{String(index+1).padStart(2,'0')}</Text>
       <Text style={s.task}>{task}</Text>
     </View>)}
-  </ScrollView>
+    <Pressable style={s.tab} onPress={()=>setMessage('SIMULATION · '+notification({kind:'critical'}).body)}><Text>Simulate an alert</Text></Pressable>
+    </>}
+    <Text accessibilityLiveRegion="polite" style={s.info}>{message}</Text>
+  </ScrollView></View>
 }
 const s=StyleSheet.create({
-  canvas:{backgroundColor:'#f3f8f6'},page:{paddingTop:64,paddingBottom:56,paddingHorizontal:22,maxWidth:660,width:'100%',alignSelf:'center'},
+  canvas:{backgroundColor:'#f3f8f6'},page:{paddingTop:22,paddingBottom:56,paddingHorizontal:22,maxWidth:660,width:'100%',alignSelf:'center'},
   brand:{fontSize:13,fontWeight:'700',letterSpacing:1.4,color:'#096660'},
   title:{fontSize:34,fontWeight:'700',color:'#133833',marginTop:18},
   info:{fontSize:16,lineHeight:24,color:'#425952',marginVertical:12},
