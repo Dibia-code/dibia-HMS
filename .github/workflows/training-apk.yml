@@ -2,7 +2,7 @@ name: Training APK
 on:
   push:
     # Compact training branch only. No publication.
-    branches: [stage5/20-compact]
+    branches: [stage5/20-compact, staff/alert-grades]
     paths: ['phone-app/**', '.github/workflows/training-apk.yml']
 permissions:
   contents: read

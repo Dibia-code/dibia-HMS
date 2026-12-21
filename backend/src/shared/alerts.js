@@ -11,3 +11,11 @@ export function notification({kind}){
   if(!messages.has(kind)) throw Error('Unsupported alert')
   return {title:'Dibia',body:messages.get(kind)}
 }
+
+export function staffAlert(kind){
+  const copy=notification({kind})
+  const urgent=kind==='critical'
+  const grade=urgent?'Urgent':kind==='payment'?'Info':'Action'
+  const buttons=kind==='approval'?['Approve','Decline']:grade==='Info'?[]:['Acknowledge']
+  return {...copy,grade,buttons,sound:urgent,persistent:urgent}
+}

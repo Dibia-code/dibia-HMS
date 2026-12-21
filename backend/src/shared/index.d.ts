@@ -9,3 +9,4 @@ export function enforceAllergies(patient:Record<string,unknown>,lines:Record<str
 export function pressureCategory(input:{systolic:number,diastolic:number,pregnant:boolean,age:number}):unknown
 export function phoneTasks(session:Session):string[]
 export function notification(event:{kind:string}):{title:string,body:string}
+export function staffAlert(kind:string):{grade:'Urgent'|'Action'|'Info',body:string,buttons:string[],sound:boolean,persistent:boolean}

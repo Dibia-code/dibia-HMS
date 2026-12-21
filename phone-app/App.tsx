@@ -1,6 +1,6 @@
 import TrainingVitals from './TrainingVitals'
 import {signIn} from './staging'
-import {notification} from '@dibia/shared'
+import StaffAlerts from './StaffAlerts'
 import {useEffect,useRef,useState} from 'react'
 import {AppState,TextInput,Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
 import {phoneTasks} from '@dibia/shared'
@@ -61,7 +61,7 @@ export default function App(){
       <Text style={s.brand}>{String(index+1).padStart(2,'0')}</Text>
       <Text style={s.task}>{task}</Text>
     </View>)}
-    <Pressable style={s.tab} onPress={()=>setMessage('SIMULATION · '+notification({kind:'critical'}).body)}><Text>Simulate an alert</Text></Pressable>
+    <StaffAlerts key={role} role={role}/>
     </>}
     <Text accessibilityLiveRegion="polite" style={s.info}>{message}</Text>
   </ScrollView></View>
