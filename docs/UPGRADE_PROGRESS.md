@@ -227,3 +227,6 @@ Native entry before sign-in now supports local search, facility filters and samp
 ### Supervised delegation rehearsal
 Owner requested build-first training alongside mobile. /demo/rounds in demo builds only. Hospital policy starts disabled. One fictional ward case, three tasks, three reasons and one, four or eight hours. No re-delegation. Student drafts require a separate authorised signature. Routine lists can finish without senior review. No actual clinical authority, persistence, credentials, delegation across facilities or live shortcuts. Facility suspension cancels open grants. Production needs server-side identity, staff qualification and assignment rechecks, facility and branch scope, durable audit and expiry, offline revocation handling and local clinical governance review.
 88 web tests passed. Chromium at 360 and 1366 px verified assignment by consultant, student submission and independent registrar signature. No production release.
+
+### 27 · Blood bank exercise
+Review sheet in docs/department-review/27-blood-bank.md. Interactive fictional choices and role handovers only. ℹ pass 89 in web tests. Outstanding — departmental review, production implementation and real-device verification.
