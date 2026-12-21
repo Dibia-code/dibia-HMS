@@ -208,6 +208,9 @@ Explicit admin-assigned welfare approval plus bill viewing required. Limit defau
 ### Stage 7 · 26 · Doctor levels
 Facility administrators assign student, house officer, registrar or consultant and select actions requiring a registrar or consultant. Unassigned doctors default to draft only. A qualified doctor must review and sign the note after reassignment in Queue. Ward chart reading remains separate from ordering. 85 web and 76 backend tests and staff build passed. Isolated database verified student drafts and denials, house officer signing and senior-only prescribing. The fixture changed the same account level for test purposes. A handoff between two distinct clinicians, hardware and offline usability remain to verify. Before rollout, assign existing doctors their verified levels.
 
+### Mobile build security follow-up
+OSV flagged GHSA-rwwr-mcmf-whxp in the Expo Xcode tooling dependency tree. Pin plist 5.0.1 under simple-plist. Node 24 XML round-trip, eight phone tests, type check, Expo prebuild configuration and Android bundle export passed. No device install or iOS build claimed.
+
 ### Remote web revision
 Remote work is still a proposal. An approved device inside the facility is required for web records and systems. The proposed app handoff does not transmit a patient ID or credentials. No remote features, research exports or patient-app screens were built.
 
