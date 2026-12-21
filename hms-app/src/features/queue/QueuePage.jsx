@@ -1,3 +1,4 @@
+import {permits} from '../../../../backend/src/shared/doctor-level.js'
 import { useMemo, useState } from 'react'
 import { bedTakenBy, freeSpaces, wardFromInstructions } from '@/lib/wards'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -173,6 +174,7 @@ export default function QueuePage() {
   }
 
   async function closeVisit() {
+    if(user.roles.includes('doctor') && !permits(config.doctorPolicy,user.userId,'discharge'))return toast.error('A qualified doctor must review this discharge.')
     try {
       await repo.updateVisit(
         closing.id,

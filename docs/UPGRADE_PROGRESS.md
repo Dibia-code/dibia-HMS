@@ -204,3 +204,9 @@ Protect all facility workspaces, records and credentials. Explicitly allow shari
 
 ### Stage 7 · 25 · Social welfare
 Explicit admin-assigned welfare approval plus bill viewing required. Limit defaults to zero. One decision per visit, full or partial, with a reason kept in the audit log. Recomputed server balance must match. No offline self-approval. Waivers are separate from money received and cannot generate a credit. 85 web and 75 backend tests and PWA build passed. Disposable integration denied forged and repeated approvals and confirmed one audit record. The existing staging policy blocks staff access changes, so role assignment was tested in isolation.
+
+### Stage 7 · 26 · Doctor levels
+Facility administrators assign student, house officer, registrar or consultant and select actions requiring a registrar or consultant. Unassigned doctors default to draft only. A qualified doctor must review and sign the note after reassignment in Queue. Ward chart reading remains separate from ordering. 85 web and 76 backend tests and staff build passed. Isolated database verified student drafts and denials, house officer signing and senior-only prescribing. The fixture changed the same account level for test purposes. A handoff between two distinct clinicians, hardware and offline usability remain to verify. Before rollout, assign existing doctors their verified levels.
+
+### Remote web revision
+Remote work is still a proposal. An approved device inside the facility is required for web records and systems. The proposed app handoff does not transmit a patient ID or credentials. No remote features, research exports or patient-app screens were built.

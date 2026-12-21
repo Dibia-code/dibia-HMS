@@ -1,3 +1,4 @@
+import {validPolicy} from './shared/doctor-level.js'
 import {waive} from './waiver.js'
 import { isTrainingUser, trainingPath } from '../staging/isolation.js'
 import { registerAssistant } from './assistant.js'
@@ -212,6 +213,7 @@ async function seedPlatform() {
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'dibia-hms-backend', time: now(), dataStore: 'supabase-postgres', supabase: supabaseStatus() }))
 function hospitalSettingsResponse(settings) {
   return {
+    doctorPolicy:settings.doctorPolicy??{levels:{},senior:[]},
     waiverLimit:settings.waiverLimit??0,
     laboratoryPrepay:settings.laboratoryPrepay===true, imagingPrepay:settings.imagingPrepay===true,
     pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
@@ -248,6 +250,10 @@ app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
 }))
 app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
   const settings = {}
+  if(Object.hasOwn(req.body||{},'doctorPolicy')){
+    if(!validPolicy(req.body.doctorPolicy))return apiError(res,'Review doctor levels and senior actions',400)
+    settings.doctorPolicy=req.body.doctorPolicy
+  }
   if(Object.hasOwn(req.body||{},'waiverLimit')){
     if(!Number.isSafeInteger(req.body.waiverLimit)||req.body.waiverLimit<0)return apiError(res,'Invalid waiver limit',400)
     settings.waiverLimit=req.body.waiverLimit
@@ -278,6 +284,7 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
   const audit = {}
   if (Object.hasOwn(settings, 'pharmacyCollectPayments')) audit.pharmacyCollectPayments = settings.pharmacyCollectPayments
   if (Object.hasOwn(settings, 'doctorTeamLink')) audit.doctorTeamLinkConfigured = Boolean(settings.doctorTeamLink)
+  if(settings.doctorPolicy)audit.doctorPolicy=settings.doctorPolicy
   if(settings.waiverLimit!==undefined)audit.waiverLimit=settings.waiverLimit
   if (settings.departments) audit.departments = settings.departments
   await recordAudit(req.auth.tenantId, req.auth.sub, 'settings.hospital.updated', 'hospital_settings', req.auth.tenantId, audit)

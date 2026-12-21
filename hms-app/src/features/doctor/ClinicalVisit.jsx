@@ -1,3 +1,5 @@
+import {permits} from '../../../../backend/src/shared/doctor-level.js'
+import {useHospital} from '@/hooks/useHospital'
 import {pressureCategory,ageYears} from '../../../../backend/src/vital-safety.js'
 import CriticalAlert from '@/features/diagnostics/CriticalAlert'
 import { allergySource, classOf, medicationAlerts } from '@/lib/interactions'
@@ -67,6 +69,10 @@ const dispositions = {
 
 export default function ClinicalVisit({ visit, patient: initialPatient, history, prescriptions, onBack }) {
   const { user } = useAuth()
+  const {config}=useHospital()
+  const allowed=task=>permits(config.doctorPolicy,user.userId,task)
+  const grade=config.doctorPolicy.levels[user.userId]||'unassigned'
+  const draftOnly=['student','unassigned'].includes(grade)
   const repo = useRepo()
   const [saved, setSaved] = useState(null)
   const patient = saved?.id === initialPatient.id && saved.updatedAt >= initialPatient.updatedAt ? saved : initialPatient
@@ -78,6 +84,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   const historyText = form => form?.drugAllergyHistory || ''
   const recorded = patient.allergyList?.length || patient.noKnownAllergies
   async function recordAllergy(none) {
+    if(draftOnly)return setError('A qualified doctor must review the allergy record.')
     try {
       const latest = await repo.get('patients',patient.id)
       if (latest.updatedAt !== patient.updatedAt) throw Error('Patient record changed. Reopen this visit.')
@@ -137,6 +144,10 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
 
   // quiet: an autosave while the doctor types (no spinner, the form stays editable).
   async function save(action, change, success, { quiet = false } = {}) {
+    if(action!=='clinical.draft_saved' && (draftOnly || !allowed(action==='clinical.investigation_ordered'?'order':'sign'))){
+      setError('Save the draft. Reassign the visit in Queue for qualified review and signature.')
+      return false
+    }
     if (inFlight.current) return false
     inFlight.current = true
     if (quiet) setAutosaving(true)
@@ -275,6 +286,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
     </div>
     <header className="clinical-banner">
       <div className="cv-id">
+        <p>Doctor level · {grade.replace('_',' ')} {draftOnly?'· Draft only. Request reassignment in Queue for signature.':''}</p>
         <div className="clinical-kicker">{round ? 'Ward round' : 'Outpatient consultation'} · {user.hospitalName || 'Demo Hospital'}</div>
         <h2>{patient.fullName}</h2>
         <div className="cv-chips">
@@ -427,7 +439,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
             <div className="cv-order-tile">
               <h4><Icon name="pill" size={18} />Prescription</h4>
               <label className="cv-check"><input type="checkbox" disabled={!recorded || unresolved || !!substance || !!reaction} checked={!!recorded && !unresolved && reviewed} onChange={(event) => setReviewed(event.target.checked)} /> I reviewed allergies and current medicines</label>
-              <Button variant="primary" disabled={busy || !reviewed || !recorded || unresolved || !!substance || !!reaction} onClick={async () => {
+              <Button variant="primary" disabled={!allowed('prescribe') || busy || !reviewed || !recorded || unresolved || !!substance || !!reaction} onClick={async () => {
                 if (!readyToOrder()) return
                 if ((currentEncounter && !(round && newRound && !clinical.roundDraft)) || await saveDraft()) setPrescribing(true)
               }}>Write prescription</Button>
@@ -435,7 +447,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
             <div className="cv-order-tile">
               <h4><Icon name="activity" size={18} />Lab and imaging</h4>
               <p className="text-muted">Request slip per department, billed to the visit.</p>
-              <Button variant="secondary" disabled={ordering} onClick={() => readyToOrder() && setOrdering(true)}>Request tests</Button>
+              <Button variant="secondary" disabled={!allowed('order')||ordering} onClick={() => readyToOrder() && setOrdering(true)}>Request tests</Button>
             </div>
             <div className="cv-order-tile">
               <h4><Icon name="edit" size={18} />Quick lab note</h4>

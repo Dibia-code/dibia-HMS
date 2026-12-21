@@ -1,3 +1,4 @@
+import {levels,decisions} from '../../../../backend/src/shared/doctor-level.js'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -49,6 +50,8 @@ export default function BillingSettings() {
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
   const { data: roles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
   const doctors = activeDoctors(staff, roles)
+  const [policy,setPolicy]=useState(null)
+  const currentPolicy=policy??config.doctorPolicy
   const [limit,setLimit]=useState(null)
   const [catalogName, setCatalogName] = useState('')
   const [departments, setDepartments] = useState(null)
@@ -105,13 +108,13 @@ export default function BillingSettings() {
       if (sync.remote?.configured) {
         const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/hospital`, {
           method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ departments: settings.departments,...(limit===null?{}:{waiverLimit:Number(limit)}) }),
+          body: JSON.stringify({ departments: settings.departments,...(policy?{doctorPolicy:policy}:{}),...(limit===null?{}:{waiverLimit:Number(limit)}) }),
         })
         const result = await response.json()
         if (!response.ok) throw new Error(result.message || 'Could not save consultation rates')
         window.dispatchEvent(new CustomEvent('dibia:hospital-settings-updated', { detail: result.settings }))
       }
-      await repo.update('hospitals', user.hospitalId, settings)
+      await repo.update('hospitals', user.hospitalId, {...settings,...(policy?{doctorPolicy:policy}:{})})
       toast.success('Billing settings saved')
     } catch (err) {
       toast.error(err.message || 'Could not save billing settings')
@@ -125,6 +128,21 @@ export default function BillingSettings() {
       {!canManage && <div className="lock-note">Only the hospital admin can change billing settings.</div>}
 
       <Card>
+        <fieldset disabled={!canManage}>
+          <legend>Clinical permissions · Unassigned doctors can draft only</legend>
+          {doctors.map(d=>{
+            const id=d.authUserId||d.id
+            return <label key={id}>{d.name}
+              <select value={currentPolicy.levels[id]||''} onChange={e=>setPolicy({...currentPolicy,levels:{...currentPolicy.levels,[id]:e.target.value}})}>
+                <option value="" disabled>Unassigned</option>
+                {levels.map(l=><option key={l} value={l}>{l.replace('_',' ')}</option>)}
+              </select>
+            </label>
+          })}
+          <p>Require a registrar or consultant to perform these actions</p>
+          {decisions.map(task=><label key={task}><input type="checkbox" checked={currentPolicy.senior.includes(task)}
+            onChange={e=>setPolicy({...currentPolicy,senior:e.target.checked?[...currentPolicy.senior,task]:currentPolicy.senior.filter(t=>t!==task)})}/>{task} </label>)}
+        </fieldset>
         <label>Social welfare limit per visit (₦, zero disables approvals)
           <input type="number" min="0" step="1" disabled={!canManage||!sync.remote?.configured} value={limit??config.waiverLimit} onChange={e=>setLimit(e.target.value)}/>
         </label>

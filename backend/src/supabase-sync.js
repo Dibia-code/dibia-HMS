@@ -1,3 +1,4 @@
+import {permits} from './shared/doctor-level.js'
 import {checkBooking} from './shared/appointment.js'
 import {hospitalConfig} from './hospital.js'
 import {patientConflict,canDispense} from './reconcile.js'
@@ -187,6 +188,15 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
         if (prior.rowCount) return prior.rows[0].result || { acked: true }
 
         let payload = { ...sanitizeSyncPayload(operation.payload), id: recordId, hospitalId: tenantId, updatedAt: timestamp() }
+        const doctor=roles.includes('doctor')
+        const policy=settingsResult.rows[0]?.value?.doctorPolicy
+        const allowed=task=>permits(policy,actorId,task)
+        const restricted=()=>({rejected:{code:'doctor_level',message:'A qualified clinician must review and perform this action.',retryable:false}})
+        if(doctor){
+          if(entity==='prescriptions' && !allowed('prescribe'))return restricted()
+          if(['diagnostic_orders','surgeries'].includes(entity) && !allowed('order'))return restricted()
+          if(!allowed('sign') && entity==='patients' && action!=='delete')return restricted()
+        }
         if (['diagnostic_services','diagnostic_orders','surgeries'].includes(entity)){
           try { payload=await moduleWrite(client,entity,payload,action,actor,tenantId,settingsResult.rows[0]?.value || {}) }
           catch(error){
@@ -247,6 +257,22 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
             else if(patientConflict(original,payload)) return {rejected:{code:'patient_conflict',message:'Review conflicting patient edits.',current:original,retryable:false}}
           }
           if(entity==='visits') {
+            if(doctor){
+              const prior=original?.clinical||{}, next=payload.clinical||{}
+              const changes=key=>!isDeepStrictEqual(prior[key],next[key])
+              const leaving=['closed','pending_discharge','discharged'].includes(payload.status) || payload.admission?.dischargedAt
+              if((leaving || (changes('consultation') && ['discharge','discharged'].includes(next.consultation?.fields?.destination))) && !allowed('discharge'))return restricted()
+              if(changes('orders')&&!allowed('order'))return restricted()
+              if(['consultation','rounds','addenda'].some(changes)&&!allowed('sign'))return restricted()
+              if(!['house_officer','registrar','consultant'].includes(policy?.levels?.[actorId])){
+                if(action!=='update'||!original||!(changes('draft')||changes('roundDraft')))return restricted()
+                if(payload.patientId!==original.patientId || !isDeepStrictEqual(original.route,payload.route) ||
+                   !isDeepStrictEqual(original.vitals,payload.vitals) || !isDeepStrictEqual(original.admission,payload.admission) ||
+                   !isDeepStrictEqual(original.charges||[],payload.charges||[]))return restricted()
+                if(payload.status!==original.status&&!(original.status==='waiting'&&payload.status==='with_doctor'))return restricted()
+                payload={...original,status:payload.status,clinical:next,updatedAt:timestamp()}
+              }
+            }
             if(!isDeepStrictEqual(original?.waiver,payload.waiver) || (original?.waiver && action==='delete'))return deny()
             if(action!=='delete' && !isDeepStrictEqual(original?.clinical,payload.clinical) && !clinicalWriteAllowed(original,payload,actor)) return deny()
             if(action!=='delete' && !isDeepStrictEqual(original?.vitals,payload.vitals) && !roles.some(r=>['doctor','nurse'].includes(r))) return deny()
