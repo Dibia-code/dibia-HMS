@@ -163,3 +163,6 @@ The fictional adult nurse form saves each reading to SQLCipher on the device and
 
 ### Stage 5 · 18 · Notification transport
 Fixed text for seven alert types. Server-only FCM HTTP v1 adapter exercised against a stub. Denied and unregistered tokens trigger cleanup through an injected callback. No patient details in the outgoing message. No push can acknowledge a result. 72 backend, 81 web and 4 phone tests passed, plus the web build, TypeScript, npm audit and Android export. FCM remains disconnected pending the credential decision. Device registration, sign-out cleanup, event wiring, LAN alerts and native delivery tests remain open.
+
+### Stage 5 · 19 · Isolated training build
+The owner authorised a disposable debug certificate for training only and continued simulated alerts. No store uploads or release signing. GitHub Actions run 50742048849 initiated. Six phone tests, TypeScript, Expo export and native prebuild passed locally. Android training networking allows only the staging health and login routes. The app checks the dev project host and fictional tenant, locks when backgrounded and displays TRAINING. See docs/MASVS.md for gaps and docs/FIREBASE_STAGING.md for separate staging-only setup. Physical device sign-in remains unverified.
