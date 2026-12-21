@@ -164,6 +164,7 @@ export default function Login() {
               <div className="demo-login-actions">
                 <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId, DEMO_ROLES.find((role) => role.id === demoRoleId)?.route)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
                 <DemoGuide autoOpen={new URLSearchParams(location.search).get('guide') === '1'} />
+                {import.meta.env.VITE_HMS_DEMO_MODE === "true" && <Link to="/demo/rounds">Try delegated rounds</Link>}
               </div>
             </section>}
             {!demoMode && <form onSubmit={(e) => { e.preventDefault(); submit() }}>
