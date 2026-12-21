@@ -160,3 +160,6 @@ Expo SDK 58.1.4 and TypeScript role menu preview. No clinical data, sign-in or e
 
 ### Stage 5 · 17 · Offline training drafts
 The fictional adult nurse form saves each reading to SQLCipher on the device and checks BP locally. No storage fallback if encryption is unavailable. A temporary SQLite test verified restart, identity isolation, unsent retention and acknowledgement races. Four tests, type check, npm audit and 1.7 MB Android JS export passed. The eight-hour offline ceiling is provisional. The queue provides compressed deltas but has no connected clinical transport yet. Native encryption, prior sign-in, background retry, assigned caseload expiry, LAN and two-device recovery remain unverified. Never use clinical data.
+
+### Stage 5 · 18 · Notification transport
+Fixed text for seven alert types. Server-only FCM HTTP v1 adapter exercised against a stub. Denied and unregistered tokens trigger cleanup through an injected callback. No patient details in the outgoing message. No push can acknowledge a result. 72 backend, 81 web and 4 phone tests passed, plus the web build, TypeScript, npm audit and Android export. FCM remains disconnected pending the credential decision. Device registration, sign-out cleanup, event wiring, LAN alerts and native delivery tests remain open.
