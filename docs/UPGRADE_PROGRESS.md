@@ -245,3 +245,6 @@ Review sheet in docs/department-review/31-charts.md. Interactive fictional choic
 
 ### 32 · NHIA claims exercise
 Review sheet in docs/department-review/32-nhia.md. Interactive fictional choices and role handovers only. ℹ pass 94 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 33 · Government statistics exercise
+Review sheet in docs/department-review/33-statistics.md. Interactive fictional choices and role handovers only. ℹ pass 95 in web tests. Outstanding — departmental review, production implementation and real-device verification.
