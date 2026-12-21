@@ -1,3 +1,4 @@
+import {allowScreenCaptureAsync,preventScreenCaptureAsync} from 'expo-screen-capture'
 import TrainingVitals from './TrainingVitals'
 import {signIn} from './staging'
 import StaffAlerts from './StaffAlerts'
@@ -16,7 +17,27 @@ export default function App(){
   const [active,setActive]=useState(false)
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
+  const [help,setHelp]=useState(false)
+  const [ready,setReady]=useState(false)
   const generation=useRef(0)
+  useEffect(()=>{
+    if(!help)return
+    let active=true
+    let frame=requestAnimationFrame(()=>{
+      frame=requestAnimationFrame(async()=>{
+        try {await allowScreenCaptureAsync('workspace')} catch { /* conservative fallback */ }
+        if(active)setReady(true)
+      })
+    })
+    return ()=>{active=false;cancelAnimationFrame(frame)}
+  },[help])
+  async function closeHelp(){
+    setReady(false)
+    try{
+      await preventScreenCaptureAsync('workspace')
+      setHelp(false)
+    }catch{setReady(true)}
+  }
   function lock(){
     generation.current++
     setActive(false);setBusy(false);setMessage('');setPassword('')
@@ -39,11 +60,19 @@ export default function App(){
     } catch {if(current===generation.current)setMessage('Cannot sign in. Check staging availability and your training password.')}
     finally {if(current===generation.current)setBusy(false)}
   }
+  if(help)return <ScrollView style={s.canvas} contentContainerStyle={[s.page,{paddingTop:64}]}>
+    <Text style={s.brand}>DIBIA / TRAINING</Text>
+    <Text style={s.title}>Getting started</Text>
+    <Text style={s.info}>Choose your sample role and use its training password. Practise with invented information only. Ask your administrator if access fails.</Text>
+    <Text style={s.info}>You may share this public guide. Sign-in, facility workspaces and records are private.</Text>
+    <Pressable disabled={!ready} style={[s.tab,s.active]} onPress={closeHelp}><Text style={s.selected}>Back to protected sign-in</Text></Pressable>
+  </ScrollView>
   return <View style={{flex:1,backgroundColor:'#075f58'}}>
     <Text style={{paddingTop:46,paddingBottom:14,textAlign:'center',fontWeight:'800',color:'white',letterSpacing:2}}>DIBIA  /  TRAINING</Text>
     <ScrollView style={s.canvas} keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     {!active ? <>
-    <Text accessibilityRole="header" style={s.title}>Staging sign-in</Text>
+    <Pressable disabled={busy} style={s.tab} onPress={()=>{lock();setHelp(true)}}><Text style={s.label}>Public help · shareable</Text></Pressable>
+    <Text accessibilityRole="header"  style={s.title}>Staging sign-in</Text>
     <Text style={s.info}>Select a sample account. Only use fictional data.</Text>
     <View style={s.tabs}>{roles.map(([id,label])=>
       <Pressable key={id} accessibilityRole="button" accessibilityState={{selected:role===id}}
