@@ -230,3 +230,6 @@ Owner requested build-first training alongside mobile. /demo/rounds in demo buil
 
 ### 27 · Blood bank exercise
 Review sheet in docs/department-review/27-blood-bank.md. Interactive fictional choices and role handovers only. ℹ pass 89 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 28 · Mortuary exercise
+Review sheet in docs/department-review/28-mortuary.md. Interactive fictional choices and role handovers only. ℹ pass 90 in web tests. Outstanding — departmental review, production implementation and real-device verification.
