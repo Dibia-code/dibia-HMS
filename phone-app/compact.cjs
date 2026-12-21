@@ -17,3 +17,8 @@ android.enableShrinkResourcesInReleaseBuilds=true
 android.enableBundleCompression=true
 org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m
 `)
+// Compress native libraries in transit. Android extracts them on installation.
+const properties='android/gradle.properties'
+const defaults=fs.readFileSync(properties,'utf8')
+if(!defaults.includes('expo.useLegacyPackaging=false'))throw Error('Review native packaging defaults')
+fs.writeFileSync(properties,defaults.replace('expo.useLegacyPackaging=false','expo.useLegacyPackaging=true'))

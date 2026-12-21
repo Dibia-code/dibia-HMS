@@ -1,6 +1,7 @@
 name: Training APK
 on:
   push:
+    # Compact training branch only. No publication.
     branches: [stage5/20-compact]
     paths: ['phone-app/**', '.github/workflows/training-apk.yml']
 permissions:
@@ -58,7 +59,7 @@ jobs:
           sha256sum Dibia-TRAINING-*.apk | tee Dibia-TRAINING.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Dibia-TRAINING
+          name: Dibia-TRAINING-compact
           path: |
             phone-app/Dibia-TRAINING-*.apk
             phone-app/Dibia-TRAINING.sha256
