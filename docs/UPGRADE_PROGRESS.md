@@ -157,3 +157,6 @@ Shared navigation exposes 17 tasks across nursing, medical, lab, reception and m
 
 ### Stage 5 · 16 · Android preview
 Expo SDK 58.1.4 and TypeScript role menu preview. No clinical data, sign-in or external calls. The preview configuration disables backups and OTA updates. Config test, type check and Android export passed (1.5 MB JavaScript bundle only). Android SDK absent in workspace. Signing choice requested before creating an installable APK. Owner retains release keys. Device verification and app size remain unmeasured.
+
+### Stage 5 · 17 · Offline training drafts
+The fictional adult nurse form saves each reading to SQLCipher on the device and checks BP locally. No storage fallback if encryption is unavailable. A temporary SQLite test verified restart, identity isolation, unsent retention and acknowledgement races. Four tests, type check, npm audit and 1.7 MB Android JS export passed. The eight-hour offline ceiling is provisional. The queue provides compressed deltas but has no connected clinical transport yet. Native encryption, prior sign-in, background retry, assigned caseload expiry, LAN and two-device recovery remain unverified. Never use clinical data.
