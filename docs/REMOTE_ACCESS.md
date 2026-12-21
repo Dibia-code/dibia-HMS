@@ -1,10 +1,12 @@
 # Clinical access outside the facility
 
-**Design for approval only.** No remote access until approved. Patients and staff can see which mode is in use.
+**Design awaiting approval.** Show the current access mode.
 
 ## Where normal access works
 
-Always require an approved device. At facilities with Wi-Fi, verify the registered network through a trusted local verifier. A copied network name is insufficient. At facilities registered without Wi-Fi, check that the device is within the facility boundary only at sign-in and when opening a record. Never track continuously or retain coordinates. If presence cannot be established, protect cached records, preserve drafts and offer the remote access process. Never silently change modes.
+Web access to **all patient records, internal systems and facility workspaces** requires an approved device inside the facility. Require approval for native devices too. At facilities with Wi-Fi, verify the registered network through a trusted local verifier. A copied network name is insufficient. At facilities registered without Wi-Fi, check that the device is within the facility boundary only at sign-in and when opening a record. Never track continuously or retain coordinates. If presence cannot be established, protect cached records, preserve drafts and offer the remote access process. Never silently change modes.
+
+**Outside the facility** keep the web workspace locked. Offer **Open or install Dibia**. A verified app link opens the installed native app or a trusted platform-specific install page. The OS requires confirmation. Pass no patient identifiers, passwords or session tokens. Reauthenticate and verify the device in the app. Installing the website as a PWA does not grant remote access.
 
 ## Who can work remotely
 
@@ -24,6 +26,6 @@ Log every view and change in patient-visible history. Mark changes **remote** in
 
 **Protect sensitive screens only.** This includes the entire facility workspace, internal operations, sign-in and anyone else’s records. Allow screenshots and recording on explicitly safe screens such as public help. Watermark remote views with staff name, facility and time. Disable downloads, copying, printing and sharing.
 
-Block screenshots and recording on protected Android windows. Prefer managed iPhones with capture restricted. iOS cannot reliably block ordinary screenshots per screen. For approved personal iPhones, mask sensitive content during recording, mirroring and app switching. Warn, lock and audit after a screenshot, which may already exist. Require managed devices for sensitive results. Device-wide management policies may also block safe screens. Browsers cannot guarantee capture blocking.
+Block screenshots and recording on protected Android windows. Prefer managed iPhones with capture restricted. iOS cannot reliably block ordinary screenshots per screen. For approved personal iPhones, mask sensitive content during recording, mirroring and app switching. Warn, lock and audit after a screenshot, which may already exist. Require managed devices for sensitive results. Device-wide management policies may also block safe screens. Websites cannot reliably block OS capture. Use managed-device restrictions where available. Device approval alone cannot prevent screenshots.
 
 Research is separate. Release only reviewed, de-identified exports for a study with a recorded, validated ethics approval number. Never release identifiable records for research.
