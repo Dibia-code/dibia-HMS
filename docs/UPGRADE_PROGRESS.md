@@ -210,3 +210,6 @@ Facility administrators assign student, house officer, registrar or consultant a
 
 ### Remote web revision
 Remote work is still a proposal. An approved device inside the facility is required for web records and systems. The proposed app handoff does not transmit a patient ID or credentials. No remote features, research exports or patient-app screens were built.
+
+### Stage 7 · 27 · Blood bank planning
+No blood-bank workflow found on main. docs/BLOOD_BANK_PLAN.md is a proposal awaiting a senior blood-bank lead’s review. No module or database changes. The brief requires departmental review before implementation.
