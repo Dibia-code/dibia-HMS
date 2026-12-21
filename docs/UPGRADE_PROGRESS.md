@@ -263,3 +263,6 @@ Review sheet in docs/department-review/37-specialties.md. Interactive fictional 
 
 ### 38 · Help desk and training exercise
 Review sheet in docs/department-review/38-support.md. Interactive fictional choices and role handovers only. ℹ pass 100 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 39 · Facility data export exercise
+Review sheet in docs/department-review/39-export.md. Interactive fictional choices and role handovers only. ℹ pass 101 in web tests. Outstanding — departmental review, production implementation and real-device verification.
