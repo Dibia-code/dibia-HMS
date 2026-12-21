@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dibia · Mobile design review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e0ece8;color:#113e3e;font:16px/1.5 system-ui}main{max-width:455px;margin:3vh auto;background:#f9fbf8;min-height:94vh;box-shadow:0 14px 45px #1233;border-radius:26px;overflow:hidden}header,section{padding:22px}header{background:#074744;color:white}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}strong{font-size:23px;letter-spacing:-1px}small{font-size:12px;letter-spacing:1px;font-weight:700}header small{color:#c2efbe}h1{font-size:32px;line-height:1.1;letter-spacing:-1.3px;margin:24px 0 12px}h2{font-size:19px}button,input{font:inherit;color:inherit;padding:11px 14px;border-radius:14px;min-height:45px;border:1px solid #cadaD7;background:white}button{cursor:pointer;font-weight:600}header button{background:transparent;border-color:#ffffff60;font-size:14px}input{width:100%;color:#123e39}#filters{display:flex;gap:6px;flex-wrap:wrap}#filters button{font-size:13px;padding:8px 7px;border-radius:30px}[aria-pressed=true],.primary{background:#096457;color:white;border-color:transparent}.card,article{width:100%;text-align:left;padding:17px;border-radius:19px;background:white;border:1px solid #d6e4df;margin:0 0 12px}.card span,.card b{display:block}.card span,p{font-size:14px;font-weight:400;color:#446460}.card b{font-size:18px;margin:8px 0}.card small{color:#086154}.card:hover{border-color:#096457}em{font-style:normal;color:#075746;background:#e1f4de;padding:5px 9px;border-radius:9px;font-size:12px}footer{padding:12px 22px 24px;color:#496762;font-size:13px}dialog{width:min(92%,405px);border:0;border-radius:20px;color:inherit;padding:22px}dialog::backdrop{background:#052e30aa}li{padding:10px 0;border-bottom:1px solid #dde7e4}ul{padding:0;list-style:none}button:focus-visible,input:focus-visible{outline:3px solid #e5a831} @media(max-width:480px){main{margin:0;border-radius:0;min-height:100vh}}
+</style>
+<main>
+<header><nav><strong>✚ Dibia</strong><button id="staff">Staff workspace</button></nav>
+<h1>Find care in Lagos</h1>
+<label for="search">Search by service, facility or area</label>
+<input id="search" type="search" placeholder="Try ultrasound or Yaba" autocomplete="off">
+</header>
+<section><div id="filters"></div><h2 id="count" aria-live="polite"></h2><div id="results"></div></section>
+<footer>DESIGN PREVIEW · Fictional facilities, hours and prices. No live availability, bookings or location tracking.</footer></main>
+<dialog aria-labelledby="heading"><form method="dialog"><button>← Back to search</button></form><h2 id="heading"></h2><div id="body"></div></dialog>
+<script>
+const facilities=[
+['Hospital','Palm Court Hospital','Yaba','22 Sample Crescent','24 hours',[['Emergency care',null],['Ultrasound',15000],['General consultation',8000]]],
+['Lab','Lagoon Pathology','Surulere','3 Example Close','Mon–Sat · 8am–6pm',[['Blood count',4500],['Malaria test',2500]]],
+['Pharmacy','Willow Bridge Pharmacy','Yaba','7 Sample Lane','Daily · 8am–9pm',[['Prescription dispensing',null],['Medication review',3000]]],
+['Clinic','Orchid Family Clinic','Ikeja','1 Example Road','Mon–Fri · 9am–5pm',[['General consultation',6000],['Antenatal care',null]]]]
+const el=id=>document.getElementById(id), modal=document.querySelector('dialog')
+function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+function detail(title){el('heading').textContent=title;el('body').replaceChildren();modal.showModal();return el('body')}
+el('staff').onclick=()=>{
+ const d=detail('Staff workspace')
+ add(d,'p','Design only · No sign-in or access to records here.')
+ for(const [name,note] of [['1  Confirm device','The facility must approve this device.'],['2  Check presence','Verify facility Wi-Fi or, at sites without Wi-Fi, check location at sign-in and record opening only.'],['3  Open your worklist','After authentication, see assigned tasks, urgent alerts and pending sync. Keep capture blocked in protected areas.']]){
+ const a=add(d,'article','');add(a,'b',name);add(a,'p',note)}
+ add(d,'p','Outside the facility, keep the workspace locked. Remote access awaits approval.')
+}
+let category='All'
+for(const name of ['All',...facilities.map(f=>f[0])]){
+ const b=add(el('filters'),'button',name);b.onclick=()=>{category=name;render()}
+}
+function render(){
+ for(const b of el('filters').children)b.setAttribute('aria-pressed',String(b.textContent===category))
+ const list=el('results');list.replaceChildren()
+ const words=el('search').value.trim().toLowerCase().split(/\s+/)
+ for(const [type,name,area,address,hours,services] of facilities){
+ const labels=services.map(s=>s[0]).join(' · ')
+ if(category!=='All'&&category!==type||!words.every(w=>[name,area,address,type,labels].join(' ').toLowerCase().includes(w)))continue
+ const card=add(list,'button','');card.className='card'
+ const top=add(card,'div','');top.className='row';add(top,'small',type.toUpperCase()+' · '+area);add(top,'em','View services →')
+ add(card,'b',name);add(card,'span',labels)
+ card.onclick=()=>{
+ const d=detail(name);add(d,'p',address+', '+area+', Lagos');add(d,'b',hours);add(d,'h3','Services and sample fees')
+ const ul=add(d,'ul','')
+ for(const [label,price] of services){const row=add(ul,'li','');row.className='row';add(row,'span',label);add(row,'b',price?'₦'+price.toLocaleString('en-NG'):'Ask facility')}
+ add(d,'p','Fictional listing. Confirm availability and total cost with the facility before travelling.')}
+ }
+ const n=list.children.length;el('count').textContent=n?n+(n===1?' facility':' facilities'):'No matching facilities'
+ if(!n)add(list,'button','Clear search and filters').onclick=()=>{category='All';el('search').value='';render();el('search').focus()}
+}
+el('search').oninput=render;render()
+</script></html>
