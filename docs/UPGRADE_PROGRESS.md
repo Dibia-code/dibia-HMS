@@ -172,3 +172,8 @@ Separate arm64-v8a and armeabi-v7a Android APKs with R8, resource shrinking and 
 
 ### Stage 5 · 21 · Desktop
 Existing standalone PWA, USB receipt and scanner code and specimen print control retained. Added scoped A4 landscape report printing and docs/TRAINING_GUIDE.md. 83 web tests passed and the PWA generated its worker. Physical printers, scanner, 4 GB Windows target, shared-device locking, revocation and offline workflow remain unverified. No Tauri added.
+
+### Stage 5 build verification and Stage 6 · 22 · Nigeria rehearsal
+GitHub Actions 50742048849 verified the signed two-ABI training APK. Build 50742378785 produced individual 26,796,285 and 19,651,861 byte ARM64 and ARMv7 packages. ARM64 was above target. Compression follow-up 50743406811 started. No store upload or owner signing material. No physical phone verification.
+
+Added hosting scripts and docs/HOSTING.md. Compose configuration parsed against pinned upstream. A local encrypted restore matched 67 tables. Probe lag 309 ms, database restore 582 ms, 100 SQL clients averaged 2.732 ms with zero failures. Unfinished work includes a separate full-stack deployment, Nigerian residency evidence, development export rehearsal and application load test. No host rented or live service accessed.
