@@ -57,6 +57,7 @@ export default function ReportsPage() {
   const cashierName = (id, fallback) => staff?.find((s) => s.id === id)?.name || fallback || 'Cashier'
   const since = PERIODS.find((p) => p.key === period).since()
 
+  const welfare=(visits||[]).filter(v=>v.waiver&&Date.parse(v.waiver.at)>=since&&Date.parse(v.waiver.at)<startOfToday()+DAY&&(!repo.branchId||v.branchId===repo.branchId))
   const summary=collectionSummary(receipts(payments || [],sales || [],refunds || []),{since,until:startOfToday()+DAY,branch:repo.branchId})
   const totals = useMemo(() => {
     const inWindow = (sales || []).filter((s) => new Date(s.createdAt).getTime() >= since)
@@ -134,6 +135,7 @@ export default function ReportsPage() {
       {view === 'overview' && (
         <>
           {management && <label>Branch<select value={branch} onChange={e=>setBranch(e.target.value)}><option value="">All branches</option>{branches?.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
+          <StatCard label={`Social welfare waivers (${welfare.length})`} value={naira(welfare.reduce((sum,v)=>sum+v.waiver.amount,0))}/>
           <StatCard label="Net received" value={naira(summary.net)} />
           <p>Confirmed cash, card and transfers including walk-ins, less refunds and reversals. HMO and credit excluded. Lagos time.</p>
           <StatRow>

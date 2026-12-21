@@ -201,3 +201,6 @@ Urgent plays a bundled signal and persists a per-role flag until acknowledged. A
 
 ### Capture policy clarification
 Protect all facility workspaces, records and credentials. Explicitly allow sharing the standalone public help view. Updated proposed iPhone policy. Seven phone tests, npm audit, type check and Android export passed. Real device checks remain open. Remote access still awaits approval.
+
+### Stage 7 · 25 · Social welfare
+Explicit admin-assigned welfare approval plus bill viewing required. Limit defaults to zero. One decision per visit, full or partial, with a reason kept in the audit log. Recomputed server balance must match. No offline self-approval. Waivers are separate from money received and cannot generate a credit. 85 web and 75 backend tests and PWA build passed. Disposable integration denied forged and repeated approvals and confirmed one audit record. The existing staging policy blocks staff access changes, so role assignment was tested in isolation.

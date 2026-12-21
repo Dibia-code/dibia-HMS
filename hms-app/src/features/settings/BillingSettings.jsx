@@ -49,6 +49,7 @@ export default function BillingSettings() {
   const { data: staff } = useLiveQuery(() => repo.list('staff'), [repo])
   const { data: roles } = useLiveQuery(() => repo.list('staff_roles'), [repo])
   const doctors = activeDoctors(staff, roles)
+  const [limit,setLimit]=useState(null)
   const [catalogName, setCatalogName] = useState('')
   const [departments, setDepartments] = useState(null)
   const [levy, setLevy] = useState(null)
@@ -104,7 +105,7 @@ export default function BillingSettings() {
       if (sync.remote?.configured) {
         const response = await sync.remote.request(`${sync.remote.baseUrl}/settings/hospital`, {
           method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ departments: settings.departments }),
+          body: JSON.stringify({ departments: settings.departments,...(limit===null?{}:{waiverLimit:Number(limit)}) }),
         })
         const result = await response.json()
         if (!response.ok) throw new Error(result.message || 'Could not save consultation rates')
@@ -124,6 +125,9 @@ export default function BillingSettings() {
       {!canManage && <div className="lock-note">Only the hospital admin can change billing settings.</div>}
 
       <Card>
+        <label>Social welfare limit per visit (₦, zero disables approvals)
+          <input type="number" min="0" step="1" disabled={!canManage||!sync.remote?.configured} value={limit??config.waiverLimit} onChange={e=>setLimit(e.target.value)}/>
+        </label>
         <CardHead title="Consultation fees by department" />
         <div className="stack-gap">
           {departments.map((d, i) => (
