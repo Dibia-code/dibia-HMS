@@ -239,3 +239,6 @@ Review sheet in docs/department-review/29-records.md. Interactive fictional choi
 
 ### 30 · Imaging exercise
 Review sheet in docs/department-review/30-imaging.md. Interactive fictional choices and role handovers only. ℹ pass 92 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 31 · Intensive care and special charts exercise
+Review sheet in docs/department-review/31-charts.md. Interactive fictional choices and role handovers only. ℹ pass 93 in web tests. Outstanding — departmental review, production implementation and real-device verification.
