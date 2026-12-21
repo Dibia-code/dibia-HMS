@@ -1,0 +1,16 @@
+.rounds{max-width:1050px;margin:auto;padding:clamp(14px,4vw,44px);color:#123d3a;background:#f2f7f4;min-height:100vh;font:16px/1.5 system-ui}
+.rounds header,.rounds section,.rounds form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.rounds header{justify-content:space-between;font-size:13px;letter-spacing:.5px}
+.rounds h1{font-size:clamp(30px,5vw,46px);letter-spacing:-1.5px;margin:20px 0 0}
+.rounds h2{font-size:20px;margin:6px 0 12px}
+.rounds p{margin:6px 0 12px}
+.rounds section,.rounds article{background:white;border:1px solid #d4e5db;padding:18px;border-radius:18px;margin:12px 0}
+.rounds section{background:#063f3c;color:white}
+.rounds section p{width:100%;margin:0}
+.rounds label,.rounds small{font-size:13px;font-weight:600;max-width:100%}
+.rounds button,.rounds select{background:white;color:#123d3a;display:block;padding:10px;border:1px solid #bfd8cd;border-radius:10px;font:inherit;min-height:44px;max-width:100%}
+.rounds button{background:#086554;color:white;cursor:pointer;display:inline-block;margin-right:5px;font-weight:600}
+.rounds section button,.rounds .secondary{background:#cff6c6;color:#143831}
+.roundGrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:20px}
+.rounds aside{padding-top:12px}
+@media(max-width:740px){.roundGrid{display:block}}

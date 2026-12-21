@@ -6,6 +6,7 @@ import { AppShell } from '@/components'
 import RouteError from '@/components/RouteError'
 import DispensingPage from '@/features/dispensing/DispensingPage'
 import PrescriptionPage from '@/features/dispensing/PrescriptionPage'
+const Rounds = import.meta.env.VITE_HMS_DEMO_MODE === 'true' ? lazy(() => import('@/features/demo/Rounds')) : null
 const Login = lazy(() => import('@/pages/Login'))
 const PasswordReset = lazy(() => import('@/pages/PasswordReset'))
 const ChangePassword = lazy(() => import('@/pages/ChangePassword'))
@@ -60,6 +61,7 @@ const guarded = (path, element, anyOf, moduleCode) => ({
 export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, children: [
   { path: '/', element: <LandingPage /> },
   { path: '/demo', element: <Login /> },
+  ...(Rounds ? [{ path: '/demo/rounds', element: <Rounds /> }] : []),
   { path: '/login', element: <Login /> },
   { path: '/reset-password', element: <PasswordReset /> },
   { path: '/change-password', element: <ChangePassword /> },
