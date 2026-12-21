@@ -1,3 +1,4 @@
+import {waive} from './waiver.js'
 import { isTrainingUser, trainingPath } from '../staging/isolation.js'
 import { registerAssistant } from './assistant.js'
 import { fileURLToPath } from 'node:url'
@@ -211,6 +212,7 @@ async function seedPlatform() {
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'dibia-hms-backend', time: now(), dataStore: 'supabase-postgres', supabase: supabaseStatus() }))
 function hospitalSettingsResponse(settings) {
   return {
+    waiverLimit:settings.waiverLimit??0,
     laboratoryPrepay:settings.laboratoryPrepay===true, imagingPrepay:settings.imagingPrepay===true,
     pharmacyCollectPayments: settings.pharmacyCollectPayments !== false,
     doctorTeamLink: typeof settings.doctorTeamLink === 'string' ? settings.doctorTeamLink : '',
@@ -238,6 +240,7 @@ function validDepartmentSettings(departments) {
       !Array.isArray(doctorFees) && Object.entries(doctorFees).every(([id, fee]) => validText(id) && validFee(fee)))
 }
 
+app.post('/visits/:visitId/waiver',auth,requirePermission('billing.view'),asyncRoute(waive))
 app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
   const result = await query('select value from public.hospital_settings where hospital_id=$1', [req.auth.tenantId])
   const settings = result.rows[0]?.value || {}
@@ -245,6 +248,10 @@ app.get('/settings/hospital', auth, asyncRoute(async (req, res) => {
 }))
 app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','super_admin'), asyncRoute(async (req, res) => {
   const settings = {}
+  if(Object.hasOwn(req.body||{},'waiverLimit')){
+    if(!Number.isSafeInteger(req.body.waiverLimit)||req.body.waiverLimit<0)return apiError(res,'Invalid waiver limit',400)
+    settings.waiverLimit=req.body.waiverLimit
+  }
   for(const key of ['laboratoryPrepay','imagingPrepay']) if(typeof req.body?.[key]==='boolean') settings[key]=req.body[key]
   if (typeof req.body?.pharmacyCollectPayments === 'boolean') settings.pharmacyCollectPayments = req.body.pharmacyCollectPayments
   if (Object.hasOwn(req.body || {}, 'doctorTeamLink')) {
@@ -271,6 +278,7 @@ app.patch('/settings/hospital', auth, requireRole('facility_admin','ceo_owner','
   const audit = {}
   if (Object.hasOwn(settings, 'pharmacyCollectPayments')) audit.pharmacyCollectPayments = settings.pharmacyCollectPayments
   if (Object.hasOwn(settings, 'doctorTeamLink')) audit.doctorTeamLinkConfigured = Boolean(settings.doctorTeamLink)
+  if(settings.waiverLimit!==undefined)audit.waiverLimit=settings.waiverLimit
   if (settings.departments) audit.departments = settings.departments
   await recordAudit(req.auth.tenantId, req.auth.sub, 'settings.hospital.updated', 'hospital_settings', req.auth.tenantId, audit)
   const saved = result.rows[0]?.value || {}
@@ -640,7 +648,7 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (roleNames.length !== roles.length) return apiError(res, 'Each staff role can only be assigned once', 400)
   const permGrants = Array.isArray(req.body?.permGrants) ? req.body.permGrants.filter((value) => typeof value === 'string').slice(0, 100) : []
   const permDenies = Array.isArray(req.body?.permDenies) ? req.body.permDenies.filter((value) => typeof value === 'string').slice(0, 100) : []
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
+  const adminOnlyPermissions = new Set(['welfare.approve','dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   if (!req.auth.roles.some((role) => elevated.has(role)) && permGrants.some((permission) => adminOnlyPermissions.has(permission))) return apiError(res, 'Only hospital administrators can grant administrator permissions', 403)
   const previous = await query('select id,role from public.staff_roles where hospital_id=$1 and staff_id=$2', [req.auth.tenantId, staffId])
   const nextStaff = { ...staff, roles: roleNames, permGrants, permDenies, updatedAt: now() }

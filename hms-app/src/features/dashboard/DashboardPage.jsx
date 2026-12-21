@@ -1,3 +1,4 @@
+import Welfare from './Welfare'
 import ManagerBriefing from './ManagerBriefing'
 import ManagerOverview from './ManagerOverview'
 import Collections from './Collections'
@@ -498,6 +499,7 @@ export default function DashboardPage() {
 
   return (
     <>
+      {user?.permGrants?.includes('welfare.approve') && can('welfare.approve') && can(PERM.BILLING_VIEW) && <Welfare/>}
       {!admin && roles.includes(ROLE.GENERAL_MANAGER) && can(PERM.OPERATIONS_REVIEW) && <ManagerOverview key={user.userId} />}
       {admin && (
         <>

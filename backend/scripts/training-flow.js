@@ -149,6 +149,22 @@ try {
   assert.equal((await db.query('select 1 from public.payments where id=$1',[bill.reference])).rowCount,1)
   await push('cashier','payments','update',{id:bill.reference,branchId,visitId:visit.id,status:'void'},false)
   console.log('PASS server bill amount, signed TEST transfer and duplicate receipt prevention')
+  phase='welfare fixture'
+  const free={...visit,id:'welfare-fixture',charges:[{id:'fee',type:'consultation',qty:1,unitPrice:5000}]}
+  await push('receptionist','visits','create',free)
+  await push('receptionist','visits','update',{...free,waiver:{amount:5000}},false)
+  const approve=async amount=>(await fetch(endpoint+'/visits/welfare-fixture/waiver',{method:'POST',headers:sessions.cashier.headers,
+    body:JSON.stringify({amount,expected:5000,reason:'Training hardship'})})).status
+  phase='welfare permission'
+  assert.equal(await approve(5000),403)
+  await db.query("update public.profiles set perm_grants=array['welfare.approve'] where hospital_id='isolated_fixture_v1' and 'cashier'=any(roles)")
+  await db.query(`insert into public.hospital_settings(hospital_id,id,value) values('isolated_fixture_v1','settings','{"waiverLimit":5000,"levy":{"enabled":false}}') on conflict(hospital_id) do update set value=excluded.value`)
+  phase='welfare approval'
+  const resultCode=await approve(5000); phase+=" "+resultCode; assert.equal(resultCode,200)
+  phase='welfare repeat'
+  assert.equal(await approve(5000),409)
+  assert.equal((await db.query("select count(*)::int as n from public.audit_logs where action='welfare.approved'")).rows[0].n,1)
+  console.log('PASS explicit welfare permission, forged approval denial and single audited decision')
   phase='reseed'
   await db.query('select private.reset_training_hospital()')
   assert.equal((await db.query("select 1 from public.patients where hospital_id='isolated_fixture_v1'")).rowCount,12)

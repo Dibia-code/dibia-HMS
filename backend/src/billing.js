@@ -70,13 +70,14 @@ export function settlement(visit, payments, config) {
     }
   }
   const paid = round2(collected - refunded)
-  const balance = round2(Math.max(0, bill.total - paid - hmo))
+  const waived = Math.min(Math.max(0,bill.total-paid-hmo),Math.max(0,Number(visit.waiver?.amount)||0))
+  const balance = round2(Math.max(0, bill.total - paid - hmo - waived))
   const credit = round2(Math.max(0, paid + hmo - bill.total))
   let status = 'unpaid'
   if (bill.total > 0 && balance === 0) status = 'settled'
-  else if (paid + hmo > 0) status = 'part'
+  else if (paid + hmo + waived > 0) status = 'part'
   if (bill.total === 0) status = paid + hmo > 0 ? 'advance' : 'empty'
-  return { ...bill, paid, hmo, refunded, balance, credit, status }
+  return { ...bill, paid, hmo, waived, refunded, balance, credit, status }
 }
 
 export const BILL_STATUS = {

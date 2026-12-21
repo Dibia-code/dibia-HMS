@@ -59,6 +59,7 @@ export function hospitalConfig(hospital, remoteSettings = null) {
   const base = defaultHospitalConfig()
   const source = { ...(hospital || {}), ...(remoteSettings || {}) }
   return {
+    waiverLimit:source.waiverLimit??0,
     departments: source.departments?.length ? source.departments : base.departments,
     admission: { ...base.admission, ...(source.admission || {}) },
     expiryWindows: source.expiryWindows?.length ? source.expiryWindows : base.expiryWindows,

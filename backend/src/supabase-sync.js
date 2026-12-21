@@ -52,7 +52,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
   const saleProductIds = new Set(ops.filter((operation) => operation?.entity === 'sales').flatMap((operation) => (operation.payload?.items || []).map((item) => String(item.productId || ''))))
   const adminOnly = new Set(['hospitals'])
   const elevatedRoles = new Set(['general_manager','facility_admin', 'ceo_owner', 'super_admin'])
-  const adminOnlyPermissions = new Set(['dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
+  const adminOnlyPermissions = new Set(['welfare.approve','dashboard.admin', 'staff.manage', 'settings.manage', 'subscription.manage', 'ceo.view', 'ward.support', 'collections.review', 'admissions.record'])
   const acked = []
   const rejected = []
 
@@ -247,6 +247,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
             else if(patientConflict(original,payload)) return {rejected:{code:'patient_conflict',message:'Review conflicting patient edits.',current:original,retryable:false}}
           }
           if(entity==='visits') {
+            if(!isDeepStrictEqual(original?.waiver,payload.waiver) || (original?.waiver && action==='delete'))return deny()
             if(action!=='delete' && !isDeepStrictEqual(original?.clinical,payload.clinical) && !clinicalWriteAllowed(original,payload,actor)) return deny()
             if(action!=='delete' && !isDeepStrictEqual(original?.vitals,payload.vitals) && !roles.some(r=>['doctor','nurse'].includes(r))) return deny()
             if(action!=='delete' && (!payload.patientId || (original && original.patientId!==payload.patientId))) return deny()

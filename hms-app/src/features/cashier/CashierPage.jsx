@@ -261,6 +261,7 @@ export default function CashierPage() {
                   )}
                 </div>
                 <div className="row">
+                  {st.waived>0 && <Pill>Waived {naira(st.waived)}</Pill>}
                   {visit.hmo && <Pill tone="info" dot={false}>{visit.hmo.scheme || 'HMO'}{visit.hmo.memberId ? ` · ${visit.hmo.memberId}` : ''}</Pill>}
                   <Pill tone={BILL_STATUS[st.status].tone}>{BILL_STATUS[st.status].label}</Pill>
                   <Button variant="quiet" onClick={() => select(null)}>Change patient</Button>

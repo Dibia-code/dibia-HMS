@@ -31,7 +31,7 @@ const STAFF_TITLES = [
 const emptyDraft = () => ({ id: null, firstName: '', surname: '', otherNames: '', profession: '', email: '', phone: '', branchId: '', active: true, roleSlugs: [], permGrants: [], permDenies: [], pin: '', accessCode: '', needsAccount: false, createDeviceLink: false, deviceName: '' })
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const backendAuthEnabled = hmsBackendAuthEnabled
-const ADMIN_ONLY_PERMS = new Set([
+const ADMIN_ONLY_PERMS = new Set(['welfare.approve',
   PERM.DASHBOARD_ADMIN, PERM.STAFF_MANAGE, PERM.SETTINGS_MANAGE,
   PERM.SUBSCRIPTION_MANAGE, PERM.CEO_VIEW, PERM.ADMISSIONS_RECORD, PERM.REVIEW_COLLECTIONS, PERM.WARD_SUPPORT,
 ])
