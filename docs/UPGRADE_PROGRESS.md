@@ -213,3 +213,7 @@ Remote work is still a proposal. An approved device inside the facility is requi
 
 ### Stage 7 · 27 · Blood bank planning
 No blood-bank workflow found on main. docs/BLOOD_BANK_PLAN.md is a proposal awaiting a senior blood-bank lead’s review. No module or database changes. The brief requires departmental review before implementation.
+
+### Mobile directory design review alongside Stage 7
+Open docs/mobile-design.html locally in a browser after downloading the file. Search fictional listings by area and service, filter by facility type and open sample fees. Staff entry illustrates the approved-device boundary. No patient workflows, live data, location access, remote access implementation, booking, production deployment or new APK. Lagos and fees are illustrative. A real directory needs facility permission to publish, an accountable editor and freshness checks. Keep queries local and avoid storing searches.
+Chromium checked search, profile, fees, no matches, reset, staff explanation and horizontal fit at 320, 375, 412 and 1366 pixels. Phone TypeScript check and 7 unit tests passed. Native device installation remains unverified. Item 27 awaits senior departmental review. The merge awaits confirmation of the four deployment holds.
