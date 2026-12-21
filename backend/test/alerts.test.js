@@ -31,3 +31,15 @@ test('delivery rechecks approval, drops invalid tokens and never marks an alert 
  assert.equal(sent,1)
  assert.equal(event.acknowledged,false)
 })
+
+import {staffAlert} from '../src/shared/alerts.js'
+test('urgent persists with audio, action needs a decision and info stays quiet',()=>{
+ assert.deepEqual(staffAlert('critical').buttons,['Acknowledge'])
+ assert.equal(staffAlert('critical').sound,true)
+ assert.equal(staffAlert('critical').persistent,true)
+ assert.equal(staffAlert('approval').grade,'Action')
+ assert.ok(staffAlert('approval').buttons.includes('Approve'))
+ assert.deepEqual(staffAlert('payment').buttons,[])
+ assert.equal(staffAlert('payment').sound,false)
+ assert.throws(()=>staffAlert('unknown'))
+})

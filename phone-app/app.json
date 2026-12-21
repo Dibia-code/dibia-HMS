@@ -5,7 +5,7 @@
     "version":"0.1.0",
     "platforms":["android","ios"],
     "updates":{"enabled":false},
-    "plugins":[["expo-sqlite",{"useSQLCipher":true}],["expo-secure-store",{"configureAndroidBackup":false,"faceIDPermission":false}]],
+    "plugins":[["expo-audio",{"microphonePermission":false,"recordAudioAndroid":false,"enableBackgroundPlayback":false,"enableBackgroundRecording":false}],["expo-sqlite",{"useSQLCipher":true}],["expo-secure-store",{"configureAndroidBackup":false,"faceIDPermission":false}]],
     "android":{
       "package":"app.dibia.training",
       "allowBackup":false,

@@ -10,3 +10,4 @@ Before using real records, verify enrolment, device lock, revocation, encrypted 
 Expo fingerprinting uses a scoped minimatch 11.0.19 override for security advisories affecting 10.2.6. Recheck this pin on SDK changes.
 
 The nurse training form uses expo-sqlite with SQLCipher. Expo Crypto generates a random key and operation IDs. SecureStore holds the key on this device. The form stays locked without SQLCipher. fflate compresses changed fields before transport. No clinical upload endpoint is connected in this preview. Run `node --test *.test.js` for configuration and disposable SQLite checks.
+Expo Audio plays the bundled urgent signal locally. Recording and background audio are disabled. The simulation stores only a pending flag for each training role.

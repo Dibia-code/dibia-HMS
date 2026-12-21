@@ -195,3 +195,6 @@ Proposed policy in docs/REMOTE_ACCESS.md. Legal review recorded in docs/SECURITY
 
 ### Revised remote design
 Owner requested rural location checks, full clinical access, registration consent and revocation, independent sensitive-result approval, 30-minute sessions with a five-minute idle lock, iPhone capture safeguards and ethics-controlled exports. Updated proposal awaiting approval. Patient notifications and dose responses are future requirements only. Training SMS stays simulated without charges or external delivery.
+
+### Staff notifications · simulated
+Urgent plays a bundled signal and persists a per-role flag until acknowledged. Action displays decision buttons. Info stays quiet. No FCM or SMS delivery. Android secure window flag retained throughout the activity. Six phone tests and three alert tests, TypeScript, Android export and npm audit passed. Device sound and capture behaviour remain unverified. No patient-app code added.
