@@ -192,3 +192,6 @@ Run 50743406811 verified two compact signed APKs. ARM64 is 12,490,305 bytes and 
 
 ### Restricted remote access · design only
 Proposed policy in docs/REMOTE_ACCESS.md. Legal review recorded in docs/SECURITY.md. Awaiting owner approval before building. No changes to access, location collection or application behaviour.
+
+### Revised remote design
+Owner requested rural location checks, full clinical access, registration consent and revocation, independent sensitive-result approval, 30-minute sessions with a five-minute idle lock, iPhone capture safeguards and ethics-controlled exports. Updated proposal awaiting approval. Patient notifications and dose responses are future requirements only. Training SMS stays simulated without charges or external delivery.

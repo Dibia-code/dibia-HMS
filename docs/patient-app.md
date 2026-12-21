@@ -61,3 +61,10 @@ Every patient screen ends with **what to do next**, in plain words, so the patie
 
 - Guardian access for children and for adults who need a carer.
 - Whether the patient can download or share their summary with another facility themselves.
+
+## Patient app requirements only · future work
+
+- Show registration consent, all staff with access and each remote view or change, including clinician, time, facility and purpose. Notify the patient on remote access and by default on every remote change. Show optional doctor messages only after sign-in. Keep lock-screen text generic.
+- Permit individual revocation after warning how care may be affected. Show confirmation, a contact route and any subsequent staff request for reinstatement. No per-session approval prompt. Sensitive-result approvals belong to the doctor and facility administrator.
+- For each scheduled medicine dose provide **Taken** and **Not taken** buttons. Record scheduled and actual response times, allow correction with history and distinguish unanswered from not taken. Deduplicate retries. These are patient reports and cannot sign a staff drug round.
+- Patient notifications and these buttons belong only to the patient app. No patient-facing implementation in the staff project.
