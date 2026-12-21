@@ -166,3 +166,6 @@ Fixed text for seven alert types. Server-only FCM HTTP v1 adapter exercised agai
 
 ### Stage 5 · 19 · Isolated training build
 The owner authorised a disposable debug certificate for training only and continued simulated alerts. No store uploads or release signing. GitHub Actions run 50742048849 initiated. Six phone tests, TypeScript, Expo export and native prebuild passed locally. Android training networking allows only the staging health and login routes. The app checks the dev project host and fictional tenant, locks when backgrounded and displays TRAINING. See docs/MASVS.md for gaps and docs/FIREBASE_STAGING.md for separate staging-only setup. Physical device sign-in remains unverified.
+
+### Stage 5 · 20 · Compact training builds
+Separate arm64-v8a and armeabi-v7a Android APKs with R8, resource shrinking and compressed bundle. CI verifies package ID, certificate and ABI before collecting byte counts. The 25 MB target concerns each installed download. Startup on a 3 GB phone and network usage over eight hours require hardware measurement. No image uploads or background polling enabled.
