@@ -189,3 +189,6 @@ Main had a database table and policies but no reception workflow. Added day and 
 
 ### Training download
 Run 50743406811 verified two compact signed APKs. ARM64 is 12,490,305 bytes and ARMv7 is 11,026,849 bytes. Download from https://github.com/Dibia-code/dibia-HMS/actions/runs/50743406811/artifacts/17413339668 before 4 January 2027. Follow docs/TRAINING_GUIDE.md. Do not publish. This build contains training sign-in, role menus, local sample vitals and a simulated alert. No native physical-device verification.
+
+### Restricted remote access · design only
+Proposed policy in docs/REMOTE_ACCESS.md. Legal review recorded in docs/SECURITY.md. Awaiting owner approval before building. No changes to access, location collection or application behaviour.
