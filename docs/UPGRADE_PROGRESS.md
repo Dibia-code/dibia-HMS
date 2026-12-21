@@ -177,3 +177,6 @@ Existing standalone PWA, USB receipt and scanner code and specimen print control
 GitHub Actions 50742048849 verified the signed two-ABI training APK. Build 50742378785 produced individual 26,796,285 and 19,651,861 byte ARM64 and ARMv7 packages. ARM64 was above target. Compression follow-up 50743406811 started. No store upload or owner signing material. No physical phone verification.
 
 Added hosting scripts and docs/HOSTING.md. Compose configuration parsed against pinned upstream. A local encrypted restore matched 67 tables. Probe lag 309 ms, database restore 582 ms, 100 SQL clients averaged 2.732 ms with zero failures. Unfinished work includes a separate full-stack deployment, Nigerian residency evidence, development export rehearsal and application load test. No host rented or live service accessed.
+
+### Stage 6 · 22b · Nearby delivery prototype
+Shared docs/LOCAL_SYNC.md before implementation. Three simulated endpoints used JOSE for signed and encrypted fixture messages. The rehearsal checked tampering, relaying without reading, duplicates, wrong facility, expired or revoked peers and competing drafts. Node test passed. This is a protocol experiment only. No real transport, durable peer directory or native build. Hardware tests with two Android phones and one iPhone still required. No provider account, Firebase or external message used.
