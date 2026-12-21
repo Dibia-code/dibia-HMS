@@ -65,3 +65,22 @@
   .reports-chart-row { grid-template-columns: 1fr auto; }
   .reports-chart-track { grid-column: 1 / -1; grid-row: 2; }
 }
+
+@page dibiaReport { size: A4 landscape; margin: 12mm; }
+@media print {
+  body:has(.reports-page) { page: dibiaReport; background: white; color: black; }
+  body:has(.reports-page) *:has(.reports-page), .reports-page {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body:has(.reports-page) > :not(:has(.reports-page)):not(.reports-page),
+  body *:has(.reports-page) > :not(:has(.reports-page)):not(.reports-page),
+  .reports-controls .report-print, .reports-controls [aria-pressed="false"] { display: none !important; }
+  .reports-page table { width: 100%; font-size: 9pt; }
+  .reports-page tr, .reports-page svg { break-inside: avoid; }
+  .reports-page thead { display: table-header-group; }
+  .reports-page * { color: black !important; text-shadow: none; box-shadow: none; }
+}
