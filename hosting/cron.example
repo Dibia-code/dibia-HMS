@@ -1,0 +1,4 @@
+# On the Nigerian primary, UTC. Load non-secret paths and the recipient fingerprint from a protected site file.
+15 1 * * * . /etc/dibia/primary.conf && /opt/dibia/hosting/snapshot.sh
+# On the separate Nigerian restore host, UTC.
+30 3 1 * * . /etc/dibia/recovery.conf && /opt/dibia/hosting/restore-test.sh
