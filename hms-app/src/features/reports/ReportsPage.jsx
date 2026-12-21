@@ -114,6 +114,7 @@ export default function ReportsPage() {
   return (
     <div className="reports-page">
       <div className="reports-controls">
+        <button type="button" className="filter-chip report-print" onClick={()=>window.print()}>Print A4</button>
         <div className="filter-chips" role="group" aria-label="Report view">
           {reportViews.map(([key, label]) => (
             <button key={key} type="button" className={`filter-chip ${view === key ? 'active' : ''}`}

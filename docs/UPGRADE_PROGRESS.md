@@ -169,3 +169,6 @@ The owner authorised a disposable debug certificate for training only and contin
 
 ### Stage 5 · 20 · Compact training builds
 Separate arm64-v8a and armeabi-v7a Android APKs with R8, resource shrinking and compressed bundle. CI verifies package ID, certificate and ABI before collecting byte counts. The 25 MB target concerns each installed download. Startup on a 3 GB phone and network usage over eight hours require hardware measurement. No image uploads or background polling enabled.
+
+### Stage 5 · 21 · Desktop
+Existing standalone PWA, USB receipt and scanner code and specimen print control retained. Added scoped A4 landscape report printing and docs/TRAINING_GUIDE.md. 83 web tests passed and the PWA generated its worker. Physical printers, scanner, 4 GB Windows target, shared-device locking, revocation and offline workflow remain unverified. No Tauri added.
