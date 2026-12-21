@@ -210,6 +210,19 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
           if (action==='create' ? !!original : !original || original.deleted) return deny()
           if(original?.branchId && !admin && original.branchId!==actor.branchId) return deny()
           if(entity==='patients'){
+            if(original?.importSource!==payload.importSource || !isDeepStrictEqual(original?.legacy,payload.legacy)){
+              if(!can('settings.manage') || (original && original.importSource!==payload.importSource)) return deny()
+              if(payload.legacy!==undefined && !Array.isArray(payload.legacy)) return deny()
+              const ids=[...(payload.legacy||[]).map(row=>row?.sourceId)]
+              if(payload.importSource!==undefined) ids.push(payload.importSource)
+              if(ids.length>100 || new Set(ids).size!==ids.length || ids.some(id=>typeof id!=='string' || !/^[a-zA-Z0-9_-]{1,60}$/.test(id))) return deny()
+              await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[tenantId+':legacy-import'])
+              const clash=await client.query(`select 1 from public.patients where hospital_id=$1 and id<>$2
+                and (attributes->>'importSource'=any($3::text[]) or exists (
+                  select 1 from jsonb_array_elements(attributes->'legacy') as link
+                  where link->>'sourceId'=any($3::text[]))) limit 1`,[tenantId,recordId,ids])
+              if(clash.rowCount) return deny()
+            }
             if(action==='create') payload.revision=0
             else if(patientConflict(original,payload)) return {rejected:{code:'patient_conflict',message:'Review conflicting patient edits.',current:original,retryable:false}}
           }

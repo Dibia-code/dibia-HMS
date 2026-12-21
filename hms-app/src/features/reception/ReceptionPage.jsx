@@ -1,3 +1,4 @@
+import LegacyImport from './LegacyImport'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -445,6 +446,7 @@ export default function ReceptionPage() {
         </Modal>
       )}
       <Card className="mb-3">
+        <LegacyImport patients={patients}/>
         <CardHead title="Returning patient" />
         <div className="search-box">
           <Icon name="search" />

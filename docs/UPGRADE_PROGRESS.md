@@ -180,3 +180,6 @@ Added hosting scripts and docs/HOSTING.md. Compose configuration parsed against 
 
 ### Stage 6 · 22b · Nearby delivery prototype
 Shared docs/LOCAL_SYNC.md before implementation. Three simulated endpoints used JOSE for signed and encrypted fixture messages. The rehearsal checked tampering, relaying without reading, duplicates, wrong facility, expired or revoked peers and competing drafts. Node test passed. This is a protocol experiment only. No real transport, durable peer directory or native build. Hardware tests with two Android phones and one iPhone still required. No provider account, Firebase or external message used.
+
+### Stage 7 · 23 · Legacy demographic import
+No spreadsheet import path found on main. Reused duplicate matching and added birth date and phone matching. Administrators can paste six tab-separated columns, review rejected rows, create marked records or link and undo associations. No clinical text imported, no automatic merging, no changes to existing clinical fields. 85 web and 72 backend tests, PWA build and disposable PostgreSQL rehearsal passed including permission, duplicate, link and undo checks. Browser walkthrough remains pending.
