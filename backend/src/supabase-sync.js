@@ -1,3 +1,5 @@
+import {checkBooking} from './shared/appointment.js'
+import {hospitalConfig} from './hospital.js'
 import {patientConflict,canDispense} from './reconcile.js'
 import {clinicalWriteAllowed} from './clinical-write.js'
 import {isDeepStrictEqual} from 'node:util'
@@ -203,6 +205,24 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
           const duplicate=await client.query("select 1 from public.payments where hospital_id=$1 and upper(trim(attributes->>'receiptNo'))=$2 and id<>$3",[tenantId,number,recordId])
           if(!number || duplicate.rowCount) return {rejected:{code:'receipt_conflict',message:'Receipt number already used or invalid.',retryable:false}}
         }
+        if(entity==='appointments'){
+          const reject=()=>({rejected:{code:'appointment_conflict',message:'Check booking, assignment or availability.',retryable:false}})
+          if(action==='delete'||!can('queue.manage'))return reject()
+          await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[tenantId+':appointments'])
+          const old=await getDomainRecord(tenantId,entity,recordId,client)
+          if((action==='create')===!!old)return reject()
+          const patient=await getDomainRecord(tenantId,'patients',payload.patientId,client)
+          const clinician=await client.query("select 1 from public.staff s join public.staff_roles r on r.staff_id=s.id and r.hospital_id=s.hospital_id where s.hospital_id=$1 and s.id=$2 and r.role='doctor' and s.active and not s.is_deleted and (s.branch_id is null or s.branch_id=$3)",[tenantId,payload.clinicianId,payload.branchId])
+          if(!patient||patient.deleted||(patient.branchId&&patient.branchId!==payload.branchId)||!clinician.rowCount)return reject()
+          const clinic=hospitalConfig(settingsResult.rows[0]?.value||{}).departments.find(d=>d.id===payload.departmentId)
+          if(!clinic||clinic.doctorIds?.length&&!clinic.doctorIds.includes(payload.clinicianId))return reject()
+          if(payload.status==='arrived'){
+            const visit=await getDomainRecord(tenantId,'visits',payload.visitId,client)
+            if(!visit || visit.patientId!==payload.patientId || visit.appointmentId!==recordId)return reject()
+          }
+          const slots=await client.query("select attributes,id,scheduled_at as \"scheduledAt\",patient_id as \"patientId\",clinician_id as \"clinicianId\",status from public.appointments where hospital_id=$1 and not is_deleted and status in ('scheduled','arrived')",[tenantId])
+          try{checkBooking(old,payload,clinic.booking||{},slots.rows.map(r=>({...r.attributes,...r})))}catch{return reject()}
+        }
         if (['patients','visits'].includes(entity)) {
           const deny=()=>({rejected:{code:'forbidden',message:'Record unavailable or assignment changed',retryable:false}})
           await client.query('select pg_advisory_xact_lock(hashtextextended($1,0))',[`${tenantId}:${entity}:${recordId}`])
@@ -396,7 +416,7 @@ export async function applySupabaseSync({ tenantId, actorId, ops, allowedEntitie
             for (const role of assigned) await client.query('insert into public.profile_roles (id,user_id,hospital_id,role) values ($1,$2,$3,$4) on conflict (user_id,hospital_id,role) do nothing', [`${staff.rows[0].auth_user_id}:${tenantId}:${role}`,staff.rows[0].auth_user_id,tenantId,role])
           }
         }
-        if (['diagnostic_services','diagnostic_orders','surgeries','patients','visits','prescriptions','dispensings','payments','hmo_claims'].includes(entity)) {
+        if (['appointments','diagnostic_services','diagnostic_orders','surgeries','patients','visits','prescriptions','dispensings','payments','hmo_claims'].includes(entity)) {
           await client.query('insert into public.audit_logs(id,hospital_id,actor_id,action,entity,record_id,metadata) values(gen_random_uuid()::text,$1,$2,$3,$4,$5,$6::jsonb)',
             [tenantId,actorId,entity+'.'+action,entity,recordId,JSON.stringify({patientId:entity==='patients'?recordId:payload.patientId})])
         }

@@ -138,6 +138,16 @@ export default function BillingSettings() {
               </div>
               <details className="billing-department-details">
                 <summary>Units and doctor fees for {d.name || 'new department'}</summary>
+                <fieldset disabled={!canManage}>
+                  <legend>Appointment days · Lagos</legend>
+                  {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,day)=>{
+                    const days=d.booking?.days??[1,2,3,4,5]
+                    return <label key={label}><input type="checkbox" checked={days.includes(day)}
+                      onChange={e=>updateDepartment(d.id,{booking:{limit:d.booking?.limit??20,days:e.target.checked?[...days,day]:days.filter(x=>x!==day)}})}/>{label} </label>
+                  })}
+                  <label>Daily limit per doctor <input type="number" min="0" max="500" value={d.booking?.limit??20}
+                    onChange={e=>updateDepartment(d.id,{booking:{days:d.booking?.days??[1,2,3,4,5],limit:Number(e.target.value)}})}/></label>
+                </fieldset>
                 <DoctorRoster destination={d} doctors={doctors} canManage={canManage}
                   onChange={(doctorIds) => updateDepartment(d.id, { doctorIds })} />
                 <section className="stack-gap">

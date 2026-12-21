@@ -1214,7 +1214,7 @@ export class LocalRepository {
     return record
   }
 
-  async registerPatient({ patient, visit, actorId }) {
+  async registerPatient({ patient, visit, actorId, appointment }) {
     const now = new Date().toISOString()
     const isNew = !patient.id
     const p = isNew
@@ -1246,7 +1246,9 @@ export class LocalRepository {
     }
     const changes = []
     if (isNew) changes.push({ entity: 'patients', op: 'create', record: p })
+    if(appointment)v.appointmentId=appointment.id
     changes.push({ entity: 'visits', op: 'create', record: v })
+    if(appointment)changes.push({entity:'appointments',op:'update',record:{...appointment,status:'arrived',revision:appointment.revision+1,visitId:v.id,updatedAt:now}})
     changes.push({
       entity: 'audit_log',
       op: 'create',

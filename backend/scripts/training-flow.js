@@ -76,7 +76,7 @@ try {
     const opId=randomBytes(16).toString('hex')
     const response=await fetch(endpoint+'/sync',{method:'POST',headers:sessions[role].headers,
       body:JSON.stringify({ops:[{opId,recordId:payload.id,entity,op,payload}]})})
-    phase=entity+' '+op+' '+role+' '+response.status
+    phase=entity+' '+op+' '+role+' '+response.status+' rev '+(payload.revision||0)
     assert.equal(response.status,200)
     const result=await response.json()
     if(allowed)assert.deepEqual(result.acked,[opId])
@@ -93,6 +93,13 @@ try {
   await push('facility_admin','patients','update',{...legacy,revision:2,legacy:[]})
   console.log('PASS restricted import, duplicate prevention, link and undo')
   await push('receptionist','patients','create',person)
+  const booking={id:'test-book',branchId,patientId:person.id,clinicianId:'isolated_fixture_v1doctor',departmentId:'dept_gop',status:'scheduled',revision:1,scheduledAt:'2099-01-05T09:00:00.000Z'}
+  await push('receptionist','appointments','create',booking)
+  await push('receptionist','appointments','create',{...booking,id:'test-conflict'},false)
+  const moved={...booking,revision:2,scheduledAt:'2099-01-06T09:00:00.000Z'}
+  await push('receptionist','appointments','update',moved)
+  await push('receptionist','appointments','update',{...moved,revision:3,status:'cancelled'})
+  console.log('PASS book, prevent simultaneous slot, reschedule and cancel')
   const visit={id:'test-visit',patientId:person.id,branchId,route:{department:'General outpatient',doctorId:'isolated_fixture_v1doctor'},status:'waiting'}
   await push('receptionist','visits','create',visit)
   await push('receptionist','visits','update',{...visit,patientId:'isolated_fixture_v12'},false)

@@ -1,3 +1,4 @@
+import {checkBooking,reminder} from '../../../../backend/src/shared/appointment.js'
 import LegacyImport from './LegacyImport'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -180,11 +181,15 @@ export default function ReceptionPage() {
 
   const [query, setQuery] = useState('')
   const [selectedPatient, setSelectedPatient] = useState(null)
+  const [arrival,setArrival]=useState(null)
+  const [when,setWhen]=useState('')
+  const {data:bookings}=useLiveQuery(()=>repo.list('appointments'),[repo])
   const [identityConfirmed, setIdentityConfirmed] = useState(false)
   const [emergency, setEmergency] = useState(false)
   const existing = selectedPatient
 
   function setExisting(patient) {
+    setArrival(null)
     setSelectedPatient(patient)
     setIdentityConfirmed(false)
   }
@@ -321,6 +326,23 @@ export default function ReceptionPage() {
     }
   }
 
+  async function book(old,status='scheduled'){
+    if(busy)return
+    setBusy(true)
+    try{
+      const clinic=config.departments.find(d=>d.id===(status==='scheduled'?route.departmentId:old.departmentId))
+      if(!clinic)throw Error('Select a clinic.')
+      const row={...old,branchId:old?.branchId||existing.branchId||user.branchId,patientId:existing.id,
+        revision:(old?.revision||0)+1,status,departmentId:clinic.id,
+        clinicianId:status==='scheduled'?route.doctorId:old.clinicianId,
+        scheduledAt:status==='scheduled'?new Date(when+':00+01:00').toISOString():old.scheduledAt}
+      checkBooking(old,row,clinic.booking||{},bookings||[])
+      if(old)await repo.update('appointments',old.id,row)
+      else await repo.create('appointments',row)
+      setArrival(null)
+      toast.success('Saved locally. Check sync before confirming.')
+    }catch(e){toast.error(e.message)}finally{setBusy(false)}
+  }
   async function openVisit() {
     if (busy || (existing && !identityConfirmed)) return
     if (!existing) {
@@ -382,7 +404,11 @@ export default function ReceptionPage() {
         photo: form.photo,
         ...(candidates.length ? { possibleDuplicateOf: candidates.map((d) => d.id), duplicateReview: 'open' } : {}),
       }
-      const result = await repo.registerPatient({ patient, visit, actorId: user.userId })
+      if(arrival){
+        if(arrival.clinicianId!==route.doctorId||arrival.departmentId!==route.departmentId)throw Error('Check the appointment route.')
+        checkBooking(arrival,{...arrival,revision:arrival.revision+1,status:'arrived',visitId:'pending'}, {},[])
+      }
+      const result = await repo.registerPatient({ patient, visit, actorId: user.userId,appointment:arrival })
       toast.success(direct ? `${result.patient.fullName} sent to the ${direct === 'lab' ? 'lab' : 'pharmacy'}` : `Visit opened for ${result.patient.fullName}`)
       setDone(result)
       setRegistering(false)
@@ -522,6 +548,21 @@ export default function ReceptionPage() {
           </Card>
           <IdentityCheck key={existing.id} patient={existing} confirmed={identityConfirmed} onConfirm={setIdentityConfirmed} />
           {confirmBlock}
+          {identityConfirmed && <Card>
+            <CardHead title="Appointments · Lagos time"/>
+            <p>Use the clinic and doctor selected above. Choose a new time to book or move.</p>
+            <input aria-label="Appointment time" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>
+            <Button disabled={busy||!when||!route.doctorId} onClick={()=>book(null)}>Book</Button>
+            {(bookings||[]).filter(b=>b.patientId===existing.id && b.status==='scheduled').map(b=><div key={b.id}>
+              <p>{config.departments.find(d=>d.id===b.departmentId)?.name} · {doctors.find(d=>d.id===b.clinicianId)?.name}</p>
+              <p>SMS preview · {reminder(b)}</p>
+              <Button disabled={busy||!when||!route.doctorId} onClick={()=>book(b)}>Move</Button>
+              <Button disabled={busy} onClick={()=>book(b,'cancelled')}>Cancel booking</Button>
+              <Button disabled={busy||Date.parse(b.scheduledAt)>Date.now()} onClick={()=>book(b,'missed')}>Missed</Button>
+              <Button disabled={busy} onClick={()=>{setArrival(b);setRoute({departmentId:b.departmentId,doctorId:b.clinicianId,unitId:''})}}>Select arrival</Button>
+            </div>)}
+            {arrival && <p>Confirm below to join the queue · {reminder(arrival)}</p>}
+          </Card>}
           <Button variant="primary" size="lg" className={busy ? 'loading' : undefined} disabled={busy || !identityConfirmed} onClick={openVisit}>
             {busy ? '' : 'Confirm and open visit'}
           </Button>
