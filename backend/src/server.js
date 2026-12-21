@@ -230,7 +230,10 @@ function validDepartmentSettings(departments) {
     new Set(items.map((item) => item.id)).size === items.length &&
     new Set(items.map((item) => item.name.trim().toLowerCase())).size === items.length
   return Array.isArray(departments) && departments.length <= 150 && validNames(departments) &&
-    departments.every(({ fee, units, doctorFees }) => validFee(fee) && Array.isArray(units) &&
+    departments.every(({ fee, units, doctorFees, booking }) =>
+      (booking===undefined || (Number.isInteger(booking?.limit) && booking.limit>=0 && booking.limit<=500 &&
+       Array.isArray(booking.days) && booking.days.length<=7 && booking.days.every(day=>Number.isInteger(day)&&day>=0&&day<=6))) &&
+      validFee(fee) && Array.isArray(units) &&
       units.length <= 100 && validNames(units) && doctorFees && typeof doctorFees === 'object' &&
       !Array.isArray(doctorFees) && Object.entries(doctorFees).every(([id, fee]) => validText(id) && validFee(fee)))
 }

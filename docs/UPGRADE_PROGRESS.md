@@ -183,3 +183,9 @@ Shared docs/LOCAL_SYNC.md before implementation. Three simulated endpoints used 
 
 ### Stage 7 · 23 · Legacy demographic import
 No spreadsheet import path found on main. Reused duplicate matching and added birth date and phone matching. Administrators can paste six tab-separated columns, review rejected rows, create marked records or link and undo associations. No clinical text imported, no automatic merging, no changes to existing clinical fields. 85 web and 72 backend tests, PWA build and disposable PostgreSQL rehearsal passed including permission, duplicate, link and undo checks. Browser walkthrough remains pending.
+
+### Stage 7 · 24 · Appointments
+Main had a database table and policies but no reception workflow. Added day and doctor limits, booking, moving, cancellation, missed visits and arrival through identity confirmation and the existing visit queue. Defaults are Monday–Friday and 20 per doctor per clinic per day, configurable in department settings. Neutral SMS preview only. No gateway provisioned. 85 web and 73 backend tests, PWA build and isolated booking, duplicate, move and cancellation replay passed. Arrival on two offline devices, clinic configuration walkthrough and delivery remain open.
+
+### Training download
+Run 50743406811 verified two compact signed APKs. ARM64 is 12,490,305 bytes and ARMv7 is 11,026,849 bytes. Download from https://github.com/Dibia-code/dibia-HMS/actions/runs/50743406811/artifacts/17413339668 before 4 January 2027. Follow docs/TRAINING_GUIDE.md. Do not publish. This build contains training sign-in, role menus, local sample vitals and a simulated alert. No native physical-device verification.

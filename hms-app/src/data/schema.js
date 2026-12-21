@@ -5,10 +5,11 @@
 // the router. Bump DB_VERSION and add an upgrade branch in db.js when changing.
 
 export const DB_NAME = 'dibia'
-export const DB_VERSION = 10
+export const DB_VERSION = 11
 
 // name → { keyPath, autoIncrement?, indexes: [{ name, keyPath, unique? }] }
 export const STORES = {
+  appointments:{keyPath:'id',indexes:[{name:'by_hospital',keyPath:'hospitalId'}]},
   // The tenants themselves. Slug is the /:hospitalSlug in the URL.
   hospitals: {
     keyPath: 'id',
