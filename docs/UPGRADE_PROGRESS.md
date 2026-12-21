@@ -254,3 +254,6 @@ Review sheet in docs/department-review/34-rota.md. Interactive fictional choices
 
 ### 35 · Equipment and supplies exercise
 Review sheet in docs/department-review/35-equipment.md. Interactive fictional choices and role handovers only. ℹ pass 97 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### 36 · Incidents and complaints exercise
+Review sheet in docs/department-review/36-incidents.md. Interactive fictional choices and role handovers only. ℹ pass 98 in web tests. Outstanding — departmental review, production implementation and real-device verification.
