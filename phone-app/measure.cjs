@@ -1,7 +1,7 @@
 const {statSync,appendFileSync}=require('node:fs')
 const rows=process.argv.slice(2)
-if(rows.length!==2)throw Error('Expected two APKs')
-for(const abi of ['arm64-v8a','armeabi-v7a']){
+if(rows.length!==3)throw Error('Expected three APKs')
+for(const abi of ['arm64-v8a','armeabi-v7a','universal']){
  const file=rows.find(name=>name.endsWith('-'+abi+'.apk'))
  if(!file) throw Error('Missing processor build')
  const size=statSync(file).size

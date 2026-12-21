@@ -1,4 +1,5 @@
 import {allowScreenCaptureAsync,preventScreenCaptureAsync} from 'expo-screen-capture'
+import Directory from './DirectoryScreen'
 import TrainingVitals from './TrainingVitals'
 import {signIn} from './staging'
 import StaffAlerts from './StaffAlerts'
@@ -11,6 +12,7 @@ const roles = [
   ['receptionist','Reception'], ['general_manager','Manager'],
 ]
 export default function App(){
+  const [directory,showDirectory]=useState(true)
   const [role, selectRole] = useState('nurse')
   const tasks = phoneTasks({roles:[role]})
   const [password,setPassword]=useState('')
@@ -60,6 +62,7 @@ export default function App(){
     } catch {if(current===generation.current)setMessage('Cannot sign in. Check staging availability and your training password.')}
     finally {if(current===generation.current)setBusy(false)}
   }
+  if(directory)return <Directory onStaff={()=>showDirectory(false)}/>
   if(help)return <ScrollView style={s.canvas} contentContainerStyle={[s.page,{paddingTop:64}]}>
     <Text style={s.brand}>DIBIA / TRAINING</Text>
     <Text style={s.title}>Getting started</Text>
@@ -71,6 +74,7 @@ export default function App(){
     <Text style={{paddingTop:46,paddingBottom:14,textAlign:'center',fontWeight:'800',color:'white',letterSpacing:2}}>DIBIA  /  TRAINING</Text>
     <ScrollView style={s.canvas} keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     {!active ? <>
+    <Pressable disabled={busy} style={s.tab} onPress={()=>{lock();showDirectory(true)}}><Text style={s.label}>Find care</Text></Pressable>
     <Pressable disabled={busy} style={s.tab} onPress={()=>{lock();setHelp(true)}}><Text style={s.label}>Public help · shareable</Text></Pressable>
     <Text accessibilityRole="header"  style={s.title}>Staging sign-in</Text>
     <Text style={s.info}>Select a sample account. Only use fictional data.</Text>

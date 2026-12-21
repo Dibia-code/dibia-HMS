@@ -1,0 +1,10 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+test('directory combines service, area and type without inventing a price',async()=>{
+ const {findCare}=await import('./directory.ts')
+ assert.equal(findCare('','All').length,4)
+ assert.equal(findCare('  YABA   Ultrasound ','All')[0][5][1][1],15000)
+ assert.equal(findCare('Yaba','Lab').length,0)
+ assert.equal(findCare('emergency','Hospital')[0][5][0][1],null)
+ assert.equal(findCare('malaria','Lab').length,1)
+})

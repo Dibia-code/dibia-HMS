@@ -2,7 +2,7 @@ name: Training APK
 on:
   push:
     # Compact training branch only. No publication.
-    branches: [stage5/20-compact, staff/alert-grades, staff/capture-scope]
+    branches: [stage5/20-compact, staff/alert-grades, staff/capture-scope, mobile/training-directory]
     paths: ['phone-app/**', '.github/workflows/training-apk.yml']
 permissions:
   contents: read
@@ -47,13 +47,17 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
           cd ..
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          for abi in arm64-v8a armeabi-v7a; do
+          for abi in arm64-v8a armeabi-v7a universal; do
             apk="Dibia-TRAINING-$abi.apk"
             cp "android/app/build/outputs/apk/release/app-$abi-release.apk" "$apk"
             "$tools/apksigner" verify --print-certs "$apk"
             "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
             grep -F "package: name='app.dibia.training'" "$RUNNER_TEMP/badging"
-            grep -F "native-code: '$abi'" "$RUNNER_TEMP/badging"
+            if [ "$abi" = universal ]; then
+              grep "^native-code:" "$RUNNER_TEMP/badging" | grep -F arm64-v8a | grep -F armeabi-v7a
+            else
+              grep "^native-code:" "$RUNNER_TEMP/badging" | grep -F "$abi"
+            fi
           done
           node measure.cjs Dibia-TRAINING-*.apk
           sha256sum Dibia-TRAINING-*.apk | tee Dibia-TRAINING.sha256
