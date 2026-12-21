@@ -85,6 +85,7 @@ export default function PatientRecord({ patient, onClose }) {
 
   return (
     <Modal title={patient.fullName} onClose={onClose} labelledBy="record-title" actions={<Button variant="primary" onClick={onClose}>Close</Button>}>
+      {(patient.importSource || patient.legacy?.length>0) && <Pill>Imported record</Pill>}
       {conflict && can(PERM.PATIENTS_MANAGE) && <section role="alert">
         <h3>Review conflicting edits</h3>
         <p>Both drafts stay on this device. Allergy entries from both versions will be retained. Review them in clerking.</p>

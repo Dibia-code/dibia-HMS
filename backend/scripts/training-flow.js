@@ -85,6 +85,13 @@ try {
   }
   const branchId=sessions.receptionist.user.branchId
   const person={id:'test-registration',branchId,firstName:'Training',lastName:'Visitor',dibiaId:'TRAIN-001'}
+  const legacy={...person,id:'fixture-old',dibiaId:'TRAIN-OLD',importSource:'OLD1'}
+  await push('receptionist','patients','create',legacy,false)
+  await push('facility_admin','patients','create',legacy)
+  await push('facility_admin','patients','create',{...legacy,id:'second-old',dibiaId:'TRAIN-TWO'},false)
+  await push('facility_admin','patients','update',{...legacy,revision:1,legacy:[{sourceId:'OLD2'}]})
+  await push('facility_admin','patients','update',{...legacy,revision:2,legacy:[]})
+  console.log('PASS restricted import, duplicate prevention, link and undo')
   await push('receptionist','patients','create',person)
   const visit={id:'test-visit',patientId:person.id,branchId,route:{department:'General outpatient',doctorId:'isolated_fixture_v1doctor'},status:'waiting'}
   await push('receptionist','visits','create',visit)
