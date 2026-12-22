@@ -299,3 +299,6 @@ Manual measurements, no connected telemetry. ℹ pass 13 across the current depa
 
 ### 36 · Restrict complaint investigations and record corrective actions
 Manager intake and independent findings, no external messages. ℹ pass 14 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 37 · Separate eye, dental, dialysis and cancer observations from treatment authorisation
+Drafts and independent review only, no treatment orders. ℹ pass 15 across the current department test suite. Local use only until hosted deployment and verification.
