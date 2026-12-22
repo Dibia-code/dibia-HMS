@@ -296,3 +296,6 @@ Day shifts only. Coverage qualification is attested. No payroll. ℹ pass 12 acr
 
 ### 35 · Track equipment repair, oxygen reserve and controlled supply release
 Manual measurements, no connected telemetry. ℹ pass 13 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 36 · Restrict complaint investigations and record corrective actions
+Manager intake and independent findings, no external messages. ℹ pass 14 across the current department test suite. Local use only until hosted deployment and verification.

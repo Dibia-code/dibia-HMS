@@ -17,3 +17,5 @@ import d34 from './d34.js'
 catalog[34] = d34
 import d35 from './d35.js'
 catalog[35] = d35
+import d36 from './d36.js'
+catalog[36] = d36
