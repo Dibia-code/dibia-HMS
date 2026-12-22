@@ -231,6 +231,17 @@ function Workspace({ id, user, remote }) {
                   {mod.summary && record.status !== 'released' && (
                     <p>{mod.summary(record.data, Date.now())}</p>
                   )}
+                  {id === 29 && record.status === 'signed' && (
+                    <>
+                      <p>
+                        {record.history[0].action} · Clinical summary only · Not
+                        a statutory certificate
+                      </p>
+                      <button onClick={() => window.print()}>
+                        Print signed summary
+                      </button>
+                    </>
+                  )}
                   <dl>
                     {Object.entries(record.data).map(([k, v]) => (
                       <div key={k}>
