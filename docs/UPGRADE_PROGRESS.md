@@ -290,3 +290,6 @@ Manual external evidence, tariff and remittance capture. No NHIA provider connec
 
 ### 33 · Track monthly NHMIS entries and urgent surveillance separately
 Manual indicator capture and corrections. Official current mappings and DHIS2 submission not verified. ℹ pass 11 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 34 · Schedule staff, approve leave cover and record attendance
+Day shifts only. Coverage qualification is attested. No payroll. ℹ pass 12 across the current department test suite. Local use only until hosted deployment and verification.
