@@ -266,3 +266,6 @@ Review sheet in docs/department-review/38-support.md. Interactive fictional choi
 
 ### 39 · Facility data export exercise
 Review sheet in docs/department-review/39-export.md. Interactive fictional choices and role handovers only. ℹ pass 101 in web tests. Outstanding — departmental review, production implementation and real-device verification.
+
+### lock · Gate department records by branch and clinical approval with transactional audit
+Separate authenticated endpoints and private SQL tables. Training uses a server-only flag and an unreviewed banner. Local disposable PostgreSQL confirmed lock, audit, revocation and isolation. Migration not applied to hosted databases. ℹ pass 3 across the current department test suite. Local use only until hosted deployment and verification.

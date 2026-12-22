@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, Link, useParams } from 'react-router-dom'
 import { useState } from 'react'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -22,6 +22,7 @@ function PageHead() {
 }
 
 export function AppShell() {
+  const { hospitalSlug } = useParams()
   const [navOpen, setNavOpen] = useState(false)
   return (
     <PageHeaderProvider>
@@ -30,6 +31,7 @@ export function AppShell() {
         <div className="main">
           <Topbar onMenu={() => setNavOpen((open) => !open)} menuOpen={navOpen} />
           <SyncBanner />
+          <Link style={{padding:"8px 20px",alignSelf:"flex-start"}} to={`/${hospitalSlug}/departments`}>Department workspaces</Link>
           <main className="content">
             <PageHead />
             <Outlet />
