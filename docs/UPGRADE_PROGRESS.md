@@ -281,3 +281,6 @@ Clinical summaries are printable. Statutory formats require local approval and a
 
 ### 30 · Schedule imaging, check safety and require critical acknowledgement
 Private reference only. No diagnostic image analysis, archive upload or external alerting. Link to order entered manually. ℹ pass 8 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 31 · Record shift observations and cumulative fluid balance
+Chart history retained. No validated neonatal or maternity scoring. ℹ pass 9 across the current department test suite. Local use only until hosted deployment and verification.
