@@ -287,3 +287,6 @@ Chart history retained. No validated neonatal or maternity scoring. ℹ pass 9 a
 
 ### 32 · Check NHIA enrolment and reconcile the claim lifecycle
 Manual external evidence, tariff and remittance capture. No NHIA provider connectivity. ℹ pass 10 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 33 · Track monthly NHMIS entries and urgent surveillance separately
+Manual indicator capture and corrections. Official current mappings and DHIS2 submission not verified. ℹ pass 11 across the current department test suite. Local use only until hosted deployment and verification.
