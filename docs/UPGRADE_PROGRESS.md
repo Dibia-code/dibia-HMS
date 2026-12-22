@@ -308,3 +308,6 @@ Ticket access limited to author and facility admin. Practice uses the existing b
 
 ### 39 · Prepare authorised facility archives with checksums and private attachments
 Version 1 interactive export covers listed hospital tables and two object buckets. 64 MB ceiling. No large archive fallback built. No customer export attempted. ℹ pass 18 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 22 December 2026 · Evidence through PR #64
+205 automated passes, zero skips or failures. Local Chromium opened all 13 department screens at two widths and verified fluid balance persistence. Temporary PostgreSQL ran 16 migrations and a two-hospital export isolation check. See [hospital evidence](HOSPITAL_EVIDENCE.md) for scope and gaps. The hosted rollout remains unverified. PR #1 remains open pending deployment holds.
