@@ -284,3 +284,6 @@ Private reference only. No diagnostic image analysis, archive upload or external
 
 ### 31 · Record shift observations and cumulative fluid balance
 Chart history retained. No validated neonatal or maternity scoring. ℹ pass 9 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 32 · Check NHIA enrolment and reconcile the claim lifecycle
+Manual external evidence, tariff and remittance capture. No NHIA provider connectivity. ℹ pass 10 across the current department test suite. Local use only until hosted deployment and verification.
