@@ -9,3 +9,5 @@ import d30 from './d30.js'
 catalog[30] = d30
 import d31 from './d31.js'
 catalog[31] = d31
+import d32 from './d32.js'
+catalog[32] = d32
