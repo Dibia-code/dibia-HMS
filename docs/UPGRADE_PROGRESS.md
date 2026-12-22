@@ -272,3 +272,6 @@ Separate authenticated endpoints and private SQL tables. Training uses a server-
 
 ### 27 · Track unit custody and independent blood issue checks
 Records coded donor through recipient, with explicit screening and compatibility. No electronic lab interface, physical barcode verification or real transfusion approval. ℹ pass 5 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 28 · Track mortuary holds and witnessed release
+Charges are reconciled against entered receipt and welfare references. Verification with the billing ledger and authorised custody personnel remains outstanding. ℹ pass 6 across the current department test suite. Local use only until hosted deployment and verification.

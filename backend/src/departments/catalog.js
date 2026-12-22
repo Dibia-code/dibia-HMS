@@ -1,3 +1,5 @@
 export const catalog = {}
 import d27 from './d27.js'
 catalog[27] = d27
+import d28 from './d28.js'
+catalog[28] = d28

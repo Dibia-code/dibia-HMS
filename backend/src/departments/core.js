@@ -87,6 +87,8 @@ export function transition(mod, current, req, actor, now, others = []) {
     )
     const value = raw.trim()
     if (Array.isArray(kind)) requireThat(kind.includes(value), 'Invalid ' + key)
+    if (kind === 'time')
+      requireThat(/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value), 'Invalid time')
     if (kind === 'date') requireThat(validDate(value), 'Invalid date')
     if (kind === 'number')
       requireThat(
