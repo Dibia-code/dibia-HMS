@@ -228,6 +228,9 @@ function Workspace({ id, user, remote }) {
                   <h2>
                     {record.ref} · {record.status}
                   </h2>
+                  {mod.summary && record.status !== 'released' && (
+                    <p>{mod.summary(record.data, Date.now())}</p>
+                  )}
                   <dl>
                     {Object.entries(record.data).map(([k, v]) => (
                       <div key={k}>
