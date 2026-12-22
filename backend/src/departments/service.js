@@ -1,3 +1,4 @@
+import { snapshot } from './archive.js'
 import {
   admin,
   clinical,
@@ -90,6 +91,12 @@ export async function departmentRequest(
         ? 'consultant'
         : setting.rows[0]?.value?.doctorPolicy?.levels?.[user]
     }
+    if (id === 39)
+      requireThat(
+        !permDenies.includes('settings.manage') &&
+          !permDenies.includes('reports.view'),
+        'Export denied',
+      )
     const updated = transition(mod, records[index], req, actor, now, records)
     for (const k of ['patient', 'mother', 'baby']) {
       const patient = updated.data[k]
@@ -106,6 +113,8 @@ export async function departmentRequest(
     }
     await store(req.ref, updated.version, updated)
     await audit(req.op, req.ref)
+    if (id === 39 && req.op === 'Download archive')
+      response.archive = await snapshot(db, h)
     if (index < 0) records.push(updated)
     else records[index] = updated
   } else await audit('view', '*')
@@ -127,9 +136,17 @@ export function registerDepartments(
       const body = req.method === 'POST' ? req.body : null
       if (req.method === 'POST')
         requireThat(typeof body?.op === 'string', 'Action required')
-      const result = await transaction((db) =>
-        departmentRequest(db, req.auth, Number(req.params.id), body, training),
-      )
+      const result = await transaction(async (db) => {
+        if (body?.op === 'Download archive')
+          await db.query('set transaction isolation level repeatable read')
+        return departmentRequest(
+          db,
+          req.auth,
+          Number(req.params.id),
+          body,
+          training,
+        )
+      })
       res.json(result)
     } catch (e) {
       if (e.department) return res.status(403).json({ message: e.message })

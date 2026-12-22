@@ -104,6 +104,35 @@ function Workspace({ id, user, remote }) {
         if (!res.ok) throw Error(data.message || 'Access unavailable.')
         value = data
       }
+      if (body?.op === 'Download archive' && id === 39) {
+        const archive = demo
+          ? {
+              fictional: true,
+              scope: 'Browser department records only',
+              records: Object.fromEntries(
+                Object.keys(catalog).map((n) => [
+                  n,
+                  JSON.parse(
+                    localStorage.getItem('dibia.demo.department.v1.' + n) ||
+                      '[]',
+                  ),
+                ]),
+              ),
+            }
+          : value.archive
+        if (!archive) throw Error('No archive returned')
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(archive)], { type: 'application/json' }),
+        )
+        const link = document.createElement('a')
+        link.href = url
+        link.download = demo
+          ? 'Training-departments.json'
+          : 'Hospital-export.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 15000)
+        delete value.archive
+      }
       set(value)
       if (body?.ref) pick(body.ref)
     } catch (e) {
