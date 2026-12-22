@@ -269,3 +269,6 @@ Review sheet in docs/department-review/39-export.md. Interactive fictional choic
 
 ### lock · Gate department records by branch and clinical approval with transactional audit
 Separate authenticated endpoints and private SQL tables. Training uses a server-only flag and an unreviewed banner. Local disposable PostgreSQL confirmed lock, audit, revocation and isolation. Migration not applied to hosted databases. ℹ pass 3 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 27 · Track unit custody and independent blood issue checks
+Records coded donor through recipient, with explicit screening and compatibility. No electronic lab interface, physical barcode verification or real transfusion approval. ℹ pass 5 across the current department test suite. Local use only until hosted deployment and verification.
