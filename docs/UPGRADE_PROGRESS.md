@@ -293,3 +293,6 @@ Manual indicator capture and corrections. Official current mappings and DHIS2 su
 
 ### 34 · Schedule staff, approve leave cover and record attendance
 Day shifts only. Coverage qualification is attested. No payroll. ℹ pass 12 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 35 · Track equipment repair, oxygen reserve and controlled supply release
+Manual measurements, no connected telemetry. ℹ pass 13 across the current department test suite. Local use only until hosted deployment and verification.
