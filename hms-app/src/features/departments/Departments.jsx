@@ -199,6 +199,7 @@ function Workspace({ id, user, remote }) {
             </div>
           )}
           <p>{mod.help}</p>
+          {demo && id === 38 && <a href="/demo/rounds">Open practice</a>}
           <div className="depts-grid">
             <aside>
               <button onClick={() => pick('')}>+ New record</button>

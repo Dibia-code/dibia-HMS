@@ -302,3 +302,6 @@ Manager intake and independent findings, no external messages. ℹ pass 14 acros
 
 ### 37 · Separate eye, dental, dialysis and cancer observations from treatment authorisation
 Drafts and independent review only, no treatment orders. ℹ pass 15 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 38 · Keep support tickets scoped and separate practice from real records
+Ticket access limited to author and facility admin. Practice uses the existing browser sandbox. ℹ pass 16 across the current department test suite. Local use only until hosted deployment and verification.
