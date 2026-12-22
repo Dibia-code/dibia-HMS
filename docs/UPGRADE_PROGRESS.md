@@ -305,3 +305,6 @@ Drafts and independent review only, no treatment orders. ℹ pass 15 across the 
 
 ### 38 · Keep support tickets scoped and separate practice from real records
 Ticket access limited to author and facility admin. Practice uses the existing browser sandbox. ℹ pass 16 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 39 · Prepare authorised facility archives with checksums and private attachments
+Version 1 interactive export covers listed hospital tables and two object buckets. 64 MB ceiling. No large archive fallback built. No customer export attempted. ℹ pass 18 across the current department test suite. Local use only until hosted deployment and verification.

@@ -40,3 +40,9 @@ export async function storePatientFile({ hospitalId, patientId, kind, bytes, typ
   if (link.error || !link.data?.signedUrl) throw new Error('Attachment unavailable')
   return link.data.signedUrl
 }
+
+export async function readExportFile(bucket, name) {
+  const { data, error } = await storageClient().storage.from(bucket).download(name)
+  if (error || !data) throw Error('Archive attachment unavailable')
+  return Buffer.from(await data.arrayBuffer())
+}
