@@ -246,7 +246,11 @@ function Workspace({ id, user, remote }) {
                     {Object.entries(record.data).map(([k, v]) => (
                       <div key={k}>
                         <dt>{words(k)}</dt>
-                        <dd>{String(v)}</dd>
+                        <dd>
+                          {typeof v === 'object'
+                            ? JSON.stringify(v)
+                            : String(v)}
+                        </dd>
                       </div>
                     ))}
                   </dl>
