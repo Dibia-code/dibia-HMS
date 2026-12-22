@@ -106,3 +106,30 @@
     margin-bottom: 12px;
   }
 }
+@media print {
+  body:has(.departments)
+    :is(
+      .sidebar,
+      header,
+      nav,
+      footer,
+      .page-head,
+      .topbar,
+      .depts-grid aside,
+      .departments button,
+      .departments details,
+      .departments label,
+      .main > a
+    ) {
+    display: none !important;
+  }
+  .depts-grid {
+    display: block;
+  }
+  .departments,
+  .depts-grid article {
+    background: white;
+    color: black;
+    overflow: visible;
+  }
+}
