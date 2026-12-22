@@ -13,6 +13,7 @@ const ChangePassword = lazy(() => import('@/pages/ChangePassword'))
 const Register = lazy(() => import('@/pages/Register'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
 const LandingPage = lazy(() => import('@/features/landing/LandingPage'))
+const Departments = lazy(() => import('@/features/departments/Departments'))
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
 const StaffPage = lazy(() => import('@/features/staff/StaffPage'))
 const PosPage = lazy(() => import('@/features/pos/PosPage'))
@@ -85,6 +86,7 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
               { index: true, element: <TenantIndexRedirect /> },
 
               // gate 3 (per route): permission union check
+              { path: 'departments', element: <Departments /> },
               guarded('dashboard', <DashboardPage />, PERM.DASHBOARD_VIEW),
               guarded('reception', <ReceptionPage />, PERM.PATIENTS_MANAGE, 'reception'),
               guarded('queue', <QueuePage />, PERM.QUEUE_VIEW, 'queue'),

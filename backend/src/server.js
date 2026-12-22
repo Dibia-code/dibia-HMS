@@ -1,3 +1,4 @@
+import {registerDepartments} from './departments/service.js'
 import {validPolicy} from './shared/doctor-level.js'
 import {waive} from './waiver.js'
 import { isTrainingUser, trainingPath } from '../staging/isolation.js'
@@ -1030,6 +1031,7 @@ app.patch('/devices/:deviceId', auth, requireRole('facility_admin','ceo_owner','
   res.json({ device })
 }))
 
+registerDepartments(app,auth,asyncRoute,transaction,training)
 registerWardRoutes(app, auth, asyncRoute)
 registerAssistant(app,auth,asyncRoute)
 app.get('/sync/snapshot', auth, asyncRoute(async (req, res) => { let pageState = null; if (req.query.cursor) { try { const cursor = jwt.verify(String(req.query.cursor),JWT_SECRET,{ algorithms:['HS256'],audience:'sync-snapshot' }); if (cursor.tenantId !== req.auth.tenantId || !Number.isSafeInteger(cursor.highWater) || (cursor.after !== null && typeof cursor.after !== 'string')) throw new Error(); pageState = { after: cursor.after, highWater: cursor.highWater } } catch { return apiError(res,'Invalid or expired snapshot cursor. Restart the snapshot.',400) } } const result = await readSupabaseSnapshot({ tenantId:req.auth.tenantId,pageState,pageSize:200,auth:req.auth }); const nextCursor = result.nextState ? jwt.sign({ ...result.nextState,tenantId:req.auth.tenantId,aud:'sync-snapshot' },JWT_SECRET,{ expiresIn:'1h' }) : null; res.json({ records:result.records,nextCursor,deltaCursor:result.deltaCursor }) }))
