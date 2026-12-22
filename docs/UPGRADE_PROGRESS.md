@@ -278,3 +278,6 @@ Charges are reconciled against entered receipt and welfare references. Verificat
 
 ### 29 · Link birth records and sign discharge, referral and death summaries
 Clinical summaries are printable. Statutory formats require local approval and are not issued. ℹ pass 7 across the current department test suite. Local use only until hosted deployment and verification.
+
+### 30 · Schedule imaging, check safety and require critical acknowledgement
+Private reference only. No diagnostic image analysis, archive upload or external alerting. Link to order entered manually. ℹ pass 8 across the current department test suite. Local use only until hosted deployment and verification.
