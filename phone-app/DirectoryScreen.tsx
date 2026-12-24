@@ -1,11 +1,16 @@
-import {useState} from 'react'
-import {ScrollView,View,Text,Pressable,TextInput,StyleSheet} from 'react-native'
+import {useEffect,useState} from 'react'
+import {BackHandler,ScrollView,View,Text,Pressable,TextInput,StyleSheet} from 'react-native'
 import {findCare,facilities} from './directory'
 
 export default function Directory({onStaff}:{onStaff:()=>void}){
  const [query,search]=useState('')
  const [type,filter]=useState('All')
  const [profile,open]=useState<typeof facilities[number]>()
+ useEffect(()=>{
+   if(!profile)return
+   const sub=BackHandler.addEventListener('hardwareBackPress',()=>{open(undefined);return true})
+   return ()=>sub.remove()
+ },[profile])
  const rows=findCare(query,type)
  return <ScrollView key={profile?.[1]??'search'} keyboardShouldPersistTaps="handled" style={s.canvas}>
   <View style={s.header}>
