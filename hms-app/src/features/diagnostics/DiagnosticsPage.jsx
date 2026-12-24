@@ -1,3 +1,5 @@
+import { patientMatches } from '@/lib/intake'
+import StaffName from '@/components/StaffName'
 import CriticalAlert from './CriticalAlert'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -175,7 +177,7 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
             </Field>
             {external && <>
               <Field label="Referring doctor" htmlFor="lab-ref-doc" hint="Leave blank for self-referred">
-                <Input id="lab-ref-doc" value={referrer.clinician} onChange={(e) => setReferrer({ ...referrer, clinician: e.target.value })} />
+                <StaffName id="lab-ref-doc" value={referrer.clinician} onChange={(e) => setReferrer({ ...referrer, clinician: e.target.value })} />
               </Field>
               <Field label="Referring facility" htmlFor="lab-ref-fac">
                 <Input id="lab-ref-fac" value={referrer.facility} onChange={(e) => setReferrer({ ...referrer, facility: e.target.value })} />
@@ -452,13 +454,13 @@ function WalkInIntake({ patients, visits, onReady }) {
   const { user } = useAuth()
   const [mode, setMode] = useState('new')
   const [find, setFind] = useState('')
-  const [form, setForm] = useState({ fullName: '', sex: '', dob: '', age: '', phone: '', clinician: '', facility: '' })
+  const [form, setForm] = useState({ firstName: '', otherNames: '', surname: '', sex: '', dob: '', age: '', phone: '', clinician: '', facility: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const term = find.trim().toLowerCase()
-  const matches = term.length < 2 ? [] : (patients || []).filter((p) =>
-    [p.fullName, p.dibiaId, p.phone].join(' ').toLowerCase().includes(term)).slice(0, 6)
+  const matches = patientMatches(patients, find)
+  const similar = patientMatches(patients, [form.firstName, form.surname].join(' '))
 
   async function register(patient) {
     setBusy(true)
@@ -496,17 +498,23 @@ function WalkInIntake({ patients, visits, onReady }) {
       </div>
     </> : <form onSubmit={(e) => { e.preventDefault(); register(null) }}>
       <FormGrid>
-        <Field label="Full name" htmlFor="wi-name" required span2><Input id="wi-name" value={form.fullName} onChange={set('fullName')} autoComplete="off" /></Field>
+        <Field label="First name" htmlFor="wi-first" required><Input id="wi-first" value={form.firstName} onChange={set('firstName')} /></Field>
+        <Field label="Surname" htmlFor="wi-surname" required><Input id="wi-surname" value={form.surname} onChange={set('surname')} /></Field>
+        <Field label="Other names (optional)" htmlFor="wi-other"><Input id="wi-other" value={form.otherNames} onChange={set('otherNames')} /></Field>
+        {similar.length > 0 && <div className="lab-matches">
+          <strong>Already registered? Check the ID before selecting.</strong>
+          {similar.map(p => <button type="button" key={p.id} disabled={busy} onClick={() => register(p)}>{p.fullName} · {p.dibiaId} · {p.dob || p.phone}</button>)}
+        </div>}
         <Field label="Sex" htmlFor="wi-sex" required hint="Reference ranges depend on it">
           <Select id="wi-sex" value={form.sex} onChange={set('sex')}><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></Select>
         </Field>
         <Field label="Phone" htmlFor="wi-phone"><Input id="wi-phone" type="tel" value={form.phone} onChange={set('phone')} /></Field>
         <Field label="Date of birth" htmlFor="wi-dob"><Input id="wi-dob" type="date" value={form.dob} onChange={set('dob')} /></Field>
         <Field label="Or age (years)" htmlFor="wi-age"><Input id="wi-age" inputMode="numeric" value={form.age} onChange={set('age')} disabled={Boolean(form.dob)} /></Field>
-        <Field label="Referring doctor" htmlFor="wi-doc" hint="Blank if self-referred"><Input id="wi-doc" value={form.clinician} onChange={set('clinician')} /></Field>
+        <Field label="Referring doctor" htmlFor="wi-doc" hint="Blank if self-referred"><StaffName id="wi-doc" value={form.clinician} onChange={set('clinician')} /></Field>
         <Field label="Referring facility" htmlFor="wi-fac"><Input id="wi-fac" value={form.facility} onChange={set('facility')} /></Field>
       </FormGrid>
-      <div className="diagnostic-actions"><Button type="submit" variant="primary" disabled={busy}>Continue to tests</Button></div>
+      <div className="diagnostic-actions"><Button type="submit" variant="primary" disabled={busy}>Choose tests →</Button></div>
     </form>}
     {error && <p role="alert" className="lab-error">{error}</p>}
   </div>

@@ -1,3 +1,4 @@
+import StaffName from "@/components/StaffName"
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -107,7 +108,7 @@ function NewPrescription({ onClose, onCreated, walkIn = false, presetPatient = n
       )}
 
       <div className="mt-2">
-        <Field label="Prescriber" htmlFor="rx-doc" hint="Choose a registered doctor or enter an outside prescriber's name"><Select id="rx-doc" value={prescriber} onChange={(e) => setPrescriber(e.target.value)}><option value="">Choose doctor…</option>{doctors.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}<option value="__other">Other / outside doctor</option></Select>{prescriber === '__other' && <Input className="mt-1" aria-label="Outside prescriber name" value={customPrescriber} onChange={(e) => setCustomPrescriber(e.target.value)} placeholder="Enter doctor's name" />}</Field>
+        <Field label="Prescriber" htmlFor="rx-doc" hint="Choose a registered doctor or enter an outside prescriber's name"><Select id="rx-doc" value={prescriber} onChange={(e) => setPrescriber(e.target.value)}><option value="">Choose doctor…</option>{doctors.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}<option value="__other">Other / outside doctor</option></Select>{prescriber === '__other' && <StaffName className="mt-1" aria-label="Outside prescriber name" value={customPrescriber} onChange={(e) => setCustomPrescriber(e.target.value)} placeholder="Enter doctor's name" />}</Field>
       </div>
       <div className="section-label">Drugs</div>
       <datalist id="drug-names">{(products || []).filter((p) => !p.archived).map((p) => <option key={p.id} value={p.name} />)}</datalist>

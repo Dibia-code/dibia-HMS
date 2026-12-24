@@ -68,3 +68,6 @@ Every patient screen ends with **what to do next**, in plain words, so the patie
 - Permit individual revocation after warning how care may be affected. Show confirmation, a contact route and any subsequent staff request for reinstatement. No per-session approval prompt. Sensitive-result approvals belong to the doctor and facility administrator.
 - For each scheduled medicine dose provide **Taken** and **Not taken** buttons. Record scheduled and actual response times, allow correction with history and distinguish unanswered from not taken. Deduplicate retries. These are patient reports and cannot sign a staff drug round.
 - Patient notifications and these buttons belong only to the patient app. No patient-facing implementation in the staff project.
+
+### Claiming a walk-in registration
+Use the same Dibia ID across reception and laboratory encounters. Let the patient claim the record in the app after identity verification. Handle shared family phones and missing numbers through assisted verification. Never use a name, number or Dibia ID alone as proof of identity. No automatic password creation at intake.

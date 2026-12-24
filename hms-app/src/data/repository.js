@@ -1,3 +1,4 @@
+import { patientNames } from '@/lib/intake'
 import { enforceAllergies } from '@/lib/interactions'
 import { canReadRecord } from '../../../backend/src/policy.js'
 import { advanceDiagnostic, diagnosticServices } from '@/lib/diagnostics'
@@ -1400,13 +1401,14 @@ export class LocalRepository {
     if (!actor.roles.some((role) => ['facility_admin', 'laboratory_technician', 'receptionist'].includes(role))) {
       throw new Error('Laboratory intake permission required.')
     }
-    const fullName = patient.fullName?.trim()
+    const names = patient.id ? patient : patientNames(patient)
+    const fullName = names.fullName?.trim()
     if (!fullName || fullName.length < 3) throw new Error("Enter the patient's full name.")
     if (!['male', 'female'].includes(patient.sex)) throw new Error("Select the patient's sex. Reference ranges depend on it.")
     if (!patient.id && !patient.dob && !patient.age) throw new Error('Enter a date of birth or an age in years.')
     const source = referrer.facility?.trim() || referrer.clinician?.trim() ? 'external' : 'walk-in'
     const base = patient.id ? patient : {
-      fullName, sex: patient.sex, phone: patient.phone?.trim() || '',
+      ...names, sex: patient.sex, phone: patient.phone?.trim() || '',
       dob: patient.dob || '', ageAtRegistration: patient.dob ? null : Number(patient.age) || null,
       lightRecord: true, registeredAt: 'laboratory',
     }

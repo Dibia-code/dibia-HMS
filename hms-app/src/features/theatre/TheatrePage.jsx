@@ -1,3 +1,4 @@
+import StaffName from '@/components/StaffName'
 import { useMemo, useState } from 'react'
 import { ScribeButton } from '@/features/clinical-assist/VoiceScribe'
 import NoteField from '@/features/clinical-assist/NoteField'
@@ -91,7 +92,7 @@ function BookingModal({ onClose, onBooked }) {
         <Field label="Theatre" htmlFor="th-room"><Select id="th-room" value={form.theatre} onChange={set('theatre')}><option>Theatre 1</option><option>Theatre 2</option><option>Minor theatre</option><option>Labour ward theatre</option></Select></Field>
         <Field label="Surgeon" htmlFor="th-surg"><Select id="th-surg" value={form.surgeonId} onChange={set('surgeonId')}><option value="">Choose surgeon…</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></Field>
         <Field label="Assistant" htmlFor="th-asst"><Input id="th-asst" value={form.assistant} onChange={set('assistant')} /></Field>
-        <Field label="Anaesthetist" htmlFor="th-anae"><Input id="th-anae" value={form.anaesthetist} onChange={set('anaesthetist')} /></Field>
+        <Field label="Anaesthetist" htmlFor="th-anae"><StaffName id="th-anae" value={form.anaesthetist} onChange={set('anaesthetist')} /></Field>
         <Field label="Anaesthesia" htmlFor="th-type"><Select id="th-type" value={form.anaesthesia} onChange={set('anaesthesia')}>{ANAESTHESIA.map((a) => <option key={a}>{a}</option>)}</Select></Field>
         <Field label="Notes for the theatre team" htmlFor="th-notes" span2><Textarea id="th-notes" rows={2} value={form.notes} onChange={set('notes')} placeholder="Special equipment, blood to cross-match, implants…" /></Field>
       </FormGrid>
