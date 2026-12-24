@@ -4,7 +4,7 @@ import TrainingVitals from './TrainingVitals'
 import {signIn} from './staging'
 import StaffAlerts from './StaffAlerts'
 import {useEffect,useRef,useState} from 'react'
-import {AppState,TextInput,Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
+import {BackHandler,AppState,TextInput,Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
 import {phoneTasks} from '@dibia/shared'
 
 const roles = [
@@ -62,6 +62,16 @@ export default function App(){
     } catch {if(current===generation.current)setMessage('Cannot sign in. Check staging availability and your training password.')}
     finally {if(current===generation.current)setBusy(false)}
   }
+  useEffect(()=>{
+    if(directory)return
+    const sub=BackHandler.addEventListener('hardwareBackPress',()=>{
+      if(busy)return true
+      if(help){if(ready)void closeHelp();return true}
+      if(active){lock();return true}
+      lock();showDirectory(true);return true
+    })
+    return ()=>sub.remove()
+  },[directory,busy,help,ready,active])
   if(directory)return <Directory onStaff={()=>showDirectory(false)}/>
   if(help)return <ScrollView style={s.canvas} contentContainerStyle={[s.page,{paddingTop:64}]}>
     <Text style={s.brand}>DIBIA / TRAINING</Text>
@@ -74,7 +84,7 @@ export default function App(){
     <Text style={{paddingTop:46,paddingBottom:14,textAlign:'center',fontWeight:'800',color:'white',letterSpacing:2}}>DIBIA  /  TRAINING</Text>
     <ScrollView style={s.canvas} keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
     {!active ? <>
-    <Pressable disabled={busy} style={s.tab} onPress={()=>{lock();showDirectory(true)}}><Text style={s.label}>Find care</Text></Pressable>
+    <Pressable disabled={busy} style={s.tab} onPress={()=>{lock();showDirectory(true)}}><Text style={s.label}>← Back to Find care</Text></Pressable>
     <Pressable disabled={busy} style={s.tab} onPress={()=>{lock();setHelp(true)}}><Text style={s.label}>Public help · shareable</Text></Pressable>
     <Text accessibilityRole="header"  style={s.title}>Staging sign-in</Text>
     <Text style={s.info}>Select a sample account. Only use fictional data.</Text>
@@ -87,7 +97,7 @@ export default function App(){
     <TextInput placeholder="Training password" accessibilityLabel="Training password" secureTextEntry autoComplete="off" editable={!busy} value={password} onChangeText={setPassword} style={s.row}/>
     <Pressable disabled={busy||!password} style={[s.tab,s.active]} onPress={enter}><Text style={s.selected}>Sign in to staging</Text></Pressable>
     </> : <>
-    <Pressable onPress={lock} style={s.tab}><Text style={s.label}>Sign out</Text></Pressable>
+    <Pressable onPress={lock} style={s.tab}><Text style={s.label}>← Sign out and go back</Text></Pressable>
     <Text style={s.section} accessibilityLiveRegion="polite">{roles.find(r=>r[0]===role)?.[1]} · {tasks.length} tasks</Text>
     {role==='nurse' && <TrainingVitals/>}
     {tasks.map((task,index)=><View style={s.row} key={task}>

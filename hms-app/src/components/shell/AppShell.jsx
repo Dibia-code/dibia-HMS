@@ -1,5 +1,5 @@
-import { Outlet, Link, useParams } from 'react-router-dom'
-import { useState } from 'react'
+import { Outlet, Link, useParams, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { useState, useEffect } from 'react'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { SyncBanner } from './SyncBanner'
@@ -21,6 +21,23 @@ function PageHead() {
   )
 }
 
+function WorkspaceBack({ slug }) {
+  const { key, pathname } = useLocation()
+  const action = useNavigationType()
+  const navigate = useNavigate()
+  const [trail, setTrail] = useState([key])
+  useEffect(() => {
+    setTrail(old => {
+      if (old.at(-1) === key) return old
+      if (action === 'POP') return old.includes(key) ? old.slice(0, old.indexOf(key) + 1) : [key]
+      return [...(action === 'REPLACE' ? old.slice(0, -1) : old), key].slice(-80)
+    })
+  }, [key, action])
+  const home = '/' + slug + '/dashboard'
+  if (trail.length < 2) return pathname === home ? null : <Link to={home}>← Dashboard</Link>
+  return <button type="button" style={{padding:'8px 12px', cursor:'pointer'}} onClick={() => navigate(-1)}>← Back</button>
+}
+
 export function AppShell() {
   const { hospitalSlug } = useParams()
   const [navOpen, setNavOpen] = useState(false)
@@ -31,7 +48,10 @@ export function AppShell() {
         <div className="main">
           <Topbar onMenu={() => setNavOpen((open) => !open)} menuOpen={navOpen} />
           <SyncBanner />
+          <nav aria-label="Workspace" style={{display:'flex',alignItems:'center',paddingLeft:12}}>
+            <WorkspaceBack key={hospitalSlug} slug={hospitalSlug} />
           <Link style={{padding:"8px 20px",alignSelf:"flex-start"}} to={`/${hospitalSlug}/departments`}>Department workspaces</Link>
+          </nav>
           <main className="content">
             <PageHead />
             <Outlet />
