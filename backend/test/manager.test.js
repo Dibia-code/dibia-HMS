@@ -25,3 +25,26 @@ test('operations response retains branches and references and omits patient and 
   assert.equal(data.visits[0].charges[0].unitPrice,500)
   assert.equal(JSON.stringify(data).includes('PRIVATE'),false)
 })
+
+test('manager duties are independent, revocable and constrained by explicit denials', () => {
+  const roles = ['general_manager']
+  const write = (entity, grants, denies = [], assigned = roles) =>
+    canWriteEntity({ entity, roles: assigned, operation: 'create', grants, denies })
+  const auth = { roles, permGrants: ['manager.expenses'] }
+  assert.ok(canReadSyncEntity('expenses', auth))
+  assert.ok(write('expenses', auth.permGrants))
+  for (const entity of ['staff', 'staff_roles', 'patients', 'visits', 'products', 'suppliers', 'audit_log', 'devices', 'payments', 'refunds', 'unknown']) {
+    assert.equal(canReadSyncEntity(entity, auth), false, entity)
+  }
+  assert.equal(write('expenses', []), false)
+  assert.equal(write('expenses', auth.permGrants, [], ['cashier']), false)
+  for (const deny of ['expenses.manage', 'operations.review', 'manager.expenses']) {
+    assert.equal(write('expenses', auth.permGrants, [deny]), false)
+  }
+  assert.ok(write('expenses', ['expenses.manage'], [], ['cashier']))
+  assert.ok(canReadSyncEntity('products', {roles, permGrants:['manager.stock']}))
+  assert.equal(write('products', ['manager.stock']), false)
+  assert.ok(write('batches', ['manager.inventory']))
+  assert.ok(write('purchase_orders', ['manager.purchasing']))
+  assert.ok(canReadSyncEntity('audit_log', {roles, permGrants:['manager.audit']}))
+})

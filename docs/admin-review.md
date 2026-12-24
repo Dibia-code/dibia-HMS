@@ -35,3 +35,9 @@ Use fictional Nneka Obi to review collections, outstanding balances, shift diffe
 Filter collections by Patient self-pay. The fictional ₦5,500 transfer DEMO-PS-001 belongs to Umuahia Outreach and has no cashier. A trusted payment integration must persist channel patient_self_service, completed status and providerReference after verifying settlement, tenant, amount and invoice and deduplicating callbacks. Unconfirmed transfers must remain outside receipts. Ordinary client sync cannot create provider receipts. Checkout and provider callbacks were unavailable on this branch and remain to be connected.
 
 Apply 202612140002_general_manager.sql in an isolated review database before authenticated testing. Verify a manager-only account, revocation on the next request, hospital isolation, handover visibility and duplicate payment callbacks before rollout. Browser review used fictional local data only.
+
+### Gradual delegation
+
+In Staff, edit Nneka Obi and choose individual duties under General Manager. Start with inventory viewing or audit review. Add expense recording, supplier and purchase order management, or inventory editing independently. Inventory editing includes viewing. Existing branch restrictions continue to apply to operational changes. Audit review can expose sensitive staff activity, so agree on access with the owner first.
+
+The owner or hospital administrator controls the appointment. Explicit denials take priority. Removing oversight clears the selected duties in the form and the API ignores them without the appointment. Separate roles and direct grants survive. Check the combined access summary before saving. No duty here confers clinical authority, staff administration or refund permission.

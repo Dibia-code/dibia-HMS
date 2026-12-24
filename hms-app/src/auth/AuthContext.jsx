@@ -6,7 +6,7 @@ import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders } from '@/lib/deviceCredential'
 import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import { DEMO_MODULE_CODES } from '@/data/modules'
-import { permissionsFor, can as canDo, landingPath } from './permissions'
+import { effectivePermissions, can as canDo, landingPath } from './permissions'
 
 // Production and backend-enabled development authenticate against the API.
 // Local demo mode resolves seeded staff from IndexedDB.
@@ -380,10 +380,7 @@ export function AuthProvider({ children }) {
   }, [session, setScope])
 
   const perms = useMemo(() => {
-    const set = permissionsFor(session?.roles || [])
-    for (const p of session?.permGrants || []) set.add(p)
-    for (const p of session?.permDenies || []) set.delete(p)
-    return set
+    return effectivePermissions(session?.roles, session?.permGrants, session?.permDenies)
   }, [session])
 
   const value = useMemo(

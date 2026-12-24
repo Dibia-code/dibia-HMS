@@ -171,3 +171,24 @@ export function landingPath() {
   return 'dashboard'
 }
 
+
+export const managerDuties = {
+  'manager.expenses': ['expenses.manage'],
+  'manager.purchasing': ['purchasing.manage'],
+  'manager.stock': ['inventory.view'],
+  'manager.inventory': ['inventory.view', 'inventory.manage'],
+  'manager.audit': ['audit.view'],
+}
+
+export function expandGrants(roles = [], grants = [], denies = []) {
+  const appointed = roles.includes('general_manager') && !denies.includes('operations.review')
+  return grants.flatMap(key => Object.hasOwn(managerDuties, key)
+    ? (appointed && !denies.includes(key) ? managerDuties[key] : []) : [key])
+}
+
+export function effectivePermissions(roles, grants, denies = []) {
+  const rights = permissionsFor(roles)
+  for (const key of expandGrants(roles, grants, denies)) rights.add(key)
+  for (const key of denies) rights.delete(key)
+  return rights
+}

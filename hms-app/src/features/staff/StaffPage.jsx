@@ -2,7 +2,7 @@ import { useHospital } from '@/hooks/useHospital'
 import { useMemo, useState } from 'react'
 import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
 import { useAuth } from '@/auth/AuthContext'
-import { permissionsFor, ROLE_PERMISSIONS, PERM } from '@/auth/permissions'
+import { expandGrants, effectivePermissions, managerDuties, permissionsFor, ROLE_PERMISSIONS, PERM } from '@/auth/permissions'
 import { ROLE, ROLES } from '@/auth/roles'
 import { PERM_GROUPS } from '@/auth/permLabels'
 import { formatDateTime } from '@/lib/format'
@@ -42,8 +42,7 @@ const ADMIN_ONLY_PERMS = new Set([
 // UNION of permissions across every role shown here.
 function Access({member}) {
   if (member.active === false) return 'Suspended'
-  const rights = new Set([...permissionsFor(member.roleSlugs || member.roles), ...(member.permGrants || [])])
-  for (const p of member.permDenies || []) rights.delete(p)
+  const rights = effectivePermissions(member.roleSlugs || member.roles, member.permGrants, member.permDenies)
   if (!(member.roleSlugs || member.roles || []).includes(ROLE.GENERAL_MANAGER)) rights.delete(PERM.OPERATIONS_REVIEW)
   if (!rights.has(PERM.BILLING_VIEW) || !(member.roleSlugs || member.roles || []).includes(ROLE.CASHIER)) rights.delete(PERM.REVIEW_COLLECTIONS)
   if (!rights.has(PERM.QUEUE_VIEW)) rights.delete(PERM.ADMISSIONS_RECORD)
@@ -224,6 +223,7 @@ export default function StaffPage() {
 
   const roleUnion = useMemo(() => permissionsFor(draft?.roleSlugs || []), [draft?.roleSlugs])
   const toggle = (key, perm) => setDraft((d) => ({ ...d, [key]: d[key].includes(perm) ? d[key].filter((x) => x !== perm) : [...d[key], perm] }))
+  const delegated = new Set(expandGrants(draft?.roleSlugs, draft?.permGrants.filter(p => Object.hasOwn(managerDuties, p)), draft?.permDenies))
   const needsPin = draft && (roleUnion.has(PERM.PHARMACY_APPROVE) || draft.permGrants.includes(PERM.PHARMACY_APPROVE))
 
   return (
@@ -280,10 +280,33 @@ export default function StaffPage() {
               <Field label="Roles" span2 error={errors.roles} hint="Staff can hold several roles — access is the union of all of them.">
                 <RoleChipPicker value={draft.roleSlugs} roles={assignableRoles} onChange={(slugs) => set('roleSlugs', slugs)} />
               </Field>
-              {canAssignAdminRoles && <Field label="General Manager · all branches" span2 hint="Reviews every branch, including patient payments and discrepancies. Other selected roles and grants remain active. Remove General Manager to revoke oversight.">
-                <Switch label="Hospital-wide oversight" checked={draft.roleSlugs.includes(ROLE.GENERAL_MANAGER)} onChange={on => set('roleSlugs', on
-                  ? [...draft.roleSlugs, ROLE.GENERAL_MANAGER] : draft.roleSlugs.filter(r => r !== ROLE.GENERAL_MANAGER))} />
+              {canAssignAdminRoles && <Field label="General Manager · all branches" span2 hint="Review all branches and send owner handovers. Removing oversight clears the duties below. Separate roles and individual grants stay in place.">
+                <Switch label="Hospital-wide oversight" checked={draft.roleSlugs.includes(ROLE.GENERAL_MANAGER)} onChange={on => setDraft(d => ({
+                  ...d,
+                  roleSlugs: on ? [...d.roleSlugs, ROLE.GENERAL_MANAGER] : d.roleSlugs.filter(r => r !== ROLE.GENERAL_MANAGER),
+                  permGrants: d.permGrants.filter(key => !Object.hasOwn(managerDuties, key)),
+                  permDenies: d.permDenies.filter(key => key !== PERM.OPERATIONS_REVIEW && !Object.hasOwn(managerDuties, key)),
+                }))} />
               </Field>}
+              {canAssignAdminRoles && draft.roleSlugs.includes(ROLE.GENERAL_MANAGER) &&
+                <Field label="Delegate manager duties" span2 hint="Choose any combination. Branch restrictions and individual denials still apply. Check Access after saving for the combined permissions.">
+                  <div className="perm-grid"><div className="perm-group">
+                    {Object.entries({
+                      'manager.expenses': 'Record and review expenses',
+                      'manager.purchasing': 'Manage suppliers and purchase orders',
+                      'manager.stock': 'View inventory',
+                      'manager.inventory': 'View and manage inventory and batches',
+                      'manager.audit': 'Review the audit trail',
+                    }).map(([key, label]) => {
+                      const selected = draft.permGrants.includes(key)
+                      const blocked = [key, PERM.OPERATIONS_REVIEW, ...managerDuties[key]].some(p => draft.permDenies.includes(p))
+                      return <label key={key} className={`perm-row ${selected ? 'on' : ''}`}>
+                        <input type="checkbox" checked={selected} onChange={() => toggle('permGrants', key)} />
+                        <span>{label}</span>{blocked && <em>Restricted</em>}
+                      </label>
+                    })}
+                  </div></div>
+                </Field>}
               {draft.roleSlugs.length > 0 && (
                 <Field label="Responsibilities for each role" span2 hint="These duties come from each role. Add another role above when a staff member needs to cover another team.">
                   <div className="perm-grid">
@@ -318,13 +341,13 @@ export default function StaffPage() {
                     return <div key={g.group} className="perm-group">
                       <div className="pg-title">{g.group}</div>
                       {items.map(([perm, label]) => {
-                        const fromRole = roleUnion.has(perm)
+                        const fromRole = roleUnion.has(perm) || delegated.has(perm)
                         const on = (fromRole || draft.permGrants.includes(perm)) && !draft.permDenies.includes(perm)
                         return (
                           <label key={perm} className={`perm-row ${on ? 'on' : ''}`}>
                             <input type="checkbox" checked={on} onChange={() => toggle(fromRole || draft.permDenies.includes(perm) ? 'permDenies' : 'permGrants', perm)} />
                             <span>{label}</span>
-                            {fromRole ? <em>from role</em> : on ? <em>extra</em> : null}
+                            {delegated.has(perm) && !roleUnion.has(perm) ? <em>manager duty</em> : fromRole ? <em>from role</em> : on ? <em>extra</em> : null}
                           </label>
                         )
                       })}
