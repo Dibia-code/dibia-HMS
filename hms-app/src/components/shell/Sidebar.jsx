@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
 import { useHospital } from '@/hooks/useHospital'
@@ -12,7 +13,11 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
   const { config } = useHospital()
   const backendEnabled = hmsBackendAuthEnabled()
   const slug = user?.hospitalSlug
-  const sections = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [], user?.hospitalId)
+  const [search,setSearch] = useState('')
+  const available = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [], user?.hospitalId)
+  const term = search.trim().toLowerCase()
+  const sections = available.map(section=>({...section,items:section.items.filter(item=>
+    [item.label,section.label,item.to].join(' ').toLowerCase().includes(term))})).filter(section=>section.items.length)
   const roles = (user?.roles || []).map(roleLabel).join(', ')
 
   return (
@@ -31,6 +36,11 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
         <div className="org-plan">{roles || 'Staff'}</div>
       </div>
 
+      <label className="workspace-search"><Icon name="search" />
+        <input type="search" placeholder="Find a workspace" aria-label="Find a workspace" value={search}
+          onChange={event=>setSearch(event.target.value)} onKeyDown={event=>{if(event.key==='Escape')setSearch('')}} />
+      </label>
+      {!sections.length && <p className="text-muted">No matching workspace</p>}
       <nav aria-label="Main">
         {sections.map((section) => (
           <div key={`${section.module}-${section.label}`} style={{ '--module-accent': MODULES[section.module].accent }}>
@@ -40,7 +50,7 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
                 key={item.to}
                 to={`/${slug}/${item.to}`}
                 className={({ isActive }) => cx('sb-link', isActive && 'active')}
-                onClick={onNavigate}
+                onClick={()=>{setSearch('');onNavigate?.()}}
                 title={item.label}
               >
                 <Icon name={item.icon} />

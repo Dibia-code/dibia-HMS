@@ -10,7 +10,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
 import { useHospital } from '@/hooks/useHospital'
-import { Button, Card, CardHead, EmptyState, Field, FormGrid, Input, Pill, Select, StatCard, StatRow, Textarea, usePageHeader } from '@/components'
+import { Button, Card, CardHead, EmptyState, Field, FormGrid, Input, Pill, Select, Textarea, usePageHeader } from '@/components'
 import { diagnosticActions, diagnosticServices } from '@/lib/diagnostics'
 import { FORM_LABELS, MICRO_ANTIBIOTICS, ageFrom, manualFilm, differentialWarning, criticalStatus, flagValue, missingRequestDetails, referenceText, requestFields, resultLayout, serviceForm } from '@/lib/labForms'
 import { settlement } from '@/lib/billing'
@@ -696,12 +696,15 @@ export default function DiagnosticsPage() {
 
   return <>
     {all.filter(o=>criticalStatus(o)?.acknowledged===false).map(o=><button type="button" key={o.id} onClick={()=>setSelected(o.id)}>{o.visitNo} · <CriticalAlert order={o}/></button>)}
-    <StatRow cols={4}>
-      <StatCard label="To collect" value={count('collect')} tone={count('collect') ? 'warn' : undefined} />
-      <StatCard label="Results to enter" value={count('results')} />
-      <StatCard label="For review" value={count('review')} />
-      <StatCard label="Released" value={count('released')} />
-    </StatRow>
+    <nav className="lab-lanes" aria-label="Jump to worklist">
+      {FILTERS.filter(f=>['collect','processing','results','review','released'].includes(f.key)).map(f=>
+        <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={()=>{
+          setFilter(f.key)
+          document.getElementById('lab-worklist')?.scrollIntoView({block:'start'})
+        }}>
+          <span>{f.label}</span><strong>{count(f.key)}</strong>
+        </button>)}
+    </nav>
 
     <Card className="mt-3">
       <CardHead title="New lab request">

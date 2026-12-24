@@ -49,9 +49,9 @@ export function AppShell() {
         <div className="main">
           <Topbar onMenu={() => setNavOpen((open) => !open)} menuOpen={navOpen} />
           <SyncBanner />
-          <nav aria-label="Workspace" style={{display:'flex',alignItems:'center',paddingLeft:12}}>
+          <nav aria-label="Workspace" className="workspace-tools" >
             <WorkspaceBack key={hospitalSlug} slug={hospitalSlug} />
-          <Link style={{padding:"8px 20px",alignSelf:"flex-start"}} to={`/${hospitalSlug}/departments`}>Department workspaces</Link>
+          <Link className="department-link" to={`/${hospitalSlug}/departments`}>Department workspaces</Link>
           </nav>
           <main className="content">
             <PageHead />
