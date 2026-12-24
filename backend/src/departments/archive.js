@@ -72,6 +72,9 @@ export async function snapshot(db, h, download = readExportFile) {
     'department_audit',
     'select to_jsonb(t) as entry from private.department_audit t where hospital_id=$1',
   )
+  // The sender owns the original document. Do not copy inbound clinical content or patient handoff codes.
+  await collect('referral_events', 'select to_jsonb(t) as entry from private.referral_events t where hospital_id=$1')
+  await collect('referrals_sent', "select to_jsonb(t) - 'handoff' as entry from private.referral_letters t where sender=$1")
   const files = await db.query(
     "select bucket_id,name from storage.objects where bucket_id in ('patient-files','product-images') and split_part(name,'/',1)=$1",
     [h],

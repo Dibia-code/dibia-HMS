@@ -1,8 +1,9 @@
+import { Destination } from './Referrals'
 import { queues, desks, titleFor, workSteps } from './desks'
-import {useSearchParams} from 'react-router-dom'
-import {useRepo} from '@/data/RepositoryContext'
-import {useLiveQuery} from '@/hooks/useLiveQuery'
-import {uuid} from '@/lib/id'
+import { useSearchParams } from 'react-router-dom'
+import { useRepo } from '@/data/RepositoryContext'
+import { useLiveQuery } from '@/hooks/useLiveQuery'
+import { uuid } from '@/lib/id'
 import { useState, useEffect } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { useSyncEngine } from '@/data/RepositoryContext'
@@ -21,28 +22,67 @@ const words = (s) =>
     .replace(/[A-Z]/g, (x) => ' ' + x.toLowerCase())
     .replace(/^./, (x) => x.toUpperCase())
 const roleList = (mod) => [...new Set(mod.steps.flatMap((s) => s.roles))]
-function Lookup({field, entity}) {
+function Lookup({ field, entity }) {
   const repo = useRepo()
-  const [value,change] = useState('')
-  const {data} = useLiveQuery(()=>repo.list(entity),[repo,entity])
-  const list = (data || []).filter(item=>!item.deleted && item.active !== false)
-  const identify = item => entity === 'patients' ? item.id : item.authUserId || item.id
-  const selected = list.find(item=>identify(item)===value)
-  const hits = value.trim().length<2 || selected ? [] : list.filter(item=>
-    [item.name,item.fullName,item.dibiaId,identify(item)].join(' ').toLowerCase().includes(value.trim().toLowerCase())).slice(0,5)
-  return <>
-    <input name={field} required autoComplete="off" placeholder="Search by name or enter ID" value={value} onChange={e=>change(e.target.value)} />
-    {selected && <small>{selected.fullName || selected.name} · {selected.dibiaId || selected.profession}</small>}
-    {hits.map(item=><button type="button" key={item.id} onClick={()=>change(identify(item))}>{item.fullName || item.name} · {item.dibiaId || item.profession} {item.dob}</button>)}
-  </>
+  const [value, change] = useState('')
+  const { data } = useLiveQuery(() => repo.list(entity), [repo, entity])
+  const list = (data || []).filter(
+    (item) => !item.deleted && item.active !== false,
+  )
+  const identify = (item) =>
+    entity === 'patients' ? item.id : item.authUserId || item.id
+  const selected = list.find((item) => identify(item) === value)
+  const hits =
+    value.trim().length < 2 || selected
+      ? []
+      : list
+          .filter((item) =>
+            [item.name, item.fullName, item.dibiaId, identify(item)]
+              .join(' ')
+              .toLowerCase()
+              .includes(value.trim().toLowerCase()),
+          )
+          .slice(0, 5)
+  return (
+    <>
+      <input
+        name={field}
+        required
+        autoComplete="off"
+        placeholder="Search by name or enter ID"
+        value={value}
+        onChange={(e) => change(e.target.value)}
+      />
+      {selected && (
+        <small>
+          {selected.fullName || selected.name} ·{' '}
+          {selected.dibiaId || selected.profession}
+        </small>
+      )}
+      {hits.map((item) => (
+        <button
+          type="button"
+          key={item.id}
+          onClick={() => change(identify(item))}
+        >
+          {item.fullName || item.name} · {item.dibiaId || item.profession}{' '}
+          {item.dob}
+        </button>
+      ))}
+    </>
+  )
 }
 function Fields({ fields }) {
   return Object.entries(fields).map(([k, t]) => (
     <label key={k}>
       {words(k)}
-      {['patient','mother','baby'].includes(k) ? <Lookup entity="patients" field={k}/> :
-       ['staffId','replacement'].includes(k) ? <Lookup entity="staff" field={k}/> :
-       Array.isArray(t) ? (
+      {k === 'destination' && fields.indication ? (
+        <Destination />
+      ) : ['patient', 'mother', 'baby'].includes(k) ? (
+        <Lookup entity="patients" field={k} />
+      ) : ['staffId', 'replacement'].includes(k) ? (
+        <Lookup entity="staff" field={k} />
+      ) : Array.isArray(t) ? (
         <select required name={k} defaultValue="">
           <option disabled value="">
             Choose…
@@ -84,14 +124,21 @@ function Workspace({ id, user, remote }) {
     [busy, wait] = useState(false),
     [err, warn] = useState(''),
     [query, search] = useState('')
-  const [lane,setLane] = useState(0)
-  const groups = queues(id,state?.records || [])
-  const visible = groups[lane].rows.filter(r=>JSON.stringify([r.ref,r.data,r.status]).toLowerCase().includes(query.trim().toLowerCase()))
+  const [lane, setLane] = useState(0)
+  const groups = queues(id, state?.records || [])
+  const visible = groups[lane].rows.filter((r) =>
+    JSON.stringify([r.ref, r.data, r.status])
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  )
   const record = state?.records?.find((r) => r.ref === ref)
-  const steps = workSteps(mod,record)
+  const steps = workSteps(mod, record)
   function openRecord(value) {
     pick(value)
-    if (window.innerWidth<720) document.querySelector('.depts-grid article')?.scrollIntoView({block:'start'})
+    if (window.innerWidth < 720)
+      document
+        .querySelector('.depts-grid article')
+        ?.scrollIntoView({ block: 'start' })
   }
   async function load(body) {
     wait(true)
@@ -164,7 +211,11 @@ function Workspace({ id, user, remote }) {
         delete value.archive
       }
       set(value)
-      if (body?.ref) {pick(body.ref);setLane(0);search('')}
+      if (body?.ref) {
+        pick(body.ref)
+        setLane(0)
+        search('')
+      }
     } catch (e) {
       warn(e.message || 'Unable to confirm changes. Refresh before retrying.')
       if (!body) set(null)
@@ -260,27 +311,46 @@ function Workspace({ id, user, remote }) {
           <p>{mod.help}</p>
           {demo && id === 38 && <a href="/demo/rounds">Open practice</a>}
           <nav className="desk-queues" aria-label="Work queues">
-            {groups.map((g,i)=><button key={g.title} aria-pressed={lane===i} onClick={()=>{setLane(i);search('')}}>
-              <span>{g.title}</span><strong>{g.rows.length}</strong>
-            </button>)}
+            {groups.map((g, i) => (
+              <button
+                key={g.title}
+                aria-pressed={lane === i}
+                onClick={() => {
+                  setLane(i)
+                  search('')
+                }}
+              >
+                <span>{g.title}</span>
+                <strong>{g.rows.length}</strong>
+              </button>
+            ))}
           </nav>
           <div className="depts-grid">
             <aside>
-              <button onClick={() => openRecord('')}>+ New {desks[id][1].toLowerCase()}</button>
+              <button onClick={() => openRecord('')}>
+                + New {desks[id][1].toLowerCase()}
+              </button>
               <label>
                 Find record
                 <input value={query} onChange={(e) => search(e.target.value)} />
               </label>
-              {!visible.length && <p className="text-muted">{query ? 'No matches in this queue.' : 'No records here yet.'}</p>}
+              {!visible.length && (
+                <p className="text-muted">
+                  {query ? 'No matches in this queue.' : 'No records here yet.'}
+                </p>
+              )}
               {visible.map((r) => (
-                  <button
-                    key={r.ref}
-                    aria-pressed={ref === r.ref}
-                    onClick={() => openRecord(r.ref)}
-                  >
-                    <span>{r.ref} · {r.status}</span><small>{titleFor(r)}</small>
-                  </button>
-                ))}
+                <button
+                  key={r.ref}
+                  aria-pressed={ref === r.ref}
+                  onClick={() => openRecord(r.ref)}
+                >
+                  <span>
+                    {r.ref} · {r.status}
+                  </span>
+                  <small>{titleFor(r)}</small>
+                </button>
+              ))}
             </aside>
             <article>
               {!record && <h2>New {desks[id][1].toLowerCase()}</h2>}
@@ -329,30 +399,38 @@ function Workspace({ id, user, remote }) {
                   </details>
                 </>
               )}
-              {steps.length > 0 && <h3>{record ? 'Next actions' : 'Choose an action'}</h3>}
+              {steps.length > 0 && (
+                <h3>{record ? 'Next actions' : 'Choose an action'}</h3>
+              )}
               {record && !steps.length && <p>Workflow complete</p>}
-              {steps
-                .map((s) => (
-                  <details
-                    key={[s.title, ref, record?.version, actor.id].join(':')}
-                  >
-                    <summary>{s.title}</summary>
-                    {allowed(s, actor) ? (
-                      <form onSubmit={(e) => submit(e, s.title)}>
-                        {!record && (
-                          <label>
-                            Unique reference
-                            <input name="reference" defaultValue={id+'-'+uuid().slice(0,8).toUpperCase()} required maxLength={48} />
-                          </label>
-                        )}
-                        <Fields fields={s.fields} />
-                        <button disabled={busy}>{s.title}</button>
-                      </form>
-                    ) : (
-                      <p>Requires {s.roles.join(' or ')}</p>
-                    )}
-                  </details>
-                ))}
+              {steps.map((s) => (
+                <details
+                  key={[s.title, ref, record?.version, actor.id].join(':')}
+                >
+                  <summary>{s.title}</summary>
+                  {allowed(s, actor) ? (
+                    <form onSubmit={(e) => submit(e, s.title)}>
+                      {!record && (
+                        <label>
+                          Unique reference
+                          <input
+                            name="reference"
+                            defaultValue={
+                              id + '-' + uuid().slice(0, 8).toUpperCase()
+                            }
+                            required
+                            maxLength={48}
+                          />
+                        </label>
+                      )}
+                      <Fields fields={s.fields} />
+                      <button disabled={busy}>{s.title}</button>
+                    </form>
+                  ) : (
+                    <p>Requires {s.roles.join(' or ')}</p>
+                  )}
+                </details>
+              ))}
             </article>
           </div>
         </>
@@ -364,14 +442,23 @@ export default function Departments() {
   const { user } = useAuth(),
     { remote } = useSyncEngine()
   const [params, update] = useSearchParams()
-  const id = catalog[Number(params.get('desk'))] ? Number(params.get('desk')) : 27
-  const choose = (n)=>update({desk:String(n)})
+  const id = catalog[Number(params.get('desk'))]
+    ? Number(params.get('desk'))
+    : 27
+  const choose = (n) => update({ desk: String(n) })
   return (
     <div className="departments">
       <h1>Department workspaces</h1>
       <nav className="desk-picker" aria-label="Departments">
-        {Object.entries(desks).map(([n,[name]])=><button key={n} aria-pressed={Number(n)===id}
-          onClick={()=>choose(n)}>{name}</button>)}
+        {Object.entries(desks).map(([n, [name]]) => (
+          <button
+            key={n}
+            aria-pressed={Number(n) === id}
+            onClick={() => choose(n)}
+          >
+            {name}
+          </button>
+        ))}
       </nav>
       <label>
         Department

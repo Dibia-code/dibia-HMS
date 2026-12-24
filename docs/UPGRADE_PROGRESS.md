@@ -325,3 +325,8 @@ PRs #67–70 align reception and lab names, add staff suggestions with manual en
 - #73 suggests referring facilities from permitted local referral history and distinguishes nil recorded from an explicit check. #74 adds contact ownership, an exception and a follow-up list. #75 offers same-session, in-memory registration drafts. These are not power-loss protection.
 - #76 updates staff and console styling, phone directory presentation, sidebar search and lab worklist shortcuts. Local tests passed 95 backend, 114 staff web, 9 phone, 1 relay. Console, staff and browser demo builds and phone type check passed. Local Chromium at 375 and 1366 pixels tested fictional FBC data entry and switching layouts. No physical device or live provider check.
 - [One app proposal](ONE_APP.md) covers identity verification, independent providers and remaining work. No patient account activation or external sharing was implemented. No production switch.
+
+### Department desks and authorised referrals
+PR #78 adds individual queues, next actions, ID lookup and suggested references across departments 27–39. Browser checks opened every desk, saved and reloaded a fluid chart at 375 and 1366 pixels. The follow-up adds an authenticated, private referral workflow with no enabled routes by default. See [referrals](REFERRALS.md) for the independent-provider and patient-app handoff.
+
+Local runs passed 98 backend, 116 web, 9 phone and 1 relay tests. All migrations including the referral migration ran in temporary PostgreSQL. The two-facility exercise tested signing, isolation, recipient confirmation, expiry, withdrawal, audit and export scoping. The browser rehearsal passed at both widths. No hosted migrations, real exchange, clinical sign-off or physical phone tests.
