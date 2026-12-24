@@ -39,7 +39,8 @@ const statusOf = (order) => STATUS[order.status] || { label: order.status.replac
 const FILTERS = [
   { key: 'open', label: 'Open', test: (o) => !['released', 'cancelled'].includes(o.status) },
   { key: 'collect', label: 'To collect', test: (o) => ['ordered', 'rejected'].includes(o.status) },
-  { key: 'results', label: 'Results to enter', test: (o) => ['received', 'arrived', 'completed', 'draft', 'collected'].includes(o.status) },
+  { key: 'processing', label: 'In progress', test: (o) => ['received', 'arrived', 'collected', 'referred'].includes(o.status) },
+  { key: 'results', label: 'Results to enter', test: (o) => ['completed', 'draft'].includes(o.status) },
   { key: 'review', label: 'For review', test: (o) => ['review', 'signed'].includes(o.status) },
   { key: 'released', label: 'Released', test: (o) => o.status === 'released' },
   { key: 'all', label: 'All', test: () => true },
@@ -340,6 +341,13 @@ function OrderDetail({ order, patient, onClose }) {
   const [revision, setRevision] = useState(order.revision)
   const actions = diagnosticActions(order)
   const editable = canWork && Object.hasOwn(actions, 'draft')
+  const detailTop = useRef(null)
+  const resultsTop = useRef(null)
+  useEffect(() => {
+    const target = editable ? resultsTop.current : detailTop.current
+    target?.scrollIntoView({ block: 'start' })
+    target?.focus({ preventScroll: true })
+  }, [order.id, editable])
   const stale = revision !== order.revision
   const sex = patient?.sex
   const age = patient ? ageFrom(patient.dob) || patient.ageAtRegistration || '' : ''
@@ -378,7 +386,8 @@ function OrderDetail({ order, patient, onClose }) {
 
   const status = statusOf(order)
   return <Card className="mt-3 lab-detail">
-    <CardHead title={order.service.name}><Button variant="quiet" onClick={onClose}>Close</Button></CardHead>
+    <div ref={detailTop} tabIndex={-1} style={{scrollMarginTop:100}} />
+    <CardHead title={order.service.name}><Button variant="quiet" onClick={() => { if (!editable || !Object.keys(report).length || JSON.stringify(order.report) === JSON.stringify(report) || window.confirm('Leave without saving the latest result changes?')) onClose() }}>← Back to worklist</Button></CardHead>
     <div className="lab-detail-top">
       <div>
         <strong>{order.patientName}</strong>
@@ -391,6 +400,10 @@ function OrderDetail({ order, patient, onClose }) {
       </div>
     </div>
 
+    {canWork && !editable && (actions.collect || actions.arrive || actions.receive || actions.complete) &&
+      <p role="status"><strong>Next · {actions.collect || actions.arrive || actions.receive || actions.complete}</strong>
+        {' '}— {actions.complete ? 'Confirm only when finished. Result fields open next.' :
+          'Check payment or authorised exemption before proceeding. Result fields open after technical completion.'}</p>}
     <dl className="lab-facts">
       <div><dt>Requested by</dt><dd>{order.clinicianName || [order.referrer?.clinician, order.referrer?.facility].filter(Boolean).join(', ') || (order.source === 'walk-in' ? 'Self-referred (walk-in)' : order.source)}</dd></div>
       <div><dt>Clinical details</dt><dd>{order.question}</dd></div>
@@ -412,7 +425,7 @@ function OrderDetail({ order, patient, onClose }) {
     </div>}
 
     {editable && <div className="lab-results">
-      <h4>Results</h4>
+      <h4 ref={resultsTop} tabIndex={-1} style={{scrollMarginTop:100}}>Enter results · {order.service.name} · {order.patientName} · {order.dibiaId}</h4>
       <ResultEntry service={order.service} report={report} setReport={setReport} sex={sex} />
       <Field label="Comment" htmlFor="res-comment">
         <Textarea id="res-comment" rows={2} value={report.comment || ''} onChange={(e) => setReport({ ...report, comment: e.target.value })} />
@@ -447,7 +460,7 @@ function OrderDetail({ order, patient, onClose }) {
             setAction(key)
           }
           else apply(key)
-        }}>{label}</Button>)}
+        }}>{key === 'complete' ? label + ' → Enter results' : label}</Button>)}
     </div>}
     {!canVerify && ['review', 'signed'].includes(order.status) && <p className="text-muted">A senior scientist or pathologist signs and releases this report.</p>}
     <ReleasedDiagnostic order={order} hospital={user.hospitalName} />
@@ -526,7 +539,7 @@ function WalkInIntake({ patients, visits, onReady }) {
         <Field label="Referring doctor" htmlFor="wi-doc" hint="Blank if self-referred"><StaffName id="wi-doc" value={form.clinician} onChange={set('clinician')} /></Field>
         <Field label="Referring facility" htmlFor="wi-fac"><Input id="wi-fac" value={form.facility} onChange={set('facility')} /></Field>
       </FormGrid>
-      <div className="diagnostic-actions"><Button type="submit" variant="primary" disabled={busy}>Choose tests →</Button></div>
+      <div className="diagnostic-actions"><Button type="submit" variant="primary" disabled={busy}>Choose tests →</Button><span className="text-muted">Result entry follows collection or study completion.</span></div>
     </form>}
     {error && <p role="alert" className="lab-error">{error}</p>}
   </div>
@@ -662,8 +675,8 @@ export default function DiagnosticsPage() {
 
     <Card className="mt-3">
       <CardHead title="New lab request">
-        {!intake && <Button variant="primary" onClick={() => { setIntake('patient'); setNotice('') }}>Walk-in or outside patient</Button>}
-        {intake && <Button variant="quiet" onClick={() => setIntake(null)}>Cancel</Button>}
+        {!intake && <Button variant="primary" onClick={() => { setSelected(''); setIntake('patient'); setNotice('') }}>Walk-in or outside patient</Button>}
+        {intake && <Button variant="quiet" onClick={() => setIntake(null)}>← Back to worklist</Button>}
       </CardHead>
       {!intake && fromReception.length > 0 && <div className="lab-from-reception">
         <h4>Sent from Reception <span className="text-muted">· {fromReception.length}</span></h4>
@@ -683,6 +696,7 @@ export default function DiagnosticsPage() {
     </Card>
 
     <Card className="mt-3">
+      <div id="lab-worklist" style={{scrollMarginTop:100}} />
       <CardHead title="Worklist"><Link to={`/${user.hospitalSlug}/cashier`}>Open Cashier</Link></CardHead>
       <div className="lab-toolbar">
         <div className="lab-filters" role="tablist" aria-label="Filter orders">
@@ -712,7 +726,10 @@ export default function DiagnosticsPage() {
           </li>
         })}</ul>}
     </Card>
-    {order && <OrderDetail key={order.id} order={order} patient={patientMap.get(order.patientId)} onClose={() => setSelected('')} />}
+    {order && <OrderDetail key={order.id} order={order} patient={patientMap.get(order.patientId)} onClose={() => {
+      setSelected('')
+      document.getElementById('lab-worklist')?.scrollIntoView({block:'start'})
+    }} />}
     <CatalogueSettings />
   </>
 }

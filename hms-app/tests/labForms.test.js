@@ -99,3 +99,14 @@ test('X-ray reference survives retries and preserves an outside number only for 
   assert.equal(studyNumber(svc('cxr'), '12345678-abcd-1111:cxr', '', 'external'), ref('clinical'))
   assert.equal(studyNumber(svc('physio'), 'test', '', 'external'), '')
 })
+test('result entry starts only after technical completion for studies and specimens', async () => {
+  const { diagnosticActions } = await import('../src/lib/diagnostics.js')
+  for (const id of ['cxr', 'fbc']) {
+    const actions = status => diagnosticActions({status, service: svc(id), releases: [], history: []})
+    assert.equal(actions('ordered').draft, undefined)
+    assert.equal(actions(id === 'cxr' ? 'arrived' : 'received').draft, undefined)
+    assert.ok(actions('completed').draft)
+    assert.ok(actions('draft').draft)
+    assert.equal(actions('released').draft, undefined)
+  }
+})
