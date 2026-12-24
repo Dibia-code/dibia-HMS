@@ -1,3 +1,4 @@
+import {useIntakeDraft} from '@/components/shell/IntakeDrafts'
 import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
 import { patientMatches } from '@/lib/intake'
@@ -506,7 +507,7 @@ function WalkInIntake({ patients, visits, onReady }) {
   const { user } = useAuth()
   const [mode, setMode] = useState('new')
   const [find, setFind] = useState('')
-  const [form, setForm] = useState({ firstName: '', otherNames: '', surname: '', sex: '', dob: '', age: '', phone: '', clinician: '', facility: '' })
+  const [form, setForm, draftPrompt, clearDraft] = useIntakeDraft('lab', { firstName: '', otherNames: '', surname: '', sex: '', dob: '', age: '', phone: '', clinician: '', facility: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -525,6 +526,7 @@ function WalkInIntake({ patients, visits, onReady }) {
         referrer: { clinician: form.clinician, facility: form.facility },
         actor: user,
       })
+      if (!patient) clearDraft()
       onReady(visit, visit.source)
     } catch (err) {
       setError(err.message)
@@ -550,6 +552,7 @@ function WalkInIntake({ patients, visits, onReady }) {
       </div>
     </> : <form onSubmit={(e) => { e.preventDefault(); register(null) }}>
       <FormGrid>
+        {draftPrompt}
         <Field label="First name" htmlFor="wi-first" required><Input id="wi-first" value={form.firstName} onChange={set('firstName')} /></Field>
         <Field label="Surname" htmlFor="wi-surname" required><Input id="wi-surname" value={form.surname} onChange={set('surname')} /></Field>
         <Field label="Other names (optional)" htmlFor="wi-other"><Input id="wi-other" value={form.otherNames} onChange={set('otherNames')} /></Field>

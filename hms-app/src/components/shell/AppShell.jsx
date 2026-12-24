@@ -1,3 +1,4 @@
+import {IntakeDrafts} from './IntakeDrafts'
 import { Outlet, Link, useParams, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { Sidebar } from './Sidebar'
@@ -54,7 +55,7 @@ export function AppShell() {
           </nav>
           <main className="content">
             <PageHead />
-            <Outlet />
+            <IntakeDrafts><Outlet /></IntakeDrafts>
           </main>
           <LegalFooter className="shell-legal-footer" />
         </div>
