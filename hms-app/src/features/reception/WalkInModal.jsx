@@ -1,3 +1,4 @@
+import FacilityName from '@/components/FacilityName'
 import StaffName from '@/components/StaffName'
 import { useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
@@ -71,7 +72,7 @@ export default function WalkInModal({ config, onClose, onDone }) {
       <Field label="Or age (years)" htmlFor="wk-age"><Input id="wk-age" inputMode="numeric" value={f.age} disabled={Boolean(f.dob)} onChange={set('age')} /></Field>
       {f.to === 'lab' && <>
         <Field label="Referring doctor" htmlFor="wk-doc" hint="Blank if self-referred"><StaffName id="wk-doc" value={f.refDoctor} onChange={set('refDoctor')} /></Field>
-        <Field label="Referring hospital or clinic" htmlFor="wk-fac"><Input id="wk-fac" value={f.refFacility} onChange={set('refFacility')} /></Field>
+        <Field label="Referring hospital or clinic" htmlFor="wk-fac"><FacilityName id="wk-fac" value={f.refFacility} onChange={set('refFacility')} /></Field>
       </>}
     </FormGrid>
     {error && <p role="alert" className="mt-2" style={{ color: 'var(--critical)' }}>{error}</p>}

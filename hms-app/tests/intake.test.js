@@ -12,3 +12,9 @@ test('surname first finds both namesakes without merging patients', () => {
   assert.equal(patientMatches(rows,'TEST ada').length, 2)
   assert.equal(patientMatches(rows,'A2')[0].dibiaId, 'A2')
 })
+test('referrals suggest facility names only from the current hospital and branch', async () => {
+  const { referralNames } = await import('../src/lib/referrals.js')
+  const ref = {hospitalId:'H',branchId:'A',referrer:{facility:' Test Clinic ',clinician:'Private'}}
+  assert.deepEqual(referralNames([ref,ref,{...ref,deleted:true},{...ref,hospitalId:'B',referrer:{facility:'Other'}},
+    {...ref,branchId:'B',referrer:{facility:'Hidden'}}], 'H','A'), ['Test Clinic'])
+})
