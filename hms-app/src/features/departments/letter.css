@@ -1,0 +1,13 @@
+.signed-paper {background:white;color:#152e38;text-align:left;padding:1rem;font:11pt/1.45 Georgia,serif;overflow-wrap:anywhere}
+.signed-paper p {white-space:pre-wrap;margin:0.85em 0;color:inherit}
+.signed-paper h2 {border-bottom:2px solid #106460;padding-bottom:10px}
+.single-document {display:none}
+@media print {
+  body:has(> .single-document) > :not(.single-document) {display:none!important}
+  body:has(> .single-document),html:has(.single-document) {overflow:visible!important;height:auto!important}
+  body > .single-document {display:block!important;page:signedLetter}
+  body > #letter-print,body > #letter-print * {visibility:visible!important}
+  .single-document .signed-paper {padding:0}
+  .single-document p {orphans:3;widows:3}
+  @page signedLetter {size:A4;margin:20mm}
+}
