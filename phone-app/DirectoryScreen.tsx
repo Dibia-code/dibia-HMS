@@ -35,7 +35,7 @@ export default function Directory({onStaff}:{onStaff:()=>void}){
    <Text accessibilityLiveRegion="polite">{rows.length} {rows.length===1?'facility':'facilities'}</Text>
    {!rows.length&&<Pressable accessibilityRole="button" style={s.action} onPress={()=>{filter('All');search('')}}><Text>Clear search and filters</Text></Pressable>}
    {rows.map(f=><Pressable accessibilityRole="button" key={f[1]} style={s.card} onPress={()=>open(f)}>
-    <Text>{f[0]} · {f[2]}</Text><Text style={s.bold}>{f[1]}</Text>
+    <Text style={s.meta}>{f[0].toUpperCase()}   /   {f[2]}</Text><Text style={s.facility}>{f[1]}</Text>
     <Text>{f[5].map(([label])=>label).join(' · ')}</Text><Text style={s.link}>View services and fees →</Text>
    </Pressable>)}
   </View>}
@@ -47,6 +47,8 @@ const s=StyleSheet.create({
  action:{backgroundColor:'white',borderRadius:14,padding:12,minHeight:46,justifyContent:'center'},chosen:{backgroundColor:'#afe8cb'},
  body:{padding:16,gap:12,paddingBottom:56},row:{flexDirection:'row',flexWrap:'wrap',gap:6},
  input:{backgroundColor:'white',color:'#123f39',padding:14,borderRadius:12,fontSize:16},
- card:{padding:20,gap:9,borderRadius:18,backgroundColor:'white'},line:{paddingVertical:10},
- bold:{color:'#074744',fontWeight:'700',fontSize:16},link:{color:'#076957',fontWeight:'600'}
+ meta:{fontSize:12,color:'#34635e',fontWeight:'700',letterSpacing:0.6},
+ facility:{color:'#102f33',fontSize:21,fontWeight:'700'},
+ card:{padding:20,gap:10,borderRadius:18,backgroundColor:'white',borderWidth:1,borderColor:'#d6e6e3'},line:{paddingVertical:10},
+ bold:{color:'#074744',fontWeight:'700',fontSize:16},link:{color:'#056154',fontWeight:'700',paddingTop:12,borderTopWidth:1,borderColor:'#deebe7'}
 })
