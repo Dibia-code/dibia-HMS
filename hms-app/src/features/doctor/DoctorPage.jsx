@@ -68,9 +68,9 @@ export default function DoctorPage({ ward = false }) {
     ? demoVisits.filter((visit) => showWard ? visit.status !== 'closed' && (!wardFilter || wardFilter === visit.admission?.ward) :
       worklistFilter === 'completed' ? Boolean(visit.clinical?.consultation) :
         !visit.clinical?.consultation && ['waiting', 'with_doctor'].includes(visit.status))
-      // Patients handed over by Nursing (with vitals) come first, then emergencies, then by arrival.
+      // Emergencies come first, then patients handed over by Nursing, then by arrival.
       .sort((a, b) => showWard || worklistFilter === 'completed' ? 0
-        : Boolean(b.clinical?.triage) - Boolean(a.clinical?.triage) || Boolean(b.route?.emergency) - Boolean(a.route?.emergency) ||
+        : Boolean(b.route?.emergency) - Boolean(a.route?.emergency) || Boolean(b.clinical?.triage) - Boolean(a.clinical?.triage) ||
           new Date(a.openedAt) - new Date(b.openedAt))
     : queue.filter((visit) => (visit.type === 'inpatient') === showWard)
   const activeVisit = demoVisits.find((visit) => visit.id === selected)
@@ -99,19 +99,13 @@ export default function DoctorPage({ ward = false }) {
 
   return (
     <>
-      <StatRow cols={3}>
-        <StatCard label="Patients to review" value={clinicalWorkspace ? worklist.length : queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
-        <StatCard label="Prescriptions sent" value={mine.length} delta="visible to pharmacy" tone="info" />
-        <StatCard label="Doctors on the team" value={doctors.length} delta="registered clinical staff" />
-      </StatRow>
-
-      <div className="grid grid-2 mt-3">
+      <div className="grid mt-3">
         <Card>
           <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>
             <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
           {clinicalWorkspace && !showWard && worklist.length > 0 && (
-            <p className="cell-sub mb-2">Click a patient or <strong>Clerk patient</strong> to write the clerking and consultation note, order tests and prescribe.</p>
+            <p className="cell-sub mb-2">Select a patient to start or resume a consultation.</p>
           )}
           {user.hospitalId==='hosp_demo' && showWard && user.roles?.includes(ROLE.DOCTOR) && (
             <a className="btn btn-quiet btn-sm mb-2" href="/ward-handoff-demo.html?view=doctor">Open fictional ward round walkthrough</a>
@@ -196,6 +190,12 @@ export default function DoctorPage({ ward = false }) {
           )) : <EmptyState icon="pill" title="No prescriptions yet" hint="Clinical prescriptions will be listed here when the doctor workflow is connected." />}
         </Card>
       </div>
+
+      <StatRow cols={3}>
+        <StatCard label="Patients to review" value={clinicalWorkspace ? worklist.length : queue.length} delta="assigned or waiting with doctor" tone={queue.length ? 'warn' : 'ok'} />
+        <StatCard label="Prescriptions sent" value={mine.length} delta="visible to pharmacy" tone="info" />
+        <StatCard label="Doctors on the team" value={doctors.length} delta="registered clinical staff" />
+      </StatRow>
 
       {(!clinicalWorkspace || config.doctorTeamLink) && <div className="grid grid-2 mt-3">
         <Card>

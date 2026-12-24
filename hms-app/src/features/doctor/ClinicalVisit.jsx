@@ -305,15 +305,16 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
           {unresolved && <p role="alert">Review the allergy in drug history and record it separately before prescribing.</p>}
           {legacy.length>0 && <p>Review earlier allergy text: {legacy.join(', ')}</p>}
           {recheck.map((a,i)=><p role="alert" key={i}>Review active prescription: {a.message}</p>)}
+          <details className="allergy-edit"><summary>Record allergy</summary>
           <label>Allergy <input list="substances" value={substance} onChange={e=>setSubstance(e.target.value)}/></label>
           <datalist id="substances">{['Penicillin','Amoxicillin','NSAID','Sulfa','Latex'].map(x=><option key={x}>{x}</option>)}</datalist>
           <label>Reaction <input value={reaction} onChange={e=>setReaction(e.target.value)}/></label>
           <label>Severity <select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="severe">Severe</option><option value="mild">Mild</option></select></label>
           <label>Notes <input value={notes} onChange={e=>setNotes(e.target.value)}/></label>
-          <button type="button" onClick={()=>recordAllergy(false)}>Add allergy</button>
+          <button type="button" onClick={()=>recordAllergy(false)}>Add allergy</button></details>
           {!recorded && !legacy.length && <button type="button" onClick={()=>recordAllergy(true)}>No known allergies</button>}
         </section>
-        <div className={`cv-allergy${allergy ? ' has' : ''}`}><Icon name="alert" size={16} />{allergy ? `Allergy: ${allergy}` : 'Allergies not recorded'}</div>
+        <div className={`cv-allergy${allergy ? ' has' : ''}`}><Icon name="alert" size={16} />{allergy ? `Allergy: ${allergy}` : patient.allergyList?.length ? 'See recorded allergies' : patient.noKnownAllergies ? 'No known allergies' : 'Allergies not recorded'}</div>
       </div>
       {diagnostics?.map(o=><CriticalAlert key={o.id} order={o}/>)}
       <div className="cv-vitals">

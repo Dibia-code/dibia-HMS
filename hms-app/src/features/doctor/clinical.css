@@ -128,3 +128,15 @@
 .cv-note .card-head .sc-trigger { margin-left: auto; }
 .cv-note .card-head .sc-trigger + .cv-progress { margin-left: 0; }
 .cv-order-form { min-width: 0; overflow-x: hidden; }
+
+.cv-banner-side {grid-auto-flow:row;min-width:0;overflow-wrap:anywhere}
+.cv-banner-side section {display:grid;gap:8px;width:min(100%,22rem);min-width:0}
+.cv-banner-side button,.allergy-edit summary {background:#e1f6f1;color:#114942;cursor:pointer;padding:10px 14px;border:0;border-radius:8px;font-weight:600}
+.allergy-edit label {display:grid;gap:4px;margin:8px 0}
+.allergy-edit :is(input,select) {width:100%;min-width:0;padding:9px;border:1px solid #abc;border-radius:6px;background:white;color:#123843}
+.cv-chips span {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:900px){
+ .clinical-visit .clinical-banner {grid-template-columns:minmax(0,1fr)}
+ .cv-banner-side {justify-items:start;grid-template-columns:minmax(0,1fr)}
+ .clinical-context {order:2}
+}
