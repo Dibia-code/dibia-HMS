@@ -1,3 +1,4 @@
+import StaffName from '@/components/StaffName'
 import {permits} from '../../../../backend/src/shared/doctor-level.js'
 import { useMemo, useState } from 'react'
 import { bedTakenBy, freeSpaces, wardFromInstructions } from '@/lib/wards'
@@ -312,7 +313,7 @@ export default function QueuePage() {
         <Modal title={`${admitting.type === 'inpatient' ? 'Update placement for' : 'Record admission for'} ${admitting.patientName}`} onClose={() => !savingAdmission && setAdmitting(null)} labelledBy="admit-title" actions={<><Button variant="ghost" disabled={savingAdmission} onClick={() => setAdmitting(null)}>Cancel</Button><Button variant="primary" disabled={savingAdmission} onClick={admit}>{admitting.type === 'inpatient' ? 'Update placement' : 'Record admission'}</Button></>}>
           <p className="mb-2">Use this after the clinical decision to admit. You can record a verbal handover and add the placement when a space is available.</p>
           {admitting.type !== 'inpatient' && <p className="mb-2">Configured admission and stay charges start when the admission is recorded.</p>}
-          <Field label="Clinician who authorised admission" required={admitting.type !== 'inpatient'} htmlFor="admission-clinician"><Input id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
+          <Field label="Clinician who authorised admission" required={admitting.type !== 'inpatient'} htmlFor="admission-clinician"><StaffName id="admission-clinician" value={decisionBy} onChange={(e) => setDecisionBy(e.target.value)} /></Field>
           <Field label="Ward or room (if assigned)" htmlFor="ward"><Input id="ward" list="admission-wards" value={ward} onChange={(e) => setWard(e.target.value)} /><datalist id="admission-wards">{config.wards.map((item) => <option key={item.id} value={item.name} />)}</datalist></Field>
           <Field label="Bed or space (if assigned)" htmlFor="admission-bed" hint={ward.trim() && config.wards.some((item) => item.name.toLowerCase() === ward.trim().toLowerCase()) ? `${wardSpaces.length} free in ${ward.trim()}` : undefined}><Input id="admission-bed" list="admission-spaces" value={bed} onChange={(e) => setBed(e.target.value)} /><datalist id="admission-spaces">{wardSpaces.map((space) => <option key={space} value={space} />)}</datalist></Field>
         </Modal>

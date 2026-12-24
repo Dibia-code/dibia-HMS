@@ -1,3 +1,4 @@
+import StaffName from '@/components/StaffName'
 import {checkBooking,reminder} from '../../../../backend/src/shared/appointment.js'
 import LegacyImport from './LegacyImport'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -117,7 +118,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
         {direct && <>
           {direct === 'lab' && <>
             <Field label="Referring doctor" htmlFor="route-ref-doc" hint="Blank if the patient came on their own">
-              <Input id="route-ref-doc" value={route.refDoctor || ''} onChange={(e) => setRoute({ ...route, refDoctor: e.target.value })} />
+              <StaffName id="route-ref-doc" value={route.refDoctor || ''} onChange={(e) => setRoute({ ...route, refDoctor: e.target.value })} />
             </Field>
             <Field label="Referring hospital or clinic" htmlFor="route-ref-fac">
               <Input id="route-ref-fac" value={route.refFacility || ''} onChange={(e) => setRoute({ ...route, refFacility: e.target.value })} />
