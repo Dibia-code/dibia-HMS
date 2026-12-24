@@ -348,7 +348,8 @@ function Workspace({ id, user, remote }) {
                   <span>
                     {r.ref} · {r.status}
                   </span>
-                  <small>{titleFor(r)}</small>
+                  <small>{id === 28 ? r.data.identity : titleFor(r)}</small>
+                  {id === 28 && r.data.holdActive && <strong>Release blocked · {r.data.hold} hold</strong>}
                 </button>
               ))}
             </aside>
@@ -359,6 +360,7 @@ function Workspace({ id, user, remote }) {
                   <h2>
                     {record.ref} · {record.status}
                   </h2>
+                  {id === 28 && record.data.holdActive && <p role="alert">{record.data.hold} hold active. Do not release.</p>}
                   {mod.summary && record.status !== 'released' && (
                     <p>{mod.summary(record.data, Date.now())}</p>
                   )}
@@ -412,11 +414,11 @@ function Workspace({ id, user, remote }) {
                     <form onSubmit={(e) => submit(e, s.title)}>
                       {!record && (
                         <label>
-                          Unique reference
+                          {id === 28 ? 'Physical tag number' : 'Unique reference'}
                           <input
                             name="reference"
                             defaultValue={
-                              id + '-' + uuid().slice(0, 8).toUpperCase()
+                              id === 28 ? '' : id + '-' + uuid().slice(0, 8).toUpperCase()
                             }
                             required
                             maxLength={48}
@@ -438,16 +440,18 @@ function Workspace({ id, user, remote }) {
     </>
   )
 }
-export default function Departments() {
+export default function Departments({ mortuary = false }) {
   const { user } = useAuth(),
     { remote } = useSyncEngine()
   const [params, update] = useSearchParams()
-  const id = catalog[Number(params.get('desk'))]
+  const id = mortuary ? 28 : catalog[Number(params.get('desk'))]
     ? Number(params.get('desk'))
     : 27
   const choose = (n) => update({ desk: String(n) })
   return (
     <div className="departments">
+      {mortuary ? <header><h1>Mortuary</h1>
+        <p>Reception · Storage · Post-mortem · Release</p></header> : <>
       <h1>Department workspaces</h1>
       <nav className="desk-picker" aria-label="Departments">
         {Object.entries(desks).map(([n, [name]]) => (
@@ -470,6 +474,7 @@ export default function Departments() {
           ))}
         </select>
       </label>
+      </>}
       {catalog[id] && user && (
         <Workspace
           key={[id, user.userId, user.branchId].join(':')}

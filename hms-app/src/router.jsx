@@ -87,6 +87,7 @@ export const router = createBrowserRouter([{ element: <FeedbackLayerHms />, chil
               { index: true, element: <TenantIndexRedirect /> },
 
               // gate 3 (per route): permission union check
+              { path: 'mortuary', element: <Departments mortuary /> },
               { path: 'departments', element: <Departments /> },
               { path: 'referrals', element: <Referrals /> },
               guarded('dashboard', <DashboardPage />, PERM.DASHBOARD_VIEW),
