@@ -102,7 +102,7 @@ test('X-ray reference survives retries and preserves an outside number only for 
 test('result entry starts only after technical completion for studies and specimens', async () => {
   const { diagnosticActions } = await import('../src/lib/diagnostics.js')
   for (const id of ['cxr', 'fbc']) {
-    const actions = status => diagnosticActions({status, service: svc(id)})
+    const actions = status => diagnosticActions({status, service: svc(id), releases: [], history: []})
     assert.equal(actions('ordered').draft, undefined)
     assert.equal(actions(id === 'cxr' ? 'arrived' : 'received').draft, undefined)
     assert.ok(actions('completed').draft)
