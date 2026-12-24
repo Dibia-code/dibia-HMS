@@ -1,3 +1,4 @@
+import {registrationContact} from '@/lib/contact'
 import { patientNames } from '@/lib/intake'
 import { enforceAllergies } from '@/lib/interactions'
 import { canReadRecord } from '../../../backend/src/policy.js'
@@ -1408,8 +1409,8 @@ export class LocalRepository {
     if (!patient.id && !patient.dob && !patient.age) throw new Error('Enter a date of birth or an age in years.')
     const source = referrer.facility?.trim() || referrer.clinician?.trim() ? 'external' : 'walk-in'
     const base = patient.id ? patient : {
-      ...names, sex: patient.sex, phone: patient.phone?.trim() || '',
-      dob: patient.dob || '', ageAtRegistration: patient.dob ? null : Number(patient.age) || null,
+      ...names, sex: patient.sex, ...registrationContact(patient),
+      dob: patient.dob || '', ageAtRegistration: patient.dob ? null : Number(patient.age),
       lightRecord: true, registeredAt: 'laboratory',
     }
     return this.registerPatient({

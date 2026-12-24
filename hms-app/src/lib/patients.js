@@ -48,7 +48,7 @@ export function searchPatients(patients, query, limit = 6) {
   for (const p of patients) {
     let score = 0
     if (p.dibiaId && code.length >= 3 && p.dibiaId.replace(/-/g, '').includes(code.replace(/-/g, ''))) score += 10
-    if (qDigits.length >= 4 && digits(p.phone).includes(qDigits)) score += 8
+    if (qDigits.length >= 4 && [p.phone,p.kinPhone].some(n=>digits(n).includes(qDigits) || (qDigits.length>=10 && phoneKey(n)===phoneKey(qDigits)))) score += 8
     if (tokens.length) {
       const nameTokens = clean(p.fullName).split(' ').filter(Boolean)
       const hits = tokens.filter((qt) => nameTokens.some((nt) => tokenMatches(qt, nt))).length

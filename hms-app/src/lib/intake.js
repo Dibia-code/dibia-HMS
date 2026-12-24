@@ -1,3 +1,4 @@
+import {phoneKey} from "./patients.js"
 export function patientNames(patient) {
   const firstName = patient.firstName?.trim() || ''
   const surname = patient.surname?.trim() || ''
@@ -11,6 +12,8 @@ export function patientMatches(patients, input) {
   if (words.join('').length < 2) return []
   return (patients || []).filter(p => {
     const text = [p.fullName, p.dibiaId, p.phone].join(' ').toLowerCase()
-    return !p.deleted && words.every(w => text.includes(w))
+    const q = phoneKey(input)
+    const byPhone = q.length >= 10 && [p.phone,p.kinPhone].some(n => phoneKey(n) === q)
+    return !p.deleted && (byPhone || words.every(w => text.includes(w)))
   }).slice(0, 6)
 }

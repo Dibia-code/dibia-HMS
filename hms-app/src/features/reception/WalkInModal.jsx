@@ -1,3 +1,5 @@
+import {registrationContact} from '@/lib/contact'
+import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
 import StaffName from '@/components/StaffName'
 import { useState } from 'react'
@@ -23,7 +25,7 @@ export default function WalkInModal({ config, onClose, onDone }) {
     if (!f.firstName.trim() || !f.surname.trim()) return setError('Enter the first name and surname.')
     if (!f.sex) return setError('Select the sex. Lab reference ranges depend on it.')
     if (!f.dob && !f.age) return setError('Enter a date of birth or an age in years.')
-    if (!f.phone.trim()) return setError('Enter a phone number so the patient can be reached with results.')
+
     if (!target) return setError('Walk-ins to the lab and pharmacy are turned off in Settings → Hospital.')
     setBusy(true)
     setError('')
@@ -34,7 +36,7 @@ export default function WalkInModal({ config, onClose, onDone }) {
         patient: {
           firstName: f.firstName.trim(), surname: f.surname.trim(), otherNames: '',
           fullName: `${f.firstName.trim()} ${f.surname.trim()}`, sex: f.sex, dob: f.dob,
-          age: f.dob ? null : Number(f.age) || null, phone: f.phone.trim(), lightRecord: true, registeredAt: 'reception-walk-in',
+          age: f.dob ? null : Number(f.age), ...registrationContact(f), lightRecord: true, registeredAt: 'reception-walk-in',
         },
         visit: {
           route: { departmentId: target.id, department: lab ? 'Laboratory' : 'Pharmacy', doctor: '' },
@@ -67,7 +69,7 @@ export default function WalkInModal({ config, onClose, onDone }) {
       <Field label="Sex" htmlFor="wk-sex" required>
         <Select id="wk-sex" value={f.sex} onChange={set('sex')}><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></Select>
       </Field>
-      <Field label="Phone" htmlFor="wk-phone" required><Input id="wk-phone" type="tel" value={f.phone} onChange={set('phone')} /></Field>
+        <ContactFields id="wk-phone" form={f} set={set} />
       <Field label="Date of birth" htmlFor="wk-dob"><Input id="wk-dob" type="date" value={f.dob} onChange={set('dob')} /></Field>
       <Field label="Or age (years)" htmlFor="wk-age"><Input id="wk-age" inputMode="numeric" value={f.age} disabled={Boolean(f.dob)} onChange={set('age')} /></Field>
       {f.to === 'lab' && <>
