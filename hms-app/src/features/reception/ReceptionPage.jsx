@@ -1,3 +1,5 @@
+import {registrationContact, needsContact} from '@/lib/contact'
+import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
 import StaffName from '@/components/StaffName'
 import {checkBooking,reminder} from '../../../../backend/src/shared/appointment.js'
@@ -208,6 +210,7 @@ export default function ReceptionPage() {
   const [focusId, setFocusId] = useState(null)
   const photoRef = useRef(null)
 
+  const pendingContacts = (patients || []).filter(needsContact)
   const results = useMemo(() => searchPatients(patients || [], query), [patients, query])
   const candidates = useMemo(
     () => (registering ? findPossibleDuplicates(patients || [], form) : []),
@@ -272,9 +275,8 @@ export default function ReceptionPage() {
       }
       if (!form.sex) errors.sex = 'Select the recorded sex.'
     } else {
-      if (!form.phone.trim() && !form.kinPhone.trim()) errors.contact = 'Enter a patient or next-of-kin phone number.'
-      if (!form.address.trim()) errors.address = 'Enter the patient’s address.'
-      if (!form.kinName.trim()) errors.kinName = 'Enter the next-of-kin name.'
+      try { registrationContact(form) } catch (err) { errors.contact = err.message }
+      if (!form.address.trim() && form.contactOwner !== 'Unavailable') errors.address = 'Enter the patient’s address.'
     }
     return errors
   }
@@ -393,15 +395,14 @@ export default function ReceptionPage() {
         dob: form.dob,
         age: form.age ? Number(form.age) : null,
         sex: form.sex,
-        phone: form.phone.trim(),
+        ...registrationContact(form),
         stateOfOrigin: form.stateOfOrigin.trim(),
         tribe: form.tribe.trim(),
         occupation: form.occupation.trim(),
         religion: form.religion.trim(),
         maritalStatus: form.maritalStatus,
         address: form.address.trim(),
-        kinName: form.kinName.trim(),
-        kinPhone: form.kinPhone.trim(),
+        ...(!form.contactOwner || form.contactOwner === 'Patient' ? {kinName:form.kinName.trim(),kinPhone:form.kinPhone.trim()} : {}),
         allergies: allergyItems, symptoms: form.symptoms,
         photo: form.photo,
         ...(candidates.length ? { possibleDuplicateOf: candidates.map((d) => d.id), duplicateReview: 'open' } : {}),
@@ -475,6 +476,11 @@ export default function ReceptionPage() {
       )}
       <Card className="mb-3">
         <LegacyImport patients={patients}/>
+        {pendingContacts.length > 0 && <details className="follow-up">
+          <summary>Contact follow-up · {pendingContacts.length}</summary>
+          <p>Confirm identity before adding a phone number.</p>
+          {pendingContacts.map(p=><button type="button" key={p.id} onClick={()=>{setQuery(p.dibiaId);setExisting(null)}}>{p.fullName} · {p.dibiaId}</button>)}
+        </details>}
         <CardHead title="Returning patient" />
         <div className="search-box">
           <Icon name="search" />
@@ -634,10 +640,8 @@ export default function ReceptionPage() {
 
           {step === 2 && (
             <div className="form-grid">
-              <Field label="Phone number" htmlFor="phone" error={errors.contact}>
-                <Input id="phone" type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="0803 000 0000" />
-              </Field>
-              <Field label="Address" htmlFor="address" error={errors.address} required>
+              <ContactFields id="phone" form={form} set={set} error={errors.contact} />
+              <Field label="Address" htmlFor="address" error={errors.address} required={form.contactOwner !== "Unavailable"}>
                 <Input id="address" value={form.address} onChange={set('address')} />
               </Field>
               <Field label="State of origin" htmlFor="stateOfOrigin" hint="Optional">
@@ -662,12 +666,14 @@ export default function ReceptionPage() {
                   <option value="separated">Separated</option>
                 </Select>
               </Field>
-              <Field label="Next of kin name" htmlFor="kinName" error={errors.kinName} required>
+              {(!form.contactOwner || form.contactOwner === 'Patient') && <>
+              <Field label="Next of kin name" htmlFor="kinName" hint="Optional">
                 <Input id="kinName" value={form.kinName} onChange={set('kinName')} />
               </Field>
-              <Field label="Next of kin phone" htmlFor="kinPhone" hint="Required if the patient has no phone number.">
+              <Field label="Next of kin phone" htmlFor="kinPhone" hint="Optional">
                 <Input id="kinPhone" type="tel" inputMode="tel" value={form.kinPhone} onChange={set('kinPhone')} />
               </Field>
+              </>}
               <Field label="Known allergies" htmlFor="allergies" span2 hint="Type an item and press Enter. The pharmacy is warned before dispensing."><TokenInput id="allergies" value={form.allergies} onChange={(value) => setForm((f) => ({ ...f, allergies: value }))} /></Field>
               <Field label="Symptoms" htmlFor="symptoms" span2 hint="Type each symptom and press Enter."><TokenInput id="symptoms" value={form.symptoms} onChange={(value) => setForm((f) => ({ ...f, symptoms: value }))} /></Field>
             </div>
@@ -696,12 +702,12 @@ export default function ReceptionPage() {
                     <span>Contact</span>
                     <Button size="sm" variant="quiet" onClick={() => jump(2)}>Edit</Button>
                   </div>
-                  <div>{form.phone || 'No phone number'}</div>
+                  <div>{form.contactOwner === 'Unavailable' ? form.contactReason : (form.contactOwner || 'Patient') + ' · ' + (form.contactOwner && form.contactOwner !== 'Patient' ? form.kinPhone : form.phone)}</div>
                   <div className="text-muted">{form.address || 'No address'}</div>
                   <div className="text-muted">{[form.stateOfOrigin && `State of origin: ${form.stateOfOrigin}`, config.sensitiveDemographics && form.tribe && `Tribe: ${form.tribe}`, form.occupation && `Occupation: ${form.occupation}`, config.sensitiveDemographics && form.religion && `Religion: ${form.religion}`, form.maritalStatus && `Marital status: ${form.maritalStatus}`].filter(Boolean).join(' · ') || 'No additional demographics recorded'}</div>
                   {allergyItems.length > 0 && <div className="fw-600" style={{ color: 'var(--pill-interaction-fg)' }}>Allergies: {allergyItems.join(', ')}</div>}
                   <div className="text-muted">
-                    {form.kinName ? `Next of kin: ${form.kinName}${form.kinPhone ? `, ${form.kinPhone}` : ''}` : form.kinPhone ? `Next of kin phone: ${form.kinPhone}` : 'No next of kin'}
+                    {form.contactOwner === 'Unavailable' ? null : form.kinName ? `Next of kin: ${form.kinName}${form.kinPhone ? `, ${form.kinPhone}` : ''}` : form.kinPhone ? `Next of kin phone: ${form.kinPhone}` : 'No next of kin'}
                   </div>
                 </div>
               </div>

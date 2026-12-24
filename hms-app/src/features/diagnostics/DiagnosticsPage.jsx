@@ -1,3 +1,4 @@
+import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
 import { patientMatches } from '@/lib/intake'
 import StaffName from '@/components/StaffName'
@@ -376,7 +377,7 @@ function OrderDetail({ order, patient, onClose }) {
   }, [order.id, editable])
   const stale = revision !== order.revision
   const sex = patient?.sex
-  const age = patient ? ageFrom(patient.dob) || patient.ageAtRegistration || '' : ''
+  const age = patient ? patient.dob ? ageFrom(patient.dob) : (patient.ageAtRegistration ?? patient.age ?? '') : ''
   const fields = requestFields(order.service)
   useRecordView({ recordType: 'lab_report', recordId: order.id, patientId: order.patientId, patientName: order.patientName, label: `lab ${order.service.name}` })
 
@@ -559,7 +560,7 @@ function WalkInIntake({ patients, visits, onReady }) {
         <Field label="Sex" htmlFor="wi-sex" required hint="Reference ranges depend on it">
           <Select id="wi-sex" value={form.sex} onChange={set('sex')}><option value="">Choose…</option><option value="female">Female</option><option value="male">Male</option></Select>
         </Field>
-        <Field label="Phone" htmlFor="wi-phone"><Input id="wi-phone" type="tel" value={form.phone} onChange={set('phone')} /></Field>
+        <ContactFields id="wi-phone" form={form} set={set} />
         <Field label="Date of birth" htmlFor="wi-dob"><Input id="wi-dob" type="date" value={form.dob} onChange={set('dob')} /></Field>
         <Field label="Or age (years)" htmlFor="wi-age"><Input id="wi-age" inputMode="numeric" value={form.age} onChange={set('age')} disabled={Boolean(form.dob)} /></Field>
         <Field label="Referring doctor" htmlFor="wi-doc" hint="Blank if self-referred"><StaffName id="wi-doc" value={form.clinician} onChange={set('clinician')} /></Field>
