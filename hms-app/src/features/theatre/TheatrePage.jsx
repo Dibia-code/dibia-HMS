@@ -1,3 +1,4 @@
+import WorklistFinder from '@/components/WorklistFinder'
 import StaffName from '@/components/StaffName'
 import { useMemo, useState } from 'react'
 import { ScribeButton } from '@/features/clinical-assist/VoiceScribe'
@@ -400,6 +401,7 @@ export default function TheatrePage() {
         ))}
       </div>
       <Card>
+        <WorklistFinder rows={groups[filter]} hint="Find patient or procedure" open={s=>setParams({tab:filter,case:s.id})}/>
         {!groups[filter].length && <div className="empty-row">{filter === 'upcoming' ? 'No surgeries booked.' : 'Nothing here.'}</div>}
         {groups[filter].map((s) => {
           const bill = (s.items || []).reduce((t, i) => t + i.qty * i.unitPrice, 0)

@@ -1,3 +1,4 @@
+import WorklistFinder from '@/components/WorklistFinder'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -124,6 +125,7 @@ export default function DoctorPage({ ward = false }) {
             <Button variant={showWard ? 'quiet' : 'primary'} aria-pressed={!showWard} onClick={() => setLegacyWard(false)}>Consultations</Button>
             <Button variant={showWard ? 'primary' : 'quiet'} aria-pressed={showWard} onClick={() => setLegacyWard(true)}>Ward</Button>
           </div>}
+          <WorklistFinder rows={worklist} hint={showWard?'Find patient, ward or bed':'Find patient or visit'} open={visit=>clinicalWorkspace && patientById.has(visit.patientId) ? setSelected(visit.id) : setPatient(patientById.get(visit.patientId) || null)}/>
           {worklist.length ? (
             <DataTable
               rows={worklist}

@@ -330,3 +330,8 @@ PRs #67–70 align reception and lab names, add staff suggestions with manual en
 PR #78 adds individual queues, next actions, ID lookup and suggested references across departments 27–39. Browser checks opened every desk, saved and reloaded a fluid chart at 375 and 1366 pixels. The follow-up adds an authenticated, private referral workflow with no enabled routes by default. See [referrals](REFERRALS.md) for the independent-provider and patient-app handoff.
 
 Local runs passed 98 backend, 116 web, 9 phone and 1 relay tests. All migrations including the referral migration ran in temporary PostgreSQL. The two-facility exercise tested signing, isolation, recipient confirmation, expiry, withdrawal, audit and export scoping. The browser rehearsal passed at both widths. No hosted migrations, real exchange, clinical sign-off or physical phone tests.
+
+### 24 December 2026 · Staff worklists
+PR #79 contains the referral handoff. The subsequent finder searches only the current queue, consultation and round list, nursing shift, surgery list or dispensing queue. No patient search is sent to another facility. Matching leaves the main worklist intact.
+
+226 local tests passed (98 backend, 118 web, 9 phone and 1 relay). Web builds and phone type checking passed. Chromium checked queue, reception, cashier, consultations, surgery, dispensing, nursing, inventory, reports and referrals at 375 and 1366 pixels. All ten opened within each viewport. Queue search moved focus to the chosen visit at both widths. These are layout and workflow samples, not department sign-off.

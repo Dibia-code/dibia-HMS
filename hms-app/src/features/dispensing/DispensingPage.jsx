@@ -1,3 +1,4 @@
+import WorklistFinder from '@/components/WorklistFinder'
 import StaffName from "@/components/StaffName"
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -232,6 +233,7 @@ export default function DispensingPage() {
         <button type="button" className={`filter-chip ${tab === 'done' ? 'active' : ''}`} onClick={() => setTab('done')}>Dispensed</button>
       </div>
 
+      {tab === 'queue' && <WorklistFinder rows={queue} hint="Find patient or prescriber" open={r=>navigate('/'+user.hospitalSlug+'/dispensing/'+r.id)}/>}
       {tab === 'queue' && fromReception.length > 0 && (
         <Card className="mb-2">
           <CardHead title={`Sent from Reception · ${fromReception.length}`} />
