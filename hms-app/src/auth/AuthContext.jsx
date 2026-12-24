@@ -1,3 +1,4 @@
+import { workspaceReader } from './workspaceReader'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useBaseRepo, useScope, useSyncEngine } from '@/data/RepositoryContext'
 import { dataBus } from '@/data/repository'
@@ -375,8 +376,7 @@ export function AuthProvider({ children }) {
 
   // Permission union across all held roles — the single source for can()/guards.
   useEffect(() => {
-    setScope({ reader: session && { sub:session.userId, roles:session.roles, branchId:session.branchId,
-      permGrants:session.permGrants, permDenies:session.permDenies } })
+    setScope({ reader: workspaceReader(session) })
   }, [session, setScope])
 
   const perms = useMemo(() => {
