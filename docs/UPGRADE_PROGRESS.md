@@ -314,3 +314,8 @@ Version 1 interactive export covers listed hospital tables and two object bucket
 
 ### 24 December 2026 · Item 37 physiotherapy
 Added the missing physiotherapy observation form under the specialist review lock. Existing nurse and doctor roles can draft. A different senior doctor reviews. No separate physiotherapist permission or treatment authorisation added. Local Chromium saved and reopened fictional data at 375 and 1366 pixels. All 206 automated checks passed (95 backend, 101 web, 9 phone, 1 relay), both web builds and phone type checking passed. Clinical review and hosted verification remain outstanding.
+
+### 24 December 2026 · Walk-in lab and results
+PRs #67–70 align reception and lab names, add staff suggestions with manual entry, simplify outside slips, number X-rays, distinguish work in progress from result entry and add Back navigation. The local reader was missing its tenant ID, which hid saved orders. The follow-up passes the signed-in hospital to the existing permission check. Isolation tests cover mismatched tenants, denied access and another branch.
+
+213 tests passed (95 backend, 108 web, 9 phone and 1 relay). Staff and demo builds and phone type checks passed. Local Chromium at 375 and 1366 pixels showed 33 sample orders and 14 staff options, saved and reopened a draft comment, created a walk-in chest X-ray request without diagnosis, generated its number and returned from departments. No hosted patient accounts, live changes or handset verification. Patient app claiming remains a separate requirement.
