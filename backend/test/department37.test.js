@@ -30,7 +30,7 @@ function act(
   )
 }
 test('different specialty fields and no self-signing', () => {
-  for (const s of mod.steps.slice(0, 4)) {
+  for (const s of mod.steps.filter((step) => step.from.includes('new'))) {
     const f = Object.fromEntries(
       Object.entries(s.fields).map(([k, v]) => [
         k,
@@ -44,4 +44,22 @@ test('different specialty fields and no self-signing', () => {
       s.title,
     )
   }
+})
+
+test('physiotherapy records mobility support and requires independent senior review', () => {
+  const fields = {
+    patient: 'PT09', date: '2026-12-20', functionalGoal: 'Chair transfer',
+    mobility: 'Assisted', supportRequired: 'Two staff', precautions: 'Fall risk',
+    activity: 'Seated exercise', response: 'Stopped for rest',
+    followUp: 'Reassess next visit', observations: 'Training example',
+  }
+  const draft = (changes) => act(null, 'Physiotherapy', { ...fields, ...changes }, nurse)
+  assert.throws(() => draft({ precautions: ' ' }), /precautions/)
+  assert.throws(() => draft({ mobility: 'Unknown' }), /mobility/)
+  assert.throws(() => act(null, 'Physiotherapy', fields, admin))
+  const record = draft({})
+  assert.equal(record.status, 'draft')
+  const review = (level) => act(record, 'Review form', { review: 'Checked' }, doctor, 'other', [], now, level)
+  assert.throws(() => review('student'), /senior/)
+  assert.equal(review('registrar').data.supportRequired, 'Two staff')
 })

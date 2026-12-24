@@ -31,6 +31,15 @@ export default {
       afterKg: 'number',
       durationMinutes: 'number',
     }),
+    draft('Physiotherapy', {
+      functionalGoal: 'note',
+      mobility: ['Independent', 'Assisted', 'Dependent', 'Not assessed'],
+      supportRequired: 'note',
+      precautions: 'note',
+      activity: 'note',
+      response: 'note',
+      followUp: 'note',
+    }),
     draft('Cancer', {
       diagnosis: 'text',
       stage: 'text',

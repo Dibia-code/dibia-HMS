@@ -311,3 +311,6 @@ Version 1 interactive export covers listed hospital tables and two object bucket
 
 ### 22 December 2026 · Evidence through PR #64
 205 automated passes, zero skips or failures. Local Chromium opened all 13 department screens at two widths and verified fluid balance persistence. Temporary PostgreSQL ran 16 migrations and a two-hospital export isolation check. See [hospital evidence](HOSPITAL_EVIDENCE.md) for scope and gaps. The hosted rollout remains unverified. PR #1 remains open pending deployment holds.
+
+### 24 December 2026 · Item 37 physiotherapy
+Added the missing physiotherapy observation form under the specialist review lock. Existing nurse and doctor roles can draft. A different senior doctor reviews. No separate physiotherapist permission or treatment authorisation added. Local Chromium saved and reopened fictional data at 375 and 1366 pixels. All 206 automated checks passed (95 backend, 101 web, 9 phone, 1 relay), both web builds and phone type checking passed. Clinical review and hosted verification remain outstanding.
