@@ -1,3 +1,4 @@
+import {useIntakeDraft} from '@/components/shell/IntakeDrafts'
 import {registrationContact, needsContact} from '@/lib/contact'
 import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
@@ -199,7 +200,7 @@ export default function ReceptionPage() {
   }
   const [registering, setRegistering] = useState(false)
   const [step, setStep] = useState(1)
-  const [form, setForm] = useState(EMPTY)
+  const [form, setForm, draftPrompt, clearDraft] = useIntakeDraft('reception', EMPTY)
   const [errors, setErrors] = useState({})
   const [dupDismissed, setDupDismissed] = useState(false)
   const [route, setRoute] = useState({ departmentId: '', unitId: '', doctorId: '' })
@@ -413,6 +414,7 @@ export default function ReceptionPage() {
       }
       const result = await repo.registerPatient({ patient, visit, actorId: user.userId,appointment:arrival })
       toast.success(direct ? `${result.patient.fullName} sent to the ${direct === 'lab' ? 'lab' : 'pharmacy'}` : `Visit opened for ${result.patient.fullName}`)
+      if (!existing) clearDraft()
       setDone(result)
       setRegistering(false)
       setExisting(null)
@@ -601,6 +603,7 @@ export default function ReceptionPage() {
 
           {step === 1 && (
             <div className="form-grid">
+              {draftPrompt}
               <Field label="First name" htmlFor="firstName" error={errors.firstName} required><Input id="firstName" value={form.firstName} onChange={set('firstName')} autoComplete="given-name" /></Field>
               <Field label="Surname" htmlFor="surname" required><Input id="surname" value={form.surname} onChange={set('surname')} autoComplete="family-name" /></Field>
               <Field label="Other names" htmlFor="otherNames" span2><Input id="otherNames" value={form.otherNames} onChange={set('otherNames')} autoComplete="additional-name" /></Field>
