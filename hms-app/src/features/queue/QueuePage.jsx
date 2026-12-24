@@ -1,3 +1,4 @@
+import WorklistFinder from '@/components/WorklistFinder'
 import StaffName from '@/components/StaffName'
 import {permits} from '../../../../backend/src/shared/doctor-level.js'
 import { useMemo, useState } from 'react'
@@ -206,6 +207,11 @@ export default function QueuePage() {
           <a className="btn btn-quiet btn-sm" href="/ward-handoff-demo.html?view=support">Open nursing workspace · support view</a>
         </div>
       )}
+      <WorklistFinder rows={visible} hint="Find patient, visit or bed" open={visit=>{
+        const card=document.getElementById('queue-'+visit.id)
+        card?.focus({preventScroll:true})
+        card?.scrollIntoView({block:'center'})
+      }}/>
       {visits && visible.length === 0 && <EmptyState icon="queue" title={admissionsView ? 'No current admissions' : 'No open visits'} />}
       {visible.length > 0 && QUEUE_STATUSES.map((s) => {
         const rows = visible.filter((v) => v.status === s.key)
@@ -220,7 +226,7 @@ export default function QueuePage() {
               <Card className="status-none"><span className="text-muted">Nobody waiting.</span></Card>
             ) : (
               rows.map((v) => (
-                <Card key={v.id} className={`queue-card status-${s.row || 'none'}`}>
+                <Card key={v.id} id={"queue-"+v.id} tabIndex={-1} className={`queue-card status-${s.row || 'none'}`}>
                   <div className="q-main">
                     <div className="q-name">{v.patientName}</div>
                     <div className="r-sub">

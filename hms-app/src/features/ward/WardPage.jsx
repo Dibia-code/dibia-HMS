@@ -1,3 +1,4 @@
+import WorklistFinder from '@/components/WorklistFinder'
 import CriticalAlert from '@/features/diagnostics/CriticalAlert'
 import {useRepo} from '@/data/RepositoryContext'
 import {useLiveQuery} from '@/hooks/useLiveQuery'
@@ -285,6 +286,7 @@ export default function WardPage() {
     {chosen && <div className="ward-layout">
       <nav className="ward-panel ward-worklist" aria-label="Shift worklist">
         <h2>Shift worklist</h2>
+        <WorklistFinder rows={charts} hint="Find patient or bed" disabled={Boolean(writer.pending)} open={chart=>setSelected(chart.id)}/>
         {charts.map((chart) => {
           const rows = medicationRows(activeOrders(chart.events), chart.events, service.clock)
           const overdue = rows.filter((row) => row.state === 'overdue').length
