@@ -1,3 +1,4 @@
+import { withDemoDoctor } from '@/lib/runtimeMode'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { useRepo, useSyncEngine } from '@/data/RepositoryContext'
@@ -35,6 +36,6 @@ export function useHospital() {
       window.removeEventListener('dibia:hospital-settings-updated', onUpdate)
     }
   }, [user?.hospitalId, sync])
-  const config = useMemo(() => hospitalConfig(hospital, remoteSettings), [hospital, remoteSettings])
+  const config = useMemo(() => hospitalConfig(withDemoDoctor(hospital), remoteSettings), [hospital, remoteSettings])
   return { hospital, config }
 }
