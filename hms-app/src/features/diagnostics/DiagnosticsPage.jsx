@@ -1,3 +1,4 @@
+import FacilityName from '@/components/FacilityName'
 import { patientMatches } from '@/lib/intake'
 import StaffName from '@/components/StaffName'
 import CriticalAlert from './CriticalAlert'
@@ -57,6 +58,10 @@ function useDiagnosticCatalogue() {
 }
 
 function RequestFieldInput({ field, value, onChange, id }) {
+  if (field.key === 'precautions') return <>
+    <Input id={id} value={value || ''} placeholder="Nil recorded · not yet checked" onChange={e=>onChange(e.target.value)} />
+    {!value && <button type="button" className="fbc-layout" onClick={()=>onChange('None confirmed')}>Checked · none</button>}
+  </>
   if (field.options) {
     return <Select id={id} value={value || ''} onChange={(e) => onChange(e.target.value)}>
       <option value="">Choose…</option>
@@ -189,7 +194,7 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
                 <StaffName id="lab-ref-doc" value={referrer.clinician} onChange={(e) => setReferrer({ ...referrer, clinician: e.target.value })} />
               </Field>
               <Field label="Referring facility" htmlFor="lab-ref-fac">
-                <Input id="lab-ref-fac" value={referrer.facility} onChange={(e) => setReferrer({ ...referrer, facility: e.target.value })} />
+                <FacilityName id="lab-ref-fac" value={referrer.facility} onChange={(e) => setReferrer({ ...referrer, facility: e.target.value })} />
               </Field>
             </>}
             </FormGrid>
@@ -432,7 +437,7 @@ function OrderDetail({ order, patient, onClose }) {
       {fields.filter((f) => order.requestDetails?.[f.key]).map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{order.requestDetails[f.key]}</dd></div>)}
       {!order.requestDetails && order.requestedSpecimen && <div><dt>Requested specimen</dt><dd>{order.requestedSpecimen}</dd></div>}
       {serviceForm(order.service) === 'physiotherapy' && !order.requestDetails?.precautions &&
-        <div><dt>Precautions</dt><dd>Not supplied. Check before treatment.</dd></div>}
+        <div><dt>Precautions</dt><dd>Nil recorded · not yet checked. Confirm before treatment.</dd></div>}
       <div><dt>Location</dt><dd>{order.location}</dd></div>
       {order.referral && <div><dt>Referred to</dt><dd>{order.referral}</dd></div>}
       {order.accessionId && <div><dt>Accession</dt><dd>{order.accessionId}</dd></div>}
@@ -558,7 +563,7 @@ function WalkInIntake({ patients, visits, onReady }) {
         <Field label="Date of birth" htmlFor="wi-dob"><Input id="wi-dob" type="date" value={form.dob} onChange={set('dob')} /></Field>
         <Field label="Or age (years)" htmlFor="wi-age"><Input id="wi-age" inputMode="numeric" value={form.age} onChange={set('age')} disabled={Boolean(form.dob)} /></Field>
         <Field label="Referring doctor" htmlFor="wi-doc" hint="Blank if self-referred"><StaffName id="wi-doc" value={form.clinician} onChange={set('clinician')} /></Field>
-        <Field label="Referring facility" htmlFor="wi-fac"><Input id="wi-fac" value={form.facility} onChange={set('facility')} /></Field>
+        <Field label="Referring facility" htmlFor="wi-fac"><FacilityName id="wi-fac" value={form.facility} onChange={set('facility')} /></Field>
       </FormGrid>
       <div className="diagnostic-actions"><Button type="submit" variant="primary" disabled={busy}>Choose tests →</Button><span className="text-muted">Result entry follows collection or study completion.</span></div>
     </form>}

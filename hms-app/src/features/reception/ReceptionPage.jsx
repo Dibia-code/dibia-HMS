@@ -1,3 +1,4 @@
+import FacilityName from '@/components/FacilityName'
 import StaffName from '@/components/StaffName'
 import {checkBooking,reminder} from '../../../../backend/src/shared/appointment.js'
 import LegacyImport from './LegacyImport'
@@ -121,7 +122,7 @@ function RoutingFields({ config = {}, route = {}, setRoute, hmo = {}, setHmo, do
               <StaffName id="route-ref-doc" value={route.refDoctor || ''} onChange={(e) => setRoute({ ...route, refDoctor: e.target.value })} />
             </Field>
             <Field label="Referring hospital or clinic" htmlFor="route-ref-fac">
-              <Input id="route-ref-fac" value={route.refFacility || ''} onChange={(e) => setRoute({ ...route, refFacility: e.target.value })} />
+              <FacilityName id="route-ref-fac" value={route.refFacility || ''} onChange={(e) => setRoute({ ...route, refFacility: e.target.value })} />
             </Field>
           </>}
           <p className="text-muted col-span-2" style={{ margin: 0 }}>{direct === 'lab'
