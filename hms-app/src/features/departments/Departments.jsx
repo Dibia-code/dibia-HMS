@@ -1,3 +1,5 @@
+import { usePageHeader } from '@/components/shell/usePageHeader'
+import { DocumentPrint } from './PrintLetter'
 import { Destination } from './Referrals'
 import { queues, desks, titleFor, workSteps } from './desks'
 import { useSearchParams } from 'react-router-dom'
@@ -365,15 +367,7 @@ function Workspace({ id, user, remote }) {
                     <p>{mod.summary(record.data, Date.now())}</p>
                   )}
                   {id === 29 && record.status === 'signed' && (
-                    <>
-                      <p>
-                        {record.history[0].action} · Clinical summary only · Not
-                        a statutory certificate
-                      </p>
-                      <button onClick={() => window.print()}>
-                        Print signed summary
-                      </button>
-                    </>
+                    <DocumentPrint record={record} facility={user.hospitalName} training={demo || state.training}/>
                   )}
                   <dl>
                     {Object.entries(record.data).map(([k, v]) => (
@@ -407,6 +401,7 @@ function Workspace({ id, user, remote }) {
               {record && !steps.length && <p>Workflow complete</p>}
               {steps.map((s) => (
                 <details
+                  open={id === 28 && !record ? true : undefined}
                   key={[s.title, ref, record?.version, actor.id].join(':')}
                 >
                   <summary>{s.title}</summary>
@@ -447,12 +442,12 @@ export default function Departments({ mortuary = false }) {
   const id = mortuary ? 28 : catalog[Number(params.get('desk'))]
     ? Number(params.get('desk'))
     : 27
+  usePageHeader({title: mortuary ? 'Mortuary' : 'Department workspaces',
+    subtitle: mortuary ? 'Reception · Storage · Post-mortem · Release' : catalog[id].name}, [id,mortuary])
   const choose = (n) => update({ desk: String(n) })
   return (
     <div className="departments">
-      {mortuary ? <header><h1>Mortuary</h1>
-        <p>Reception · Storage · Post-mortem · Release</p></header> : <>
-      <h1>Department workspaces</h1>
+      {!mortuary && <>
       <nav className="desk-picker" aria-label="Departments">
         {Object.entries(desks).map(([n, [name]]) => (
           <button

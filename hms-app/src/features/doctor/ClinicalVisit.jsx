@@ -1,3 +1,6 @@
+import { PrintLetter } from '../departments/PrintLetter'
+import { visitLetter } from '../departments/letters'
+import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import {permits} from '../../../../backend/src/shared/doctor-level.js'
 import {useHospital} from '@/hooks/useHospital'
 import {pressureCategory,ageYears} from '../../../../backend/src/vital-safety.js'
@@ -422,6 +425,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
               <Button variant="primary" disabled={busy} onClick={sign}>{round ? 'Sign round & hand over' : form.destination === 'admission' ? 'Sign and request admission' : 'Sign and complete encounter'}</Button>
             </div>
           </> : signed && <>
+            {!round && <PrintLetter letter={visitLetter(signed,patient,visit.visitNo)} facility={user.hospitalName} training={hmsDemoModeEnabled() || import.meta.env.VITE_DIBIA_STAGING === 'true'}/>}
             {round && visit.status !== 'closed' && <Button variant="primary" onClick={() => { setForm({}); setNewRound(true) }}>Start next round</Button>}
             <Field label="Correction or addendum" htmlFor="clinical-addendum">
               <Textarea id="clinical-addendum" value={amendment} onChange={(event) => setAmendment(event.target.value)} />

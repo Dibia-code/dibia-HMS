@@ -1,3 +1,5 @@
+import { usePageHeader } from '@/components/shell/usePageHeader'
+import { DocumentPrint } from './PrintLetter'
 import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -35,6 +37,7 @@ export function Destination() {
   )
 }
 export default function Referrals() {
+  usePageHeader({ title: 'Facility referrals', subtitle: 'Authorised handoffs' })
   const { user } = useAuth()
   return (
     <Desk
@@ -129,7 +132,6 @@ function Desk({ user }) {
   }, [data])
   return (
     <div className="departments exchange">
-      <h1>Facility referrals</h1>
       {(demo || data?.training) && (
         <p className="notice">
           Not yet clinically reviewed · Training only · Use fictional data
@@ -219,6 +221,7 @@ function Desk({ user }) {
                       {d.ref} · Check patient {d.data.patient}
                     </h3>
                     <Letter letter={d.data} />
+                    <DocumentPrint record={d} facility={r.source} training={demo || data.training}/>
                     <label>
                       Consent record reference
                       <input
