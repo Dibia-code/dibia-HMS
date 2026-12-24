@@ -2,7 +2,7 @@ import { patientNames } from '@/lib/intake'
 import { enforceAllergies } from '@/lib/interactions'
 import { canReadRecord } from '../../../backend/src/policy.js'
 import { advanceDiagnostic, diagnosticServices } from '@/lib/diagnostics'
-import { missingRequestDetails } from '@/lib/labForms'
+import { missingRequestDetails, studyNumber } from '@/lib/labForms'
 import { getDB } from './db'
 import { STORES } from './schema'
 import { uuid } from '@/lib/id'
@@ -1428,7 +1428,7 @@ export class LocalRepository {
     const clinician = actor.roles.includes('doctor')
     const intake = actor.roles.some((role) => ['facility_admin', 'laboratory_technician'].includes(role))
     if (source === 'clinical' ? !clinician : !intake) throw new Error('Ordering permission required.')
-    if (!id || !['clinical', 'walk-in', 'external'].includes(source) || !['routine', 'urgent'].includes(urgency) || !question.trim()) {
+    if (!id || !['clinical', 'walk-in', 'external'].includes(source) || !['routine', 'urgent'].includes(urgency) || (source === 'clinical' && !question.trim())) {
       throw new Error('Enter a valid priority and clinical question or referral context.')
     }
 
@@ -1459,6 +1459,8 @@ export class LocalRepository {
     const missing = missingRequestDetails(service, details)
     if (missing.length) throw new Error(`Complete the request form: ${missing.join(', ')}.`)
     const cleanDetails = Object.fromEntries(Object.entries(details).map(([key, value]) => [key, String(value ?? '').trim().slice(0, 500)]).filter(([, value]) => value))
+    const number = studyNumber(service, id, cleanDetails.xrayNo, source)
+    if (number) cleanDetails.xrayNo = number
     const ref = referrer || visit.referrer || null
 
     const at = new Date().toISOString()
@@ -1469,7 +1471,7 @@ export class LocalRepository {
       encounterId: visit.encounterId || null, service, source, location: service.location || 'Shared Diagnostics desk',
       clinicianId: source === 'clinical' ? actor.userId : null,
       clinicianName: source === 'clinical' ? actor.name : null,
-      urgency, question: question.trim(), diagnosis: diagnosis.trim().slice(0, 240),
+      urgency, question: question.trim() || ('Requested service — ' + service.name), diagnosis: diagnosis.trim().slice(0, 240),
       requestedSpecimen: service.kind !== 'study' ? (cleanDetails.specimen || specimen.trim()).slice(0, 160) : '',
       requestDetails: cleanDetails,
       referrer: ref && (ref.clinician || ref.facility) ? { clinician: ref.clinician || '', facility: ref.facility || '', phone: ref.phone || '' } : null,
