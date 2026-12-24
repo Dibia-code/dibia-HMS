@@ -85,3 +85,17 @@ test('differential allows rounding and counts manual cells',()=>{
    if(layout.type==='table')for(const row of layout.rows)assert.notEqual(referenceText(row),'< 0')
  }
 })
+
+test('outside slips need no guessed physiotherapy details or mobility', () => {
+  assert.deepEqual(missingRequestDetails(svc('physio'), {}), [])
+  assert.deepEqual(missingRequestDetails(svc('cxr'), {region:'Chest PA', pregnancy:'Not applicable'}), [])
+  assert.ok(missingRequestDetails(svc('cxr'), {}).length >= 2)
+})
+test('X-ray reference survives retries and preserves an outside number only for outside requests', async () => {
+  const {studyNumber} = await import('../src/lib/labForms.js')
+  const ref = source => studyNumber(svc('cxr'), '12345678-abcd-1111:cxr', ' EXT-07 ', source)
+  assert.equal(ref('walk-in'), 'EXT-07')
+  assert.equal(ref('clinical'), 'XR-12345678ABCD-CXR')
+  assert.equal(studyNumber(svc('cxr'), '12345678-abcd-1111:cxr', '', 'external'), ref('clinical'))
+  assert.equal(studyNumber(svc('physio'), 'test', '', 'external'), '')
+})

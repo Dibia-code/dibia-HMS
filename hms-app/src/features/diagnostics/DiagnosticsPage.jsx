@@ -95,6 +95,7 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
 
   function toggle(item) {
     const itemForm = serviceForm(item)
+    if (!chosen.length || serviceForm(chosen[0]) !== itemForm || (chosen.length === 1 && chosen[0].id === item.id)) setDetails({})
     setPicked((prev) => {
       if (prev.includes(item.id)) return prev.filter((x) => x !== item.id)
       // One department per request slip, as on paper: its questions differ.
@@ -108,7 +109,7 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
     event.preventDefault()
     if (!chosen.length || busy) return
     const missing = missingRequestDetails(chosen[0], details)
-    if (!question.trim()) return setError(external ? 'Enter the reason for the request.' : 'Enter the clinical details.')
+    if (!external && !question.trim()) return setError('Enter the clinical details.')
     if (missing.length) return setError(`Complete: ${missing.join(', ')}.`)
     setBusy(true)
     setError('')
@@ -165,16 +166,23 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
                 <option value="routine">Routine</option><option value="urgent">Urgent</option>
               </Select>
             </Field>
-            {fields.map((field) => <Field key={field.key} label={field.label} htmlFor={`lab-${field.key}`} required={field.required} span2={field.multiline}>
+            {fields.filter(f => f.required || f.key === 'precautions' || f.key === 'contrast').map((field) => <Field key={field.key} label={field.label} htmlFor={`lab-${field.key}`} required={field.required} span2={field.multiline}>
               <RequestFieldInput id={`lab-${field.key}`} field={field} value={details[field.key]} onChange={(v) => setDetails((d) => ({ ...d, [field.key]: v }))} />
             </Field>)}
-            <Field label={external ? 'Reason for request / clinical details' : 'Clinical details'} htmlFor="lab-question" required span2>
+            <Field label={external ? 'Reason on slip (optional)' : 'Clinical details'} htmlFor="lab-question" required={!external} span2>
               <Textarea id="lab-question" rows={2} value={question} onChange={(e) => setQuestion(e.target.value)}
                 placeholder={external ? 'As written on the referral slip, or the patient’s complaint' : 'Relevant history and examination findings'} />
             </Field>
-            <Field label="Provisional diagnosis" htmlFor="lab-dx" span2>
+            <Field label="Diagnosis (if stated)" htmlFor="lab-dx" span2>
               <Input id="lab-dx" maxLength={240} value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} />
             </Field>
+          </FormGrid>
+          <details className="mt-2">
+            <summary style={{cursor:'pointer'}}>More details (optional) · referral, mobility{fields.some(f => f.key === 'xrayNo') && ' and outside X-ray number'}</summary>
+            <FormGrid>
+            {fields.filter(f => !f.required && !['precautions', 'contrast'].includes(f.key) && (external || f.key !== 'xrayNo' || serviceForm(chosen[0]) === 'physiotherapy')).map((field) => <Field key={field.key} label={field.label} htmlFor={`lab-${field.key}`} required={field.required} span2={field.multiline}>
+              <RequestFieldInput id={`lab-${field.key}`} field={field} value={details[field.key]} onChange={(v) => setDetails((d) => ({ ...d, [field.key]: v }))} />
+            </Field>)}
             {external && <>
               <Field label="Referring doctor" htmlFor="lab-ref-doc" hint="Leave blank for self-referred">
                 <StaffName id="lab-ref-doc" value={referrer.clinician} onChange={(e) => setReferrer({ ...referrer, clinician: e.target.value })} />
@@ -183,7 +191,9 @@ export function DiagnosticOrderForm({ visit, source = 'clinical', onCreated }) {
                 <Input id="lab-ref-fac" value={referrer.facility} onChange={(e) => setReferrer({ ...referrer, facility: e.target.value })} />
               </Field>
             </>}
-          </FormGrid>
+            </FormGrid>
+          </details>
+
         </div>
       </div>
       <div className="lab-request-foot">
@@ -384,9 +394,11 @@ function OrderDetail({ order, patient, onClose }) {
     <dl className="lab-facts">
       <div><dt>Requested by</dt><dd>{order.clinicianName || [order.referrer?.clinician, order.referrer?.facility].filter(Boolean).join(', ') || (order.source === 'walk-in' ? 'Self-referred (walk-in)' : order.source)}</dd></div>
       <div><dt>Clinical details</dt><dd>{order.question}</dd></div>
-      {order.diagnosis && <div><dt>Provisional diagnosis</dt><dd>{order.diagnosis}</dd></div>}
+      {order.diagnosis && <div><dt>Diagnosis</dt><dd>{order.diagnosis}</dd></div>}
       {fields.filter((f) => order.requestDetails?.[f.key]).map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{order.requestDetails[f.key]}</dd></div>)}
       {!order.requestDetails && order.requestedSpecimen && <div><dt>Requested specimen</dt><dd>{order.requestedSpecimen}</dd></div>}
+      {serviceForm(order.service) === 'physiotherapy' && !order.requestDetails?.precautions &&
+        <div><dt>Precautions</dt><dd>Not supplied. Check before treatment.</dd></div>}
       <div><dt>Location</dt><dd>{order.location}</dd></div>
       {order.referral && <div><dt>Referred to</dt><dd>{order.referral}</dd></div>}
       {order.accessionId && <div><dt>Accession</dt><dd>{order.accessionId}</dd></div>}

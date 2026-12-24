@@ -45,7 +45,7 @@ const REQUEST_FIELDS = {
   ],
   radiology: [
     { key: 'region', label: 'Part of the body and views', placeholder: 'e.g. chest PA; abdomen and pelvis', required: true },
-    { key: 'mobility', label: 'Patient comes', options: opt('Walking', 'Chair', 'Trolley', 'Theatre portable', 'Ward portable'), required: true },
+    { key: 'mobility', label: 'Mobility (optional)', options: opt('Walking', 'Chair', 'Trolley', 'Theatre portable', 'Ward portable') },
     { key: 'operation', label: 'Has there been an operation?', placeholder: 'No, or the operation and date' },
     { key: 'previousXray', label: 'Previous X-ray number, if any' },
     { key: 'pregnancy', label: 'Pregnancy status (women 12–50)', options: opt('Not applicable', 'Not pregnant', 'Possibly pregnant', 'Pregnant'), required: true },
@@ -57,11 +57,11 @@ const REQUEST_FIELDS = {
     { key: 'drugs', label: 'Current cardiac drugs', placeholder: 'e.g. digoxin, beta blocker' },
   ],
   physiotherapy: [
-    { key: 'diagnosisType', label: 'Diagnosis is', options: opt('Provisional', 'Actual (confirmed)'), required: true },
-    { key: 'history', label: 'Relevant history', multiline: true, required: true },
-    { key: 'precautions', label: 'Contraindications / precautions', placeholder: 'e.g. no weight bearing left leg; BP above 180/110' , required: true },
-    { key: 'mobility', label: 'Patient comes', options: opt('Ambulatory', 'Wheelchair', 'Stretcher'), required: true },
-    { key: 'xrayNo', label: 'X-ray number, if any' },
+    { key: 'diagnosisType', label: 'Diagnosis type (if stated)', options: opt('Provisional', 'Actual (confirmed)') },
+    { key: 'history', label: 'Relevant history (if supplied)', multiline: true },
+    { key: 'precautions', label: 'Precautions (if supplied)', placeholder: 'e.g. no weight bearing left leg; BP above 180/110'  },
+    { key: 'mobility', label: 'Mobility (optional)', options: opt('Ambulatory', 'Wheelchair', 'Stretcher') },
+    { key: 'xrayNo', label: 'Existing X-ray number (if supplied)' },
   ],
 }
 
@@ -140,7 +140,8 @@ const NARRATIVE = {
 }
 
 export function requestFields(service) {
-  return REQUEST_FIELDS[serviceForm(service)] || []
+  const fields = REQUEST_FIELDS[serviceForm(service)] || []
+  return isXray(service) ? [...fields, { key: 'xrayNo', label: 'X-ray number', placeholder: 'Automatic unless supplied on the referral' }] : fields
 }
 
 // Older catalogue rows (and admin-added services) carry only `area`/`kind`.
@@ -253,4 +254,17 @@ export function differentialWarning(values={}) {
   const total=entries.reduce((sum,v)=>sum+Number(v),0)
   if(entries.some(v=>!Number.isFinite(Number(v)) || Number(v)<0 || Number(v)>100))return 'Check differential percentages.'
   return Math.abs(total-100)>1 ? 'Differential totals '+Number(total.toFixed(2))+'%. Check for missing or duplicated cells.' : ''
+}
+
+
+// A stable, offline-friendly study reference. The full order ID remains the database key.
+export function isXray(service) {
+  return serviceForm(service) === 'radiology' &&
+    (service.id === 'cxr' || /\b(x[ -]?ray|radiograph)\b/i.test(service.name || ''))
+}
+
+export function studyNumber(service, id, supplied, source) {
+  if (!isXray(service)) return ''
+  if (source !== 'clinical' && supplied?.trim()) return supplied.trim()
+  return 'XR-' + id.split(':')[0].replaceAll('-', '').slice(0, 12).toUpperCase() + '-' + service.id.toUpperCase()
 }
