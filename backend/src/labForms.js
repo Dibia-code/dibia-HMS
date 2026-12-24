@@ -168,7 +168,7 @@ export function resultLayout(service) {
   if (form === 'urinalysis') return { type: 'table', rows: service.fields?.length ? service.fields : DIPSTICK, extra: [{ key: 'microscopy', label: 'Urine microscopy', placeholder: 'Pus cells, RBC, casts, epithelial cells, crystals, others' }] }
   if (service.narrative && NARRATIVE[service.narrative]) return { type: 'narrative', fields: NARRATIVE[service.narrative] }
   if (NARRATIVE[form]) return { type: 'narrative', fields: NARRATIVE[form] }
-  if (form === 'haematology' && (service.fields || []).length > 3) return { type: 'table', rows: service.fields, extra: [{ key: 'film', label: 'Report of film', placeholder: 'Red cell morphology, white cells, platelets, parasites' }] }
+  if (form === 'haematology' && (service.fields || []).length > 3) return { type: 'table', rows: service.fields, extra: [{ key: 'film', label: 'Blood film morphology (if examined)', placeholder: 'Red cells, white cells and platelets' }] }
   const rows = service.fields?.length ? service.fields : (service.components || []).map((name) => ({ name }))
   return { type: 'table', rows }
 }

@@ -110,3 +110,14 @@ test('result entry starts only after technical completion for studies and specim
     assert.equal(actions('released').draft, undefined)
   }
 })
+
+test('routine FBC has counts and indices without ESR or parasite prompts', () => {
+  const panel = resultLayout(svc('fbc'))
+  for (const key of ['Red blood cells','White cell count','Basophils','MCH','MCHC','MCV','RDW-CV','RDW-SD','MPV','PDW','Plateletcrit']) {
+    assert.equal(panel.rows.filter(row=>row.name===key).length,1,key)
+  }
+  assert.doesNotMatch(JSON.stringify(panel),/parasite|ESR/i)
+  assert.ok(svc('esr') && svc('mp'))
+  const prior = {...svc('fbc'), fields:[...panel.rows,{name:'ESR'}]}
+  assert.ok(resultLayout(prior).rows.some(r=>r.name==='ESR'))
+})

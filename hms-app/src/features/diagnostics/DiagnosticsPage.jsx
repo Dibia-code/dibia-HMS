@@ -256,7 +256,14 @@ export function ReleasedDiagnostic({ order, hospital }) {
   </article>
 }
 
+const fbcLabels = {
+  'Red blood cells': 'Red cell count (RBC)', 'White cell count': 'White cell count (WBC)',
+  PCV: 'PCV / HCT', Haemoglobin: 'Haemoglobin (Hb)',
+}
 function ResultEntry({ service, report, setReport, sex }) {
+  const {user} = useAuth()
+  const viewKey = 'dibia.fbc.grouped.' + user.hospitalId + '.' + user.userId
+  const [grouped, setGrouped] = useState(() => localStorage.getItem(viewKey) !== 'flat')
   const layout = resultLayout(service)
   const setValue = (row, value) => {
     setReport((prev) => ({ ...prev, values: { ...prev.values, [row.name]: {
@@ -267,11 +274,18 @@ function ResultEntry({ service, report, setReport, sex }) {
 
   if (layout.type === 'table') {
     const film = row=>service.id==='fbc' && manualFilm.includes(row.name)
+    const group = row => {
+      if (['Red blood cells','Haemoglobin','PCV','MCH','MCHC','MCV','RDW-CV','RDW-SD','Reticulocytes'].includes(row.name)) return 'Red cells & indices'
+      if (['White cell count','Neutrophils','Lymphocytes','Monocytes','Eosinophils','Basophils'].includes(row.name)) return 'White cells & differential'
+      if (['Platelets','MPV','PDW','Plateletcrit'].includes(row.name)) return 'Platelets & indices'
+      return 'Additional measurements'
+    }
+    const regular = layout.rows.filter(row=>!film(row))
     const renderRow = row=>{
           const v = report.values?.[row.name] || {}
           const flag = flagValue(row, v.value, sex)
           return <div key={row.name} className={`lab-entry-row${flag ? ' flagged' : ''}`}>
-            <label htmlFor={`res-${row.name}`}>{row.name}</label>
+            <label htmlFor={`res-${row.name}`}>{service.id === 'fbc' ? fbcLabels[row.name] || row.name : row.name}</label>
             {row.options
               ? <Select id={`res-${row.name}`} value={v.value || ''} onChange={(e) => setValue(row, e.target.value)}>
                   <option value="">—</option>{row.options.map((o) => <option key={o}>{o}</option>)}
@@ -289,7 +303,14 @@ function ResultEntry({ service, report, setReport, sex }) {
         <p>Required: haemoglobin or PCV, white cell count and platelets.</p>
         {differentialWarning(report.values) && <p role="alert">{differentialWarning(report.values)}</p>}
       </>}
-      <div className="lab-entry">{layout.rows.filter(row=>!film(row)).map(renderRow)}</div>
+      {service.id === 'fbc' && <button className="fbc-layout" type="button" onClick={()=>{
+        localStorage.setItem(viewKey, grouped ? 'flat' : 'grouped')
+        setGrouped(!grouped)
+      }}>{grouped ? 'Use compact list' : 'Group by cell type'}</button>}
+      {service.id === 'fbc' && grouped ? [...new Set(regular.map(group))].map(title=>
+        <section className="cell-group" key={title}><h4>{title}</h4>
+          <div className="lab-entry">{regular.filter(row=>group(row)===title).map(renderRow)}</div>
+        </section>) : <div className="lab-entry">{regular.map(renderRow)}</div>}
       {layout.rows.some(film) && <details><summary>Manual film</summary><div className="lab-entry">{layout.rows.filter(film).map(renderRow)}</div></details>}
       {layout.extra?.map((f) => <Field key={f.key} label={f.label} htmlFor={`res-${f.key}`}>
         <Textarea id={`res-${f.key}`} rows={2} placeholder={f.placeholder} value={report[f.key] || ''} onChange={(e) => setField(f.key, e.target.value)} />
