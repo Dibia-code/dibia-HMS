@@ -138,6 +138,7 @@ export function queues(id, rows) {
       rows: rows.filter((r) => pairs[i + 1].split('|').includes(r.status)),
     })
   }
+  if (id === 28) groups.push({ title: 'On hold', rows: rows.filter(r => r.data?.holdActive) })
   return groups
 }
 export const workSteps = (mod, record) =>

@@ -16,6 +16,7 @@ export const DEMO_ROLES = [
 
 export const DEMO_TOUR = [
   { title: 'Start as the hospital admin', detail: 'Review the hospital overview and its current activity.', role: 'st_h_admin', route: 'dashboard', action: 'Open dashboard' },
+  { title: 'Mortuary', detail: 'Receive a tagged case, review holds and check release authority.', role: 'st_h_admin', route: 'mortuary', action: 'Open mortuary' },
   { title: 'Set up the hospital', detail: 'Review departments, workspace settings and hospital preferences.', role: 'st_h_admin', route: 'settings', action: 'Open settings' },
   { title: 'Manage staff access', detail: 'Review staff roles, permissions and account status.', role: 'st_h_admin', route: 'staff', action: 'Open staff' },
   { title: 'Review device access', detail: 'See how hospital admins review and manage device access.', role: 'st_h_admin', route: 'devices', action: 'Open devices' },

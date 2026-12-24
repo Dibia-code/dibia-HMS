@@ -1,6 +1,7 @@
 import { PERM } from '@/auth/permissions'
 
 export const MODULES = {
+  mortuary: { label: 'Mortuary', accent: 'var(--muted-4)' },
   overview: { label: 'Dashboard', accent: 'var(--muted-4)' },
   reception: { label: 'Reception', accent: 'var(--mod-reception)' },
   cashier: { label: 'Cashier', accent: 'var(--mod-cashier)' },
@@ -16,6 +17,11 @@ export const NAV = [
   {
     module: 'overview',
     items: [{ to: 'dashboard', label: 'Dashboard', icon: 'dashboard', perm: PERM.DASHBOARD_VIEW, bottom: true }],
+  },
+  {
+    module: 'mortuary',
+    items: [{ to: 'mortuary', label: 'Mortuary', icon: 'dashboard', perm: PERM.DASHBOARD_VIEW,
+      wardRoles: ['facility_admin','general_manager','doctor','cashier'] }],
   },
   {
     module: 'reception',
