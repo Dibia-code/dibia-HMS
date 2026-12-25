@@ -3,7 +3,8 @@ import Directory from './DirectoryScreen'
 import TrainingVitals from './TrainingVitals'
 import {signIn} from './staging'
 import StaffAlerts from './StaffAlerts'
-import {useEffect,useRef,useState} from 'react'
+import MyCare from './MyCare'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {BackHandler,AppState,TextInput,Pressable, ScrollView, StyleSheet, Text, View} from 'react-native'
 import {phoneTasks} from '@dibia/shared'
 
@@ -12,6 +13,8 @@ const roles = [
   ['receptionist','Reception'], ['general_manager','Manager'],
 ]
 export default function App(){
+  const [personal,showPersonal]=useState(false)
+  const exitCare=useCallback(()=>showPersonal(false),[])
   const [directory,showDirectory]=useState(true)
   const [role, selectRole] = useState('nurse')
   const tasks = phoneTasks({roles:[role]})
@@ -72,7 +75,8 @@ export default function App(){
     })
     return ()=>sub.remove()
   },[directory,busy,help,ready,active])
-  if(directory)return <Directory onStaff={()=>showDirectory(false)}/>
+  if(personal)return <MyCare exit={exitCare}/>
+  if(directory)return <Directory onCare={()=>showPersonal(true)} onStaff={()=>showDirectory(false)}/>
   if(help)return <ScrollView style={s.canvas} contentContainerStyle={[s.page,{paddingTop:64}]}>
     <Text style={s.brand}>DIBIA / TRAINING</Text>
     <Text style={s.title}>Getting started</Text>

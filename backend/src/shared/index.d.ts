@@ -10,3 +10,7 @@ export function pressureCategory(input:{systolic:number,diastolic:number,pregnan
 export function phoneTasks(session:Session):string[]
 export function notification(event:{kind:string}):{title:string,body:string}
 export function staffAlert(kind:string):{grade:'Urgent'|'Action'|'Info',body:string,buttons:string[],sound:boolean,persistent:boolean}
+
+export function nextStep(visit?:{status:string},balance?:number|null):[string,string]
+export const dailyGoals:string[]
+export function consoleLogin(origin?:string):string|null

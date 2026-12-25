@@ -1,3 +1,4 @@
+import {registerCare} from './care/routes.js'
 import {registerReferrals} from './referrals/service.js'
 import {registerDepartments} from './departments/service.js'
 import {validPolicy} from './shared/doctor-level.js'
@@ -1033,6 +1034,7 @@ app.patch('/devices/:deviceId', auth, requireRole('facility_admin','ceo_owner','
 }))
 
 registerDepartments(app,auth,asyncRoute,transaction,training)
+registerCare(app,{auth,requireRole,requirePermission,transaction,rateLimit,asyncRoute})
 registerReferrals(app,auth,asyncRoute,transaction,training)
 registerWardRoutes(app, auth, asyncRoute)
 registerAssistant(app,auth,asyncRoute)

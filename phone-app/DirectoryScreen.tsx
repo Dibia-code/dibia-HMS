@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react'
-import {BackHandler,ScrollView,View,Text,Pressable,TextInput,StyleSheet} from 'react-native'
+import {Linking,BackHandler,ScrollView,View,Text,Pressable,TextInput,StyleSheet} from 'react-native'
 import {findCare,facilities} from './directory'
 
-export default function Directory({onStaff}:{onStaff:()=>void}){
+export default function Directory({onStaff,onCare,backLabel='Work · Staff sign-in'}:{onStaff:()=>void,onCare?:()=>void,backLabel?:string}){
  const [query,search]=useState('')
  const [type,filter]=useState('All')
  const [profile,open]=useState<typeof facilities[number]>()
@@ -15,10 +15,12 @@ export default function Directory({onStaff}:{onStaff:()=>void}){
  return <ScrollView key={profile?.[1]??'search'} keyboardShouldPersistTaps="handled" style={s.canvas}>
   <View style={s.header}>
    <Text style={s.brand}>DIBIA   /   TRAINING</Text>
+   <Pressable accessibilityRole="link" style={s.action} onPress={()=>void Linking.openURL('tel:112').catch(()=>{})}><Text style={s.bold}>Emergency · Call 112</Text></Pressable>
+   {onCare&&<Pressable accessibilityRole="button" style={s.action} onPress={onCare}><Text style={s.bold}>My Care · Get started</Text></Pressable>}
    <Text accessibilityRole="header" style={s.heading}>{profile?.[1]??'Find care in Lagos'}</Text>
    <Text style={s.notice}>Fictional listings and fees. No live availability or bookings.</Text>
    <Pressable accessibilityRole="button" style={s.action} onPress={profile?()=>open(undefined):onStaff}>
-    <Text style={s.bold}>{profile?'Back to results':'Staff sign-in'}</Text>
+    <Text style={s.bold}>{profile?'Back to results':backLabel}</Text>
    </Pressable>
   </View>
   {profile?<View style={s.card}>

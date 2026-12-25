@@ -1,6 +1,6 @@
 # Patient app: what it must show (requirements collected so far)
 
-There is **no patient app yet**. `ROLE-MODULE-AUDIT.md` lists a future *Patient Portal* role. This file collects everything decided while building the staff app that has to show up on the patient side, so whoever builds it (person or AI) does not miss it. Add to it whenever a staff feature has a patient-facing side.
+Session one has a fictional web and phone rehearsal and a disabled personal API. Live enrolment remains pending. `ROLE-MODULE-AUDIT.md` lists a future *Patient Portal* role. This file collects everything decided while building the staff app that has to show up on the patient side, so whoever builds it (person or AI) does not miss it. Add to it whenever a staff feature has a patient-facing side.
 
 Read `CLAUDE.md` first (stack, data layer, data-sharing rule).
 
@@ -8,7 +8,7 @@ Read `CLAUDE.md` first (stack, data layer, data-sharing rule).
 
 - **Data-sharing rule** (`hms-app/src/lib/consultationRecord.js`, tests in `hms-app/tests/consultationRecord.test.js`): history of presenting complaint (HPC) and treatment plan stay **private to the facility**. Anything that leaves the facility (patient app, cross-facility summary, FHIR export, referral) goes through `crossFacilitySummary(note)`, not raw notes.
 - **#21 decision (owner, Dec 2026)**: the cross-facility / patient summary may also carry **charts (vitals and observations)** and **current medicines** for chronic care. HPC and plan still private. Hospitals agree to this in the terms of service.
-- A patient sees **only their own** records (tenant-scoped, patient identity only). Parents/guardians see a child's record through an explicit link (to be designed; not built).
+- A patient sees **only their own** records (tenant-scoped, patient identity only). Parents/guardians see a child's record through an explicit link (status only in the disabled API).
 - Identity checks never display the date of birth (`dobMatches` in reception). Apply the same idea: the app should not reveal identifiers to someone who has not proven who they are.
 - Tribe and religion are only recorded when the hospital turns on *Record tribe and religion*; never show or export them by default.
 - Every staff opening of a record is logged (`useRecordView`, *Access history*). The patient should be able to see **who viewed or changed their record and when** (from `audit_log`, staff names and roles; no internal notes).
@@ -83,3 +83,21 @@ Managers set service prices, optional deposits and named shift delegates. Nurses
 Offer secure incoming alerts with acknowledgement, escalation and cancellation. After selecting a verified receiving team, offer optional time-limited location sharing for this journey only. Show recipient, expiry, estimated arrival and Stop sharing. Stop on arrival, withdrawal, diversion or timeout. Restrict access to assigned receiving staff and discard location history. Permit manual ETA without GPS.
 
 For routine referrals let the doctor propose an appointment or the patient select one later. Require patient confirmation with a conflict-safe slot hold. Support in-person confirmation, phone confirmation and printed details when the app is absent. Record patient response, channel, operator and time. A proposal is not confirmed care. Reuse the authorised referral protocol in docs/REFERRALS.md. A capacity report or printed letter grants no access to clinical records.
+
+## Session one integration and review register
+
+- Build the web app with VITE_HMS_DEMO_MODE=true and open /demo/care. Use the displayed fictional challenge and 12 April 1988. Review the facility, accept or decline, and open Today. The browser reads the local demo hospital and applies the shared Cashier calculation. Native training uses a fixture. The QR and contact check are simulated. Keep this origin separate from real staff storage. Never enter actual identifiers.
+- The Work entry keeps Console authentication separate. Configure only a reviewed Console origin. Platform privileges grant no personal session. The production personal client still needs the central identity service, secure recovery, token renewal and revocation, and separate storage. Never connect the training client to a live issuer.
+- Keep CARE_ENABLED and VITE_CARE_ENABLED off. The API requires CARE_ISSUER and CARE_PUBLIC_KEY. POST /care/me uses an RS256 personal bearer with verified contact, personal workspace and dibia-personal audience. Use register, pair, account, accept, home and withdraw operations. The real pairing direction differs from the rehearsal. The member shows a single-use code to authorised Reception staff. POST /care/reception records the in-person evidence reference against an existing branch record. The member explicitly accepts within ten minutes. A number, shared phone, payment or QR alone confers no access.
+- Only adult self links expose visit dates, statuses, current cashier balance and receipt summaries. Verified guardian links expire within 90 days and by majority and expose current status only. Adult proxies, disputes, safeguarding, full document requests, patient-facing access history and clinical release workflows remain open. No clinical notes are projected.
+- Test from the repository root with node --test backend/test/personal-care.test.js and node backend/test/care-postgres.mjs with temporary @electric-sql/pglite 0.6.4 available in the backend. The latter creates an in-memory database. Never use a hospital database.
+
+### Open release decisions
+
+Review weekly and before enabling a service. Record owner, evidence, jurisdiction, date and expiry. The supplied Nigeria register is research, with all approvals outstanding.
+
+- 01–10, privacy officer and counsel. Review legal bases, sensitive data conditions, DPIA, registrations, processor contracts, locations, incident response and rights handling.
+- 11–20, clinical governance and privacy. Verify licences, consent, guardian authority, chart reconciliation, correction, retention and referral withdrawal. Keep emergency help independent of registration and payment.
+- 21–27, service leads and finance. Hold dispensing, automatic lab release, insurance decisions, wallet custody and payments pending approval. Verify provider settlement before changing queues.
+- Central security team. Reconcile the supplied HMS audit with current staff sync, workstation isolation, support access and remote-access controls. Review identity proofing, lost devices, audit retention, access revocation, dependency provenance and release settings independently before production.
+- Product. Sequence booking and follow-up, released results, medicines, discharge guidance, itemised bills, prevention and family goals. Coordinate capacity and referral integration with central HMS. Never interpret reported capacity as acceptance.
