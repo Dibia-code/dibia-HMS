@@ -1,0 +1,5 @@
+.capacity-box {grid-column:1/-1;padding:14px;background:#ebf5f3;border-radius:14px;color:#183a42;min-width:0;overflow-wrap:anywhere}
+.capacity-site {background:white;padding:14px;margin-top:12px;border:1px solid #c3dcda;border-radius:10px}
+.capacity-box :is(button,input,select) {max-width:100%;padding:9px;border-radius:8px;border:1px solid #91b9b5;margin:4px;background:white;color:#134842}
+.capacity-box button {cursor:pointer;background:#125d59;color:white}
+.capacity-box summary {cursor:pointer;font-weight:600;margin:10px 0}

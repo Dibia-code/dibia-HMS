@@ -1,3 +1,4 @@
+import Capacity from '../departments/Capacity'
 import { Signature } from '../departments/Signature'
 import { PrintLetter } from '../departments/PrintLetter'
 import { visitLetter } from '../departments/letters'
@@ -415,6 +416,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
                     aria-checked={(form.destination || 'review') === key} className={(form.destination || 'review') === key ? 'on' : ''}
                     onClick={() => changeField('destination', key)}>{label}</button>)}
                 </div>
+                {hmsDemoModeEnabled() && form.destination==='referral' && <Capacity visitNo={visit.visitNo} urgent={!!visit.route?.emergency} choose={name=>changeField('destinationDetail',name)}/>}
                 {['followup', 'referral', 'admission'].includes(form.destination) &&
                   <Field label="Date or receiving team and instructions" htmlFor="destination-detail" required>
                     <Input id="destination-detail" value={form.destinationDetail || ''} onChange={(event) => changeField('destinationDetail', event.target.value)} />
