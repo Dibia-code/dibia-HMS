@@ -6,7 +6,7 @@ import { dailyGoals, nextStep, consoleLogin } from '../../../../backend/src/shar
 import { trainingClaim } from '../../../../backend/src/shared/careTraining.js'
 import { findCare } from '../../../../phone-app/directory.ts'
 import { readSample } from './training'
-import './care.css'
+import careStyles from './care.css?inline'
 
 const tabs = [
   ['Today', 'home'],
@@ -234,6 +234,7 @@ export default function MyCare() {
   )
   return (
     <main className="care">
+      <style>{careStyles}</style>
       <header>
         <strong>Dibia</strong>
         <small>Fictional demo</small>
