@@ -21,7 +21,7 @@ export const NAV = [
   {
     module: 'mortuary',
     items: [{ to: 'mortuary', label: 'Mortuary', icon: 'dashboard', perm: PERM.DASHBOARD_VIEW,
-      wardRoles: ['facility_admin','general_manager','doctor','cashier'] }],
+      wardRoles: ['facility_admin','general_manager','doctor','cashier','mortuary_attendant'] }],
   },
   {
     module: 'reception',

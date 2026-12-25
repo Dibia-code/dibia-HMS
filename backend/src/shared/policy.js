@@ -26,6 +26,7 @@ const ROLE_PERMISSIONS = {
   cashier: new Set(['dashboard.view', 'billing.collect', 'billing.view', 'billing.edit', 'billing.refund', 'report.submit', 'settings.devices']),
   doctor: new Set(['dashboard.view', 'patients.manage', 'queue.view', 'queue.manage']),
   nurse: new Set(['dashboard.view', 'patients.manage', 'queue.view', 'queue.manage']),
+  mortuary_attendant: new Set(['dashboard.view']),
   laboratory_technician: new Set(['dashboard.view', 'patients.manage', 'queue.view']),
 }
 
@@ -109,7 +110,7 @@ export function canReadSyncEntity(entity, auth) {
   const can = (permission) => hasPermission({
     permission, roles: auth.roles, grants: auth.permGrants, denies: auth.permDenies,
   })
-  if (auth.roles?.length === 1 && auth.roles.includes('general_manager') && !auth.permGrants?.length)
+  if (auth.roles?.length === 1 && (auth.roles.includes('mortuary_attendant') || (auth.roles.includes('general_manager') && !auth.permGrants?.length)))
     return ['hospitals','branches'].includes(entity)
   const review = auth.roles?.includes('cashier') && can('billing.view') && can('collections.review')
   if(['diagnostic_orders','diagnostic_services','surgeries'].includes(entity)){

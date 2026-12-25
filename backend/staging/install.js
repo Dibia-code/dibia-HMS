@@ -18,7 +18,7 @@ validateStaging(env)
 async function provision() {
   const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {auth:{persistSession:false}}).auth.admin
   const {rows} = await query("select code from public.roles where code <> 'platform_super_admin' order by code")
-  if (rows.length !== 19) throw Error('Review training roles')
+  if (rows.length !== (rows.some(r=>r.code==='mortuary_attendant') ? 20 : 19)) throw Error('Review training roles')
   for (const {code} of rows) {
     const email = code+'@staff.example.com'
     if ((await query('select 1 from auth.users where email=$1 and raw_app_meta_data->>\'dibia_sample_role\'=$2',[email,code])).rowCount) continue

@@ -113,7 +113,8 @@ function Workspace({ id, user, remote }) {
     roles = roleList(mod)
   const [role, choose] = useState(roles[0]),
     [seat, switchSeat] = useState('A')
-  const actor = demo
+  const attendant = demo && user.roles?.includes('mortuary_attendant')
+  const actor = attendant ? {roles:user.roles,id:user.userId,training:true} : demo
     ? {
         roles: [role],
         id: role + '-' + seat,
@@ -148,6 +149,7 @@ function Workspace({ id, user, remote }) {
     try {
       let value
       if (demo) {
+        if (attendant && id !== 28) throw Error("Mortuary access only")
         const key = 'dibia.demo.department.v1.' + id
         const records = JSON.parse(localStorage.getItem(key) || '[]')
         if (body) {
@@ -288,7 +290,7 @@ function Workspace({ id, user, remote }) {
       )}
       {state?.enabled && state.canRead && (
         <>
-          {demo && (
+          {demo && !attendant && (
             <div className="seats">
               <label>
                 Sample role

@@ -28,7 +28,7 @@ begin
     insert into public.staff_roles(id,hospital_id,staff_id,role) values(h||r.code,h,h||r.code,r.code);
     n:=n+1;
   end loop;
-  if n<>19 then raise exception 'Incomplete training roster'; end if;
+  if n<>(select count(*) from public.roles where code <> 'platform_super_admin') or n not in (19,20) then raise exception 'Incomplete training roster'; end if;
   insert into public.module_entitlements(hospital_id,module_code,source,status,starts_at) select h,code,'training','entitled',now() from public.modules;
   insert into public.tenant_modules(hospital_id,module_code,status,activated_at) select h,code,'enabled',now() from public.modules;
   insert into public.patients(id,hospital_id,branch_id,dibia_id,first_name,last_name,date_of_birth,sex)
