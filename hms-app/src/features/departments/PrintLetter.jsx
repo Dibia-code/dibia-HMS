@@ -30,6 +30,7 @@ export function PrintLetter({letter, facility, training}) {
     <h3>{letter.title}</h3>
     <b>Patient · {letter.patient}</b>
     {letter.lines.map((line,i)=><p key={i}>{line}</p>)}
+    {training && /^data:image\/png;base64,/.test(letter.sampleMark) && <img alt="Sample signature" width="145" src={letter.sampleMark}/>}
     <p>Signed electronically by {letter.signer}</p>
   </article>
   function print() {
