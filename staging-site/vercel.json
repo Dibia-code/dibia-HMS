@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "patient/session-one": false } },
   "rewrites": [
     {
       "source": "/api/:path*",

@@ -1,0 +1,20 @@
+<svg viewBox="0 0 540 420" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#cbe4dc"/><stop offset=".67" stop-color="#ffe9c6"/></linearGradient>
+<linearGradient id="hill" x2="1" y2="1"><stop stop-color="#348372"/><stop offset="1" stop-color="#084941"/></linearGradient>
+<path id="leaf" d="M0 0Q-38-48 0-92Q37-46 0 0"/>
+<g id="plant"><use href="#leaf" transform="rotate(-55)"/><use href="#leaf" transform="translate(0 -42) rotate(42)"/><use href="#leaf" transform="translate(-2 -92) rotate(-23)"/><path stroke="#e4d991" fill="none" d="M0 75Q10-98-29-153M0 0L-52-37M1-40L41-89"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h540v420H0z"/>
+<circle cx="295" cy="154" r="81" fill="#ffdeaa"/><circle cx="295" cy="154" r="68" fill="#fff4cb"/>
+<path fill="#97c8ae" d="M0 132Q90 112 200 187T410 185Q489 145 540 155V420H0Z"/>
+<path fill="#66a991" d="M0 240Q123 198 243 231T540 132V420H0Z"/>
+<path fill="#dfdc96" d="M0 189Q95 185 194 243T540 245V420H0Z"/>
+<path fill="#92bd78" d="M540 191Q400 208 294 284T0 273V420H540Z"/>
+<path fill="#fbe8b6" d="M276 255C177 264 378 288 291 311Q135 350 154 420H344Q253 370 333 328C425 280 203 270 276 255"/>
+<path fill="url(#hill)" d="M0 232Q136 244 221 341L120 420H0ZM540 258Q400 285 301 370L368 420H540Z"/>
+<g fill="#0b584c"><use href="#plant" transform="translate(460 360) rotate(8) scale(1.5)"/><use href="#plant" transform="translate(66 359) rotate(-9) scale(1.2)"/></g>
+<g fill="#318970"><use href="#plant" transform="translate(110 430) rotate(19) scale(.92)"/><use href="#plant" transform="translate(421 426) rotate(-8) scale(.7)"/></g>
+<g fill="#f2ad75"><circle cx="138" cy="355" r="7"/><circle cx="162" cy="362" r="5"/><circle cx="410" cy="354" r="6"/><circle cx="431" cy="334" r="8"/></g>
+<path d="M122 111q12-3 19 8q2-12 16-16m-2-17q9-2 13 6q4-9 11-9" stroke="#20594b" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,276 @@
+.care:has(.journal),
+body:has(.journal) {
+  background: #faf9f5;
+}
+.care:has(.journal) header {
+  border-bottom: 1px solid #dddfd7;
+  padding-block: 14px;
+}
+.journal .pair,
+.journal .invoice,
+.journal .event,
+.journal .habit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.journal .greeting {
+  margin: 25px 0 22px;
+}
+.journal h1 {
+  margin: 5px 0 0;
+  font-size: clamp(32px, 5vw, 54px);
+}
+.journal .greeting button {
+  border: 1px solid #ccd6cf;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.journal .invoice {
+  background: #104b40;
+  color: #fff;
+  border-radius: 20px;
+  padding: 28px 34px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.invoice:after {
+  content: '';
+  position: absolute;
+  inset: -140% -8% -140% 32%;
+  background: repeating-radial-gradient(
+    ellipse at 80% 53%,
+    transparent 0 9px,
+    #ade7c637 10px 11px,
+    transparent 12px 16px
+  );
+  transform: rotate(-23deg);
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.journal .invoice h2 {
+  font: normal 48px/1.12 Georgia;
+  letter-spacing: -2px;
+  margin: 8px 0;
+}
+.journal .invoice small {
+  font: normal 18px Georgia;
+  letter-spacing: 0;
+}
+.journal .invoice span,
+.journal .invoice p {
+  color: #d4ebe3;
+  font-size: 15px;
+}
+.journal .invoice button {
+  background: #e3f4be;
+  color: #123d2f;
+  padding-inline: 22px;
+  border-radius: 40px;
+}
+.spread {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 6%;
+  margin: 28px 0;
+}
+.journal h2 {
+  font: normal 29px Georgia;
+  letter-spacing: -0.8px;
+  margin: 0 0 12px;
+}
+.journal .event,
+.journal .habit {
+  padding: 15px 0;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  border-radius: 0;
+}
+.journal .event small,
+.journal .habit small {
+  display: block;
+  font-weight: 400;
+  color: #586862;
+  font-size: 14px;
+  margin-top: 3px;
+}
+.journal .event strong,
+.journal .habit button,
+.journal .adjust {
+  margin-left: auto;
+  color: #12614d;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 0;
+}
+.event + .event {
+  border-top: 1px solid #dde2dc;
+}
+.journal .tick {
+  border-radius: 50%;
+  height: 26px;
+  width: 26px;
+  flex: none;
+  border: 1.5px solid #75978b;
+  display: grid;
+  place-items: center;
+}
+.journal .checked {
+  background: #dcebdd;
+  border: none;
+}
+.journal .calendar {
+  background: #f7e4ce;
+  text-align: center;
+  padding: 8px 16px;
+  font-size: 12px;
+  text-transform: uppercase;
+  border-radius: 12px;
+  color: #83401c;
+}
+.calendar b {
+  display: block;
+  font-size: 22px;
+}
+.journal .confirm {
+  background: #e0ebe5;
+  width: 100%;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.schedule .event + h2 {
+  border-top: 1px solid #dde2dc;
+  padding-top: 21px;
+  margin-top: 6px;
+}
+.pressure {
+  background: #ebeaf6;
+  color: #332e54;
+  border-radius: 20px;
+  padding: 22px 25px;
+}
+.pressure .caption {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+.pressure .measure {
+  font: 42px Georgia;
+  letter-spacing: -2px;
+  margin-top: 13px;
+}
+.measure span {
+  font: 14px system-ui;
+  letter-spacing: 0;
+}
+.journal .pressure p,
+.pressure .days {
+  font-size: 13px;
+  color: #635f79;
+}
+.pressure svg[role] {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+}
+.pressure .days {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.pressure details,
+.charge {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #30255420;
+  font-size: 14px;
+}
+.pressure summary {
+  font-weight: 600;
+}
+.journal .habit {
+  padding: 18px 4px 0;
+}
+.journal .adjust {
+  min-height: 36px;
+  margin-left: 4px;
+}
+.care:has(.journal) nav {
+  position: sticky;
+  bottom: 6px;
+  box-shadow: 0 3px 20px #183f3412;
+  z-index: 2;
+}
+@media (max-width: 700px) {
+  .spread {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin: 22px 0;
+  }
+  .journal .invoice {
+    align-items: start;
+    flex-direction: column;
+    padding: 20px;
+  }
+  .journal .invoice h2 {
+    font-size: 41px;
+  }
+  .journal .invoice button {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .journal .greeting {
+    margin: 17px 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .journal .greeting button {
+    font-size: 12px;
+    padding: 6px;
+    min-height: 36px;
+  }
+  .journal .event {
+    gap: 9px;
+    font-size: 15px;
+  }
+  .journal .invoice span,
+  .journal .invoice p {
+    font-size: 14px;
+  }
+  .journal h2 {
+    font-size: 26px;
+  }
+}
+.care:has(.journal) {
+  display: flex;
+  flex-direction: column;
+}
+.care:has(.journal) header {
+  order: -2;
+}
+.care:has(.journal) nav {
+  order: -1;
+  position: static;
+  margin: 10px 0 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.care:has(.journal) nav button {
+  flex-direction: row;
+  gap: 7px;
+  min-height: 42px;
+}
+@media (max-width: 740px) {
+  .care:has(.journal) nav button {
+    flex-direction: column;
+    gap: 3px;
+  }
+}

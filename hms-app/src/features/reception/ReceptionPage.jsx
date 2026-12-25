@@ -1,3 +1,4 @@
+import ReceptionLink from '../care/ReceptionLink'
 import {useIntakeDraft} from '@/components/shell/IntakeDrafts'
 import {registrationContact, needsContact} from '@/lib/contact'
 import ContactFields from '@/components/ContactFields'
@@ -558,6 +559,7 @@ export default function ReceptionPage() {
           </Card>
           <IdentityCheck key={existing.id} patient={existing} confirmed={identityConfirmed} onConfirm={setIdentityConfirmed} />
           {confirmBlock}
+          {identityConfirmed && existing && !existing.identityPending && import.meta.env.VITE_CARE_ENABLED === "true" && import.meta.env.VITE_HMS_DEMO_MODE !== "true" && <ReceptionLink key={existing.id} patientId={existing.id}/>}
           {identityConfirmed && <Card>
             <CardHead title="Appointments · Lagos time"/>
             <p>Use the clinic and doctor selected above. Choose a new time to book or move.</p>
