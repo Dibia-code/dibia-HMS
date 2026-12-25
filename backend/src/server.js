@@ -590,7 +590,7 @@ app.post('/staff/:staffId/access-code', auth, requireRole('facility_admin','ceo_
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
   const createDeviceLink = req.body?.createDeviceLink === true
   const deviceName = String(req.body?.deviceName || '').trim().slice(0, 100)
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician','mortuary_attendant'])
   if (!staffId || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || accessCode.length < minPasswordLength || !roles.length || roles.some((row) => !row?.id || !supported.has(row.role)) || createDeviceLink && !deviceName) return apiError(res, `Staff name, email, supported roles, and an access code of at least ${minPasswordLength} characters are required`, 400)
   const branchId = staff.branchId || null
   if (branchId && !await getBranch(req.auth.tenantId, branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)
@@ -645,7 +645,7 @@ app.patch('/staff/:staffId/access', auth, (req, res, next) => {
   if (!staff) return apiError(res, 'Staff member not found in this hospital', 404)
   if (!staff.authUserId) return apiError(res, 'Create a staff sign-in account before changing access', 409)
   const roles = Array.isArray(req.body?.roles) ? req.body.roles : []
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','general_manager','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician','mortuary_attendant'])
   if (!roles.length || roles.some((row) => !row?.id || !supported.has(row.role))) return apiError(res, 'Choose at least one supported staff role', 400)
   const elevated = new Set(['facility_admin','ceo_owner','super_admin'])
   if (roles.some((row) => elevated.has(row.role)) && !req.auth.roles.some((role) => elevated.has(role))) return apiError(res, 'Only hospital administrators can assign administrator roles', 403)
@@ -771,7 +771,7 @@ app.post('/platform/tenants/:tenantId/users', platformAuth, asyncRoute(async (re
   const tenant = await getTenant(req.params.tenantId)
   if (!tenant) return apiError(res, 'Hospital tenant not found', 404)
   const name = String(req.body?.name || '').trim(), email = String(req.body?.email || '').trim().toLowerCase(), password = String(req.body?.password || ''), role = String(req.body?.role || 'facility_admin')
-  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician'])
+  const supported = new Set(['super_admin','facility_admin','ceo_owner','branch_manager','pharmacist','superintendent_pharmacist','receptionist','cashier','dispenser','pharmacy_cashier','inventory_officer','sales_staff','accountant','warehouse_officer','doctor','nurse','ward_assistant','laboratory_technician','mortuary_attendant'])
   if (!name || !email || password.length < minPasswordLength || !supported.has(role)) return apiError(res, 'Name, valid email, supported role, and a sufficiently long password are required', 400)
   const branches = await listBranches(tenant.id), branchId = req.body?.branchId || branches[0]?.id || null
   if (req.body?.branchId && !branches.some((branch) => branch.id === branchId)) return apiError(res, 'Branch does not belong to this hospital', 400)

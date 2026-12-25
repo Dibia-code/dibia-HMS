@@ -6,7 +6,7 @@ import {
   day,
   requireThat as check,
 } from './core.js'
-const staff = [admin, manager],
+const staff = [admin, manager, 'mortuary_attendant'],
   pay = 'cashier'
 const charge = (d, t) =>
   (1 + (Date.parse(day(t)) - Date.parse(d.arrival)) / 86400000) *

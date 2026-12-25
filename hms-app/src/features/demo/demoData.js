@@ -10,13 +10,14 @@ export const DEMO_ROLES = [
   { id: 'st_h_nurse', label: 'Nurse', email: 'nursing@demohospital.ng', note: 'Open the shift worklist, shared ward chart and medication rounds', route: 'nursing' },
   { id: 'st_h_nurse_relief', label: 'Incoming nurse', email: 'relief@demohospital.ng', note: 'Accept an offered handover and take over the patient worklist', route: 'nursing' },
   { id: 'st_h_chew', label: 'CHEW / nursing support', email: 'chew@demohospital.ng', note: 'Review assigned ward support and escalation', route: 'nursing' },
+  { id: 'st_h_mortuary', label: 'Mortuary Attendant', email: 'mortuary@demohospital.ng', note: 'Receive, track and check tagged cases', route: 'mortuary' },
   { id: 'st_h_lab', label: 'Laboratory Scientist', email: 'lab@demohospital.ng', note: 'Take walk-in and doctor requests, collect specimens, enter results', route: 'diagnostics' },
   { id: 'st_h_doctor', label: 'Doctor', email: 'doctor@demohospital.ng', note: 'Review patients and clinical work', route: 'doctor' },
 ]
 
 export const DEMO_TOUR = [
   { title: 'Start as the hospital admin', detail: 'Review the hospital overview and its current activity.', role: 'st_h_admin', route: 'dashboard', action: 'Open dashboard' },
-  { title: 'Mortuary', detail: 'Receive a tagged case, review holds and check release authority.', role: 'st_h_admin', route: 'mortuary', action: 'Open mortuary' },
+  { title: 'Mortuary', detail: 'Receive a tagged case, review holds and check release authority.', role: 'st_h_mortuary', route: 'mortuary', action: 'Open mortuary' },
   { title: 'Set up the hospital', detail: 'Review departments, workspace settings and hospital preferences.', role: 'st_h_admin', route: 'settings', action: 'Open settings' },
   { title: 'Manage staff access', detail: 'Review staff roles, permissions and account status.', role: 'st_h_admin', route: 'staff', action: 'Open staff' },
   { title: 'Review device access', detail: 'See how hospital admins review and manage device access.', role: 'st_h_admin', route: 'devices', action: 'Open devices' },

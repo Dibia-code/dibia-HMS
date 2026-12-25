@@ -21,6 +21,7 @@ export const ROLE = {
   DOCTOR: 'doctor',
   WARD_ASSISTANT: 'ward_assistant',
   NURSE: 'nurse',
+  MORTUARY_ATTENDANT: 'mortuary_attendant',
   LABORATORY_TECHNICIAN: 'laboratory_technician',
 }
 
@@ -44,6 +45,7 @@ export const ROLES = [
   { slug: ROLE.DOCTOR, label: 'Doctor' },
   { slug: ROLE.WARD_ASSISTANT, label: 'Ward support' },
   { slug: ROLE.NURSE, label: 'Nurse' },
+  { slug: ROLE.MORTUARY_ATTENDANT, label: 'Mortuary Attendant' },
   { slug: ROLE.LABORATORY_TECHNICIAN, label: 'Laboratory Scientist' },
 ]
 

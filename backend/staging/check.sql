@@ -7,7 +7,7 @@ update public.patients set first_name='Changed' where hospital_id='dibia_trainin
 select private.reset_training_hospital();
 do $$
 begin
-  assert (select count(*) from public.staff where hospital_id='dibia_training_v1') = 19;
+  assert (select count(*) from public.staff where hospital_id='dibia_training_v1') = (select count(*) from public.roles where code <> 'platform_super_admin');
   assert (select count(*) from public.patients where hospital_id='dibia_training_v1' and first_name='Training') = 12;
   assert exists(select from public.tenants where id='control');
   assert not has_function_privilege('authenticated','private.reset_training_hospital()','execute');
