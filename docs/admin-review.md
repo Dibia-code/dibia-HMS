@@ -35,3 +35,17 @@ Use fictional Nneka Obi to review collections, outstanding balances, shift diffe
 Filter collections by Patient self-pay. The fictional ₦5,500 transfer DEMO-PS-001 belongs to Umuahia Outreach and has no cashier. A trusted payment integration must persist channel patient_self_service, completed status and providerReference after verifying settlement, tenant, amount and invoice and deduplicating callbacks. Unconfirmed transfers must remain outside receipts. Ordinary client sync cannot create provider receipts. Checkout and provider callbacks were unavailable on this branch and remain to be connected.
 
 Apply 202612140002_general_manager.sql in an isolated review database before authenticated testing. Verify a manager-only account, revocation on the next request, hospital isolation, handover visibility and duplicate payment callbacks before rollout. Browser review used fictional local data only.
+
+### Gradual delegation
+
+In Staff, edit Nneka Obi and choose individual duties under General Manager. Start with inventory viewing or audit review. Add expense recording, supplier and purchase order management, or inventory editing independently. Inventory editing includes viewing. Existing branch restrictions continue to apply to operational changes. Audit review can expose sensitive staff activity, so agree on access with the owner first.
+
+The owner or hospital administrator controls the appointment. Explicit denials take priority. Removing oversight clears the selected duties in the form and the API ignores them without the appointment. Separate roles and direct grants survive. Check the combined access summary before saving. No duty here confers clinical authority, staff administration or refund permission.
+
+### Version 3 integration with clinical/dictation-review
+
+Each duty can last until revoked or for 4, 8, 12 or 24 hours from selection. Check the WAT expiry before saving. Existing access audit records capture the individual grants including their expiry. The shared policy evaluates each timed grant at read and write checks. The browser refreshes permission state at expiry and on focus. A limited duty does not curtail an independent grant. No schema changes are needed for these strings in the existing grant list.
+
+The PR #87 browser rehearsal now separates staffed bed and receiving desk management, appointment administration and optional deposit configuration. The three TEST duties never grant hosted writes to appointments, payments or facility settings. Staffed capacity still goes stale after ten minutes. Collections in the fictional hospital are marked TEST.
+
+Central follow-up includes server-authoritative scheduling against rosters, authenticated capacity and appointment updates, provider settlement, deposit policy, delegated approvals, department and service configuration and staff supervision. Review existing department rights separately before granting a manager appointment. Validate remote revocation, offline caches and queued writes against a temporary database before rollout. No clinical credentials, production activation or remote access change is included.

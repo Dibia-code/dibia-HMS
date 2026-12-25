@@ -1,3 +1,4 @@
+import { useAuth } from '@/auth/AuthContext'
 import { useMemo, useState } from 'react'
 import { Card, CardHead, StatCard } from '@/components'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
@@ -5,6 +6,7 @@ import { collectionSummary, receipts, watDate } from '@/lib/collections'
 import { naira } from '@/lib/format'
 
 export default function Collections({ repo, pharmacy = false }) {
+  const { user } = useAuth()
   const [filters, set] = useState({date: watDate(Date.now())})
   const {data} = useLiveQuery(async () => Promise.all(
     ['payments','sales','refunds','branches','staff'].map(key => pharmacy && key === 'payments' ? [] : repo.list(key))
@@ -29,7 +31,7 @@ export default function Collections({ repo, pharmacy = false }) {
   }
   const change = key => e => set({...filters,[key]:e.target.value})
   return <Card className="mb-3">
-    <CardHead title={pharmacy ? 'Pharmacy collections' : 'Collections by department'} />
+    <CardHead title={(pharmacy ? 'Pharmacy collections' : 'Collections by department') + (user?.hospitalId === 'hosp_demo' ? ' · TEST' : '')} />
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10,marginBottom:16}}>
       <label>Date · WAT<input className="input" type="date" value={filters.date} onChange={change('date')}/></label>
       {Object.entries({branch:'Branch',department:'Department',cashier:'Cashier or self-pay',method:'Method'}).map(([key,title]) =>

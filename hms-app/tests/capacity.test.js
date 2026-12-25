@@ -16,3 +16,17 @@ test('booking requires patient response and refuses duplicate or past slots',()=
  assert.throws(()=>book(slot,[one],0))
  assert.throws(()=>book(slot,[],Date.parse('2031-01-01')))
 })
+
+import { expandGrants } from '../../backend/src/shared/manager.js'
+test('receiving duties are independent and expire even during manager cover',()=>{
+ const roles=['general_manager']
+ const now=1900000000000
+ const rights=(keys,time=now)=>capacityRights(roles,false,p=>p==='operations.review'||expandGrants(roles,keys,[],time).includes(p))
+ const off={manager:false,report:false,schedule:false}
+ assert.deepEqual(rights(['manager.deposit']),off)
+ assert.deepEqual(rights(['manager.appointments']),{...off,schedule:true})
+ const timed=['manager.capacity@1900000000001']
+ assert.deepEqual(rights(timed),{manager:true,report:true,schedule:false})
+ assert.deepEqual(rights(timed,now+1),off)
+ assert.deepEqual(expandGrants(roles,['manager.appointments']),['training.appointments'])
+})
