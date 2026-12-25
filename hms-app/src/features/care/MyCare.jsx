@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { toQR } from 'toqr'
 import { Icon } from '@/components/Icon'
-import PwaUpdatePrompt from '@/components/PwaUpdatePrompt'
+import { useCareUpdates } from './useCareUpdates'
 import { dailyGoals, nextStep, consoleLogin } from '../../../../backend/src/shared/care.js'
 import { trainingClaim } from '../../../../backend/src/shared/careTraining.js'
 import { findCare } from '../../../../phone-app/directory.ts'
@@ -154,6 +154,7 @@ export default function MyCare() {
   const [page, setPage] = useState('welcome'),
     [member, setMember] = useState(null),
     [pending, review] = useState(null)
+  useCareUpdates(page === 'welcome' && !member && !pending)
   const [goal, choose] = useState(''),
     [done, mark] = useState(false),
     [online, connected] = useState(navigator.onLine)
@@ -477,7 +478,6 @@ export default function MyCare() {
           </>
         )}
       </footer>
-      <PwaUpdatePrompt />
     </main>
   )
 }
