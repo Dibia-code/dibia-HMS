@@ -66,6 +66,7 @@ export function ScribeButton({ fields, values, onChange, onActiveChange, label =
 
   const start = useCallback(async () => {
     setError('')
+    if (wanted.current) return
     const Recognition = speechApi()
     if (!Recognition) { setError('Voice dictation needs Chrome or Edge on this device.'); setOn(true); return }
     const r = new Recognition()
@@ -80,6 +81,7 @@ export function ScribeButton({ fields, values, onChange, onActiveChange, label =
       return
     }
     r.onresult = (event) => {
+      if (!wanted.current || rec.current !== r) return
       let pending = ''
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i]
@@ -89,15 +91,27 @@ export function ScribeButton({ fields, values, onChange, onActiveChange, label =
       setInterim(pending)
     }
     r.onerror = (event) => {
+      if (rec.current !== r || !wanted.current) return
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') { setError('The microphone is blocked. Allow it for this site, then tap the microphone again.'); wanted.current = false }
-      else if (event.error === 'language-not-supported') r.lang = 'en-GB'
-      else if (event.error === 'network') setError('Speech service unreachable. Check the connection; typing still works.')
+      else if (event.error === 'language-not-supported' && r.lang === 'en-NG') {r.lang='en-GB';return}
+      else if (event.error === 'no-speech') return
+      else setError('Local recognition interrupted. Check the language pack and microphone, then retry.')
+      wanted.current=false
+      stopMeter()
+      onActiveChange?.(null)
     }
-    // Chrome ends recognition after a silence; restart until the clinician says stop.
-    r.onend = () => { if (wanted.current) { try { r.start() } catch { /* starting */ } } else setOn(false) }
+    r.onend = () => {
+      if (rec.current!==r || !wanted.current) return
+      try { r.start() } catch {
+        wanted.current=false
+        stopMeter()
+        onActiveChange?.(null)
+        setError('Listening stopped. Close and resume when ready.')
+      }
+    }
     rec.current = r
     wanted.current = true
-    try { r.start() } catch (err) { setError(err.message); return }
+    try { r.start() } catch (err) { wanted.current=false; setError(err.message);setOn(true);return }
     setOn(true)
     onActiveChange?.(active$.current)
     try {
@@ -119,18 +133,23 @@ export function ScribeButton({ fields, values, onChange, onActiveChange, label =
 
   // F9 (or a foot pedal set to send F9) starts and stops dictation without touching the screen.
   useEffect(() => {
-    const key = (event) => { if (event.key === 'F9') { event.preventDefault(); if (wanted.current) stop(); else start() } }
+    const key = (event) => { if (event.key === 'F9' && !event.repeat) { event.preventDefault(); if (wanted.current) stop(); else start() } }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [start, stop])
   useEffect(() => () => { wanted.current = false; try { rec.current?.stop() } catch { /* gone */ } stopMeter() }, [])
 
+  useEffect(()=>{
+    const hide=()=>{if(document.hidden && wanted.current) stop()}
+    document.addEventListener('visibilitychange',hide)
+    return ()=>document.removeEventListener('visibilitychange',hide)
+  },[stop])
   const activeLabel = fields.find((f) => f.key === active)?.label
   const bars = [0.55, 0.85, 1, 0.75, 0.5]
 
   return <>
     <button type="button" className={`sc-trigger${on ? ' on' : ''}`} aria-pressed={on} onClick={() => (on ? stop() : start())}>
-      <Icon name="mic" size={17} />{on ? 'Dictating' : label}<kbd>F9</kbd>
+      <Icon name="mic" size={17} />{on ? (error ? 'Close' : 'Dictating') : label}<kbd>F9</kbd>
     </button>
     {on && createPortal(<div className="sc-dock" role="region" aria-label="Voice dictation">
       <button type="button" className="sc-mic" onClick={stop} aria-label="Stop dictation" style={{ '--level': level }}>
@@ -150,6 +169,7 @@ export function ScribeButton({ fields, values, onChange, onActiveChange, label =
           · {onDevice ? 'Speech is turned into text on this device' : 'Your browser\'s speech service turns speech into text'}</div>
       </div>
       <div className="sc-tools">
+        {!error && <button type="button" className="sc-tool" onClick={stop}>Pause</button>}
         <button type="button" className="sc-tool" disabled={!history.current.length} onClick={() => handle('scratch that')} aria-label="Undo last phrase"><Icon name="undo" size={18} /></button>
         <button type="button" className="sc-tool" onClick={stop} aria-label="Close dictation"><Icon name="x" size={18} /></button>
       </div>
