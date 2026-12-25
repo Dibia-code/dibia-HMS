@@ -140,3 +140,14 @@
  .cv-banner-side {justify-items:start;grid-template-columns:minmax(0,1fr)}
  .clinical-context {order:2}
 }
+
+/* Size against the actual work area, including when the side menu is open. */
+.clinical-visit {container:clerking / inline-size;min-width:0;grid-template-columns:minmax(0,1fr)}
+.clinical-visit .clinical-banner {grid-template-columns:minmax(0,1fr) minmax(0, min(40%,22rem))}
+.clinical-visit .cv-banner-side {width:100%;grid-template-columns:minmax(0,1fr)}
+.clinical-visit .cv-banner-side > * {min-width:0;max-width:100%;white-space:normal}
+.clinical-visit .cv-id p {margin:0 0 8px;line-height:1.5}
+@container clerking (max-width: 720px) {
+ .clinical-visit .clinical-banner {grid-template-columns:minmax(0,1fr)}
+ .clinical-visit .cv-banner-side {justify-items:start}
+}
