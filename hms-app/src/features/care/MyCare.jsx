@@ -1,3 +1,5 @@
+import { SampleDay, Bill } from './SampleDay'
+import { example } from './example'
 import { useEffect, useState, useRef } from 'react'
 import { toQR } from 'toqr'
 import { Icon } from '@/components/Icon'
@@ -151,11 +153,14 @@ function Claim({ finish, back }) {
   )
 }
 export default function MyCare() {
-  const [page, setPage] = useState('welcome'),
-    [member, setMember] = useState(null),
+  const preview = new URLSearchParams(location.search).get('sample') === '1'
+  const [taken, take] = useState(false),
+    [confirmed, confirm] = useState(false)
+  const [page, setPage] = useState(preview ? 'Today' : 'welcome'),
+    [member, setMember] = useState(preview ? example : null),
     [pending, review] = useState(null)
   useCareUpdates(page === 'welcome' && !member && !pending)
-  const [goal, choose] = useState(''),
+  const [goal, choose] = useState(preview ? 'Take a short walk' : ''),
     [done, mark] = useState(false),
     [online, connected] = useState(navigator.onLine)
   function go(p) {
@@ -163,6 +168,8 @@ export default function MyCare() {
     window.scrollTo(0, 0)
   }
   function clear() {
+    take(false)
+    confirm(false)
     setMember(null)
     review(null)
     choose('')
@@ -256,13 +263,35 @@ export default function MyCare() {
             <h1>Take care of you, every day.</h1>
             <p>Keep your health card handy, follow your care team’s advice and build healthy habits.</p>
             <div className="stack">
-              {button('claim', 'I have a hospital code', 'scan', 'primary')}
+              <Action
+                className="primary"
+                onClick={() => {
+                  setMember(example)
+                  choose('Take a short walk')
+                  go('Today')
+                }}
+              >
+                Explore Chinedu’s day
+              </Action>
+              {button('claim', 'I have a hospital code', 'scan', 'secondary')}
               {button('create', 'Create a personal account', 'userPlus', 'secondary')}
               {button('help', 'Get help at Reception', 'staff')}
             </div>
           </div>
           <div className="garden" />
         </div>
+      ) : page === 'Today' && member?.example ? (
+        <SampleDay
+          card={card}
+          go={go}
+          goal={goal}
+          done={done}
+          mark={mark}
+          taken={taken}
+          toggle={() => take(!taken)}
+          confirmed={confirmed}
+          confirm={() => confirm(!confirmed)}
+        />
       ) : page === 'Today' && member ? (
         <>
           <div className="line">
@@ -396,6 +425,7 @@ export default function MyCare() {
           {page === 'My Health' && <div className="tile">{goals}</div>}
           {page === 'Records' && (
             <>
+              {member?.example && <Bill />}
               <h2>Visit history</h2>
               {member?.visits?.map((v, i) => (
                 <p className="row" key={i}>
@@ -405,7 +435,9 @@ export default function MyCare() {
               ))}
               {!member?.visits?.length && <p>No linked visits.</p>}
               <h2>Bills and receipts · TEST</h2>
-              {member?.balance != null && <p>Outstanding ₦{member.balance.toLocaleString('en-NG')}</p>}
+              {!member?.example && member?.balance != null && (
+                <p>Outstanding ₦{member.balance.toLocaleString('en-NG')}</p>
+              )}
               {member?.receipts?.map((r) => (
                 <p className="row" key={r.number}>
                   {r.number} · ₦{r.amount.toLocaleString('en-NG')}
