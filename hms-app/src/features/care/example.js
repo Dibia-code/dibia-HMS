@@ -1,0 +1,13 @@
+import { sampleMember } from '../../../../backend/src/shared/careTraining'
+const date = (offset = 0) => new Date(Date.now() + 86400000 * offset)
+export const example = {
+  ...sampleMember,
+  example: true,
+  facility: 'Oji Medical Centre',
+  balance: 5600,
+  visits: [
+    { date: date(), status: 'at_cashier' },
+    { date: date(-30), status: 'closed' },
+  ],
+  receipts: [{ number: 'RCP-DEMO01', amount: 3500 }],
+}
