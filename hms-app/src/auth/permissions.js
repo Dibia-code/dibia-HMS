@@ -1,3 +1,4 @@
+import { expandGrants } from '../../../backend/src/shared/manager.js'
 import { ROLE } from './roles'
 
 // Capabilities — one permission per protected action/route. Guards and sidebar
@@ -172,3 +173,10 @@ export function landingPath() {
   return 'dashboard'
 }
 
+
+export function effectivePermissions(roles, grants, denies = [], now = Date.now()) {
+  const rights = permissionsFor(roles)
+  for (const key of expandGrants(roles, grants, denies, now)) rights.add(key)
+  for (const key of denies) rights.delete(key)
+  return rights
+}

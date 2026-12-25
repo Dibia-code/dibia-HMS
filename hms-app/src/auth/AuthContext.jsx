@@ -7,7 +7,7 @@ import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders } from '@/lib/deviceCredential'
 import { hmsBackendAuthEnabled, hmsDemoModeEnabled } from '@/lib/runtimeMode'
 import { DEMO_MODULE_CODES } from '@/data/modules'
-import { permissionsFor, can as canDo, landingPath } from './permissions'
+import { effectivePermissions, can as canDo, landingPath } from './permissions'
 
 // Production and backend-enabled development authenticate against the API.
 // Local demo mode resolves seeded staff from IndexedDB.
@@ -379,12 +379,19 @@ export function AuthProvider({ children }) {
     setScope({ reader: workspaceReader(session) })
   }, [session, setScope])
 
-  const perms = useMemo(() => {
-    const set = permissionsFor(session?.roles || [])
-    for (const p of session?.permGrants || []) set.add(p)
-    for (const p of session?.permDenies || []) set.delete(p)
-    return set
-  }, [session])
+  const [clock, setClock] = useState(Date.now)
+  useEffect(() => {
+    const now = Date.now()
+    const ends = (session?.permGrants || []).filter(g => /^manager\.\w+@\d{13}$/.test(g))
+      .map(g => Number(g.split('@')[1])).filter(end => end > now)
+    if (!ends.length) return
+    const refresh = () => setClock(Date.now())
+    const timer = setTimeout(refresh, Math.min(2147483647, Math.min(...ends) - now + 1))
+    window.addEventListener('focus', refresh)
+    return () => { clearTimeout(timer); window.removeEventListener('focus', refresh) }
+  }, [session, clock])
+  const perms = useMemo(() => effectivePermissions(session?.roles, session?.permGrants,
+    session?.permDenies, Math.max(clock, Date.now())), [session, clock])
 
   const value = useMemo(
     () => ({

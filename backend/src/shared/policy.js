@@ -1,3 +1,4 @@
+import { expandGrants } from './manager.js'
 const ALL = new Set([
   'dashboard.view', 'dashboard.admin', 'patients.manage', 'queue.view', 'queue.manage',
   'billing.collect', 'billing.view', 'billing.edit', 'billing.refund', 'pharmacy.dispense', 'pharmacy.approve',
@@ -91,7 +92,7 @@ export function canWriteEntity({ entity, operation, roles = [], grants = [], den
   if (!required) return false
   const held = new Set()
   for (const role of roles) for (const permission of ROLE_PERMISSIONS[role] || []) held.add(permission)
-  for (const permission of grants) if (typeof permission === 'string') held.add(permission)
+  for (const permission of expandGrants(roles, grants, denies)) if (typeof permission === 'string') held.add(permission)
   for (const permission of denies) held.delete(permission)
   return required.some((permission) => held.has(permission))
 }
@@ -99,7 +100,7 @@ export function canWriteEntity({ entity, operation, roles = [], grants = [], den
 export function hasPermission({ permission, roles = [], grants = [], denies = [] }) {
   const held = new Set()
   for (const role of roles) for (const value of ROLE_PERMISSIONS[role] || []) held.add(value)
-  for (const value of grants) if (typeof value === 'string') held.add(value)
+  for (const value of expandGrants(roles, grants, denies)) if (typeof value === 'string') held.add(value)
   for (const value of denies) held.delete(value)
   return held.has(permission)
 }
@@ -110,8 +111,18 @@ export function canReadSyncEntity(entity, auth) {
   const can = (permission) => hasPermission({
     permission, roles: auth.roles, grants: auth.permGrants, denies: auth.permDenies,
   })
-  if (auth.roles?.length === 1 && (auth.roles.includes('mortuary_attendant') || (auth.roles.includes('general_manager') && !auth.permGrants?.length)))
+  if (auth.roles?.length === 1 && auth.roles.includes('mortuary_attendant'))
     return ['hospitals','branches'].includes(entity)
+  const managerOnly = auth.roles?.length === 1 && auth.roles.includes('general_manager')
+  if (managerOnly) {
+    if (['products','batches','stock_movements'].includes(entity)) return can('inventory.view') || can('inventory.manage') || (entity === 'products' && can('purchasing.manage'))
+    if (['suppliers','purchase_orders'].includes(entity)) return can('purchasing.manage')
+    if (entity === 'stock_counts') return can('stocktaking.manage') || can('stocktaking.approve')
+    if (entity === 'transfers') return can('warehouse.manage')
+    if (entity === 'devices') return can('settings.devices') || can('settings.manage')
+    if (['staff','staff_roles'].includes(entity)) return can('staff.manage')
+    if (entity === 'settings') return can('settings.manage')
+  }
   const review = auth.roles?.includes('cashier') && can('billing.view') && can('collections.review')
   if(['diagnostic_orders','diagnostic_services','surgeries'].includes(entity)){
     if(auth.permDenies?.includes('clinical.workspace'))return false
@@ -128,7 +139,7 @@ export function canReadSyncEntity(entity, auth) {
   if (entity === 'hmo_claims') return can('hmo.manage')
   if (entity === 'sales' || entity === 'refunds') return review || can('pos.sell') || can('pos.refund') || can('reports.view') || can('ceo.view')
   if (entity === 'shift_reports') return can('report.submit') || can('reports.view') || can('ceo.view')
-  return true
+  return !managerOnly || ['hospitals','branches'].includes(entity)
 }
 
 const financial = new Set(['diagnostic_orders','surgeries','visits','sales','refunds','shift_reports','payments','expenses','customers'])
