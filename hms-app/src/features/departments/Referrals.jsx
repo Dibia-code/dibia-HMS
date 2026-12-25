@@ -1,3 +1,4 @@
+import Capacity from './Capacity'
 import { usePageHeader } from '@/components/shell/usePageHeader'
 import { DocumentPrint } from './PrintLetter'
 import { useEffect, useState, useRef } from 'react'
@@ -132,6 +133,7 @@ function Desk({ user }) {
   }, [data])
   return (
     <div className="departments exchange">
+      {demo && <details><summary>Receiving hospitals · beds and appointments</summary><Capacity/></details>}
       {(demo || data?.training) && (
         <p className="notice">
           Not yet clinically reviewed · Training only · Use fictional data

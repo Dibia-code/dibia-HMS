@@ -71,3 +71,15 @@ Every patient screen ends with **what to do next**, in plain words, so the patie
 
 ### Claiming a walk-in registration
 Use the same Dibia ID across reception and laboratory encounters. Let the patient claim the record in the app after identity verification. Handle shared family phones and missing numbers through assisted verification. Never use a name, number or Dibia ID alone as proof of identity. No automatic password creation at intake.
+
+## Emergency care and referrals for the shared app
+
+Allow emergency search without a login. Keep a prominent emergency call option throughout. Offer accident, fall, pain with optional body area, pregnancy emergency, other and unsure. These are search aids. Never infer a diagnosis, exclude urgent help, or require a questionnaire. Filter by staffed capability, distance, transport time and recent reports. Show full, stale and unknown facilities with phone fallback. A vacancy is never a reservation. Show who accepted the handoff and when, alternative facilities and the number to call if no response. Never delay assessment, stabilisation or transfer for app registration, location permission, booking, deposit or proof of payment.
+
+Require facility address and emergency entrance pin. Match to Google Maps place and coordinates with facility confirmation and independent verification of identity, licence, contact number and entrance before publishing. A map match alone does not verify a hospital. Route directions to the entrance. Never include symptoms or patient identity in maps queries. No paid Maps integration without approval.
+
+Managers set service prices, optional deposits and named shift delegates. Nurses or receiving clinicians report staffed capacity per service and confirm acceptance. Delegated reception may update counts. Log every change, expire reports after ten minutes or earlier on disconnection, and reserve against concurrent requests atomically. Show timestamp and fee scope. Only provider-verified transfers update hospital accounts. Never require a deposit for emergency care. Training money is simulated and marked TEST.
+
+Offer secure incoming alerts with acknowledgement, escalation and cancellation. After selecting a verified receiving team, offer optional time-limited location sharing for this journey only. Show recipient, expiry, estimated arrival and Stop sharing. Stop on arrival, withdrawal, diversion or timeout. Restrict access to assigned receiving staff and discard location history. Permit manual ETA without GPS.
+
+For routine referrals let the doctor propose an appointment or the patient select one later. Require patient confirmation with a conflict-safe slot hold. Support in-person confirmation, phone confirmation and printed details when the app is absent. Record patient response, channel, operator and time. A proposal is not confirmed care. Reuse the authorised referral protocol in docs/REFERRALS.md. A capacity report or printed letter grants no access to clinical records.
