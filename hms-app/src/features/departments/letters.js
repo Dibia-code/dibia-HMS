@@ -8,7 +8,7 @@ export function documentLetter(record) {
   const {data:d, history} = record
   const sign = history.at(-1)
   if (sign.action !== 'Sign document' || sign.actor !== d.signedBy) return null
-  const base = {date:dateText(sign.at), patient:d.patient || d.baby, ref:record.ref}
+  const base = {sampleMark:record.sampleMark,date:dateText(sign.at), patient:d.patient || d.baby, ref:record.ref}
   switch (history[0].action) {
     case 'Draft referral':
       return {...base,title:'Referral letter',lines:[
@@ -37,7 +37,7 @@ export function documentLetter(record) {
 export function visitLetter(note, patient, visitNo) {
   const f = crossFacilitySummary(note).fields
   if (note?.fields?.destination !== 'referral' || !note.author || !note.at || !f.presentingComplaint) return null
-  return {date:dateText(note.at),patient:[patient.fullName,patient.dibiaId].filter(Boolean).join(' · '),
+  return {sampleMark:note.sampleMark,date:dateText(note.at),patient:[patient.fullName,patient.dibiaId].filter(Boolean).join(' · '),
     title:'Referral letter',ref:visitNo,signer:note.author,lines:[
       'Dear receiving clinician,','Please assess this patient and advise on further care.',
        f.presentingComplaint && 'Presenting complaint — ' + f.presentingComplaint,

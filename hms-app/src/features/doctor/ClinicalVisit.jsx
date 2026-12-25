@@ -1,3 +1,4 @@
+import { Signature } from '../departments/Signature'
 import { PrintLetter } from '../departments/PrintLetter'
 import { visitLetter } from '../departments/letters'
 import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
@@ -110,6 +111,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   }
   const round = visit.type === 'inpatient'
   useRecordView({ recordType: round ? 'ward_round' : 'consultation', recordId: visit.id, patientId: patient.id, patientName: patient.fullName, label: `${round ? 'ward round notes' : 'consultation'} ${visit.visitNo}` })
+  const [mark,setMark]=useState(null)
   const [clinical, setClinical] = useState(visit.clinical || {})
   const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields ||
     {})
@@ -235,14 +237,14 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
     }
     const status = statusAfterSigning[destination]
     const saved = await save(round ? 'clinical.round_signed' : 'clinical.consultation_signed', (current, entry) => {
-      const note = { ...entry, id: current[draftKey]?.id || entry.id, fields: { ...form, destination } }
+      const note = { ...entry, ...(hmsDemoModeEnabled() && mark ? {sampleMark:mark}:{}), id: current[draftKey]?.id || entry.id, fields: { ...form, destination } }
       if (round) return { roundDraft: null, rounds: [...(current.rounds || []), note] }
       return { draft: null, consultation: note, ...(status ? { status } : {}) }
     }, round ? 'Round signed. Nursing can review the handover.' : status
       ? `Consultation signed. ${patient.fullName} moved to ${status === 'at_pharmacy' ? 'Pharmacy' : 'Cashier'} in the queue.`
       : destination === 'admission' ? `Admission requested. The ward desk will place ${patient.fullName} in a ward and bed from the Queue.`
         : 'Consultation signed.')
-    if (saved) { setNewRound(false); rememberPhrases(user.userId, form) }
+    if (saved) { setMark(null); setNewRound(false); rememberPhrases(user.userId, form) }
   }
   async function order() {
     const name = test.trim()
@@ -419,6 +421,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
                   </Field>}
               </section>}
             </fieldset>
+              {hmsDemoModeEnabled() && !draftOnly && <Signature actor={user.userId} onChange={setMark}/>}
             <div className="clinical-actions cv-actionbar">
               {!round && <Button variant="secondary" disabled={busy} onClick={() => saveDraft()}>Save draft</Button>}
               {round && error && unsavedRound && <Button variant="secondary" disabled={busy} onClick={() => saveDraft()}>Retry draft save</Button>}

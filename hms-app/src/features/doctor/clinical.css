@@ -151,3 +151,6 @@
  .clinical-visit .clinical-banner {grid-template-columns:minmax(0,1fr)}
  .clinical-visit .cv-banner-side {justify-items:start}
 }
+.mark-pad {margin:14px 0;padding:12px;border:1px solid var(--hairline);border-radius:12px;min-width:0}
+.mark-pad summary {cursor:pointer;font-weight:600}
+.mark-pad :is(label,img,canvas,input) {display:block;max-width:100%;margin:8px 0}

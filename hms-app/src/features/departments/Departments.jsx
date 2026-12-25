@@ -1,3 +1,4 @@
+import { Signature } from './Signature'
 import { usePageHeader } from '@/components/shell/usePageHeader'
 import { DocumentPrint } from './PrintLetter'
 import { Destination } from './Referrals'
@@ -127,6 +128,8 @@ function Workspace({ id, user, remote }) {
     [busy, wait] = useState(false),
     [err, warn] = useState(''),
     [query, search] = useState('')
+  const [mark,setMark]=useState(null)
+  useEffect(()=>setMark(null),[ref,actor.id])
   const [lane, setLane] = useState(0)
   const groups = queues(id, state?.records || [])
   const visible = groups[lane].rows.filter((r) =>
@@ -162,6 +165,7 @@ function Workspace({ id, user, remote }) {
             Date.now(),
             records,
           )
+          if (id===29 && body.op==='Sign document' && mark) updated.sampleMark=mark
           if (i < 0) records.push(updated)
           else records[i] = updated
           localStorage.setItem(key, JSON.stringify(records))
@@ -423,6 +427,7 @@ function Workspace({ id, user, remote }) {
                         </label>
                       )}
                       <Fields fields={s.fields} />
+                      {demo && id===29 && s.title==='Sign document' && <Signature actor={actor.id} onChange={setMark}/>}
                       <button disabled={busy}>{s.title}</button>
                     </form>
                   ) : (
