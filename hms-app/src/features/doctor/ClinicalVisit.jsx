@@ -1,3 +1,4 @@
+import { complaintOrder } from '@/lib/complaintOrder'
 import Capacity from '../departments/Capacity'
 import { Signature } from '../departments/Signature'
 import { PrintLetter } from '../departments/PrintLetter'
@@ -112,6 +113,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   }
   const round = visit.type === 'inpatient'
   useRecordView({ recordType: round ? 'ward_round' : 'consultation', recordId: visit.id, patientId: patient.id, patientName: patient.fullName, label: `${round ? 'ward round notes' : 'consultation'} ${visit.visitNo}` })
+  const [original,setOriginal]=useState(null)
   const [mark,setMark]=useState(null)
   const [clinical, setClinical] = useState(visit.clinical || {})
   const [form, setForm] = useState(() => clinical[round ? 'roundDraft' : 'draft']?.fields ||
@@ -406,6 +408,12 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
                       placeholder={PLACEHOLDERS[key]} value={form[key] || ''} onChange={(value) => changeField(key, value)}
                       icd={DIAGNOSIS_FIELDS.includes(key)} complaint={round ? `${form.reason || ''} ${form.history || ''}` : form.presentingComplaint}
                       dictating={dictatingKey === key} />
+                    {key==='presentingComplaint' && <>
+                      <small>One symptom per line with duration. Ask which started first, what changed and what is happening now.</small>
+                      {complaintOrder(form[key]) && <div><pre style={{whiteSpace:'pre-wrap'}}>{complaintOrder(form[key])}</pre>
+                        <Button type="button" onClick={()=>{setOriginal(form[key]);changeField(key,complaintOrder(form[key]))}}>Use earliest onset first</Button></div>}
+                      {original && complaintOrder(original)===form[key] && <Button type="button" onClick={()=>{changeField(key,original);setOriginal(null)}}>Undo sorting</Button>}
+                    </>}
                   </Field>
                 })}
               </section>)}
