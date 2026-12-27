@@ -101,3 +101,13 @@ Review weekly and before enabling a service. Record owner, evidence, jurisdictio
 - 21–27, service leads and finance. Hold dispensing, automatic lab release, insurance decisions, wallet custody and payments pending approval. Verify provider settlement before changing queues.
 - Central security team. Reconcile the supplied HMS audit with current staff sync, workstation isolation, support access and remote-access controls. Review identity proofing, lost devices, audit retention, access revocation, dependency provenance and release settings independently before production.
 - Product. Sequence booking and follow-up, released results, medicines, discharge guidance, itemised bills, prevention and family goals. Coordinate capacity and referral integration with central HMS. Never interpret reported capacity as acceptance.
+
+### Private rehearsal before launch
+
+The first-person sample is independent of the local HMS enrolment exercise. My Dibia Card has optional original textile-inspired patterns. The choice lasts until sign-out, is unrelated to clinical demographics, and is absent from the QR and chart. Seek cultural review of names and patterns before launch.
+
+Build with VITE_HMS_DEMO_MODE=true in hms-app. From the repository root run python3 demo-site/package-pilot.py hms-app/dist /tmp/Dibia-pilot.zip. The static pilot uses fictional records only. It makes no real payments, sends no invitations and provides no real identity assurance.
+
+Cloudflare review on 27 December 2026. [Static requests](https://developers.cloudflare.com/pages/functions/pricing/) are free. [Dashboard uploads](https://developers.cloudflare.com/pages/get-started/direct-upload/) allow 1,000 files up to 25 MiB each. No Functions required. [Terms](https://www.cloudflare.com/terms/) restrict card data and protected health information. Do not collect real data. Confirm account limits and terms before use. [Preview access](https://developers.cloudflare.com/pages/configuration/preview-deployments/) does not protect the production hostname or custom domains. Use a dedicated isolated origin. Require Access on every hostname, verify anonymous denial and test allowlisted access before circulating a URL. Check /api/health returns 404 after authentication. Remove test access after the pilot. Offline cached assets can remain after access expires.
+
+A separate controlled integration test still needs the central identity provider, two authenticated sessions, temporary test storage and a named staff reviewer. Verify wrong-account denial, consent, withdrawal, stale sessions and guardian expiry before any real-world use.

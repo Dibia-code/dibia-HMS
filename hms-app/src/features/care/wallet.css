@@ -1,0 +1,240 @@
+.care .panel:has(.wallet) {
+  background: transparent;
+  padding: 0;
+  width: 100%;
+  max-width: 540px;
+}
+.care .panel:has(.wallet) > .stack {
+  margin: 0;
+}
+.wallet {
+  color: #183044;
+  text-align: left;
+}
+.wallet .credential {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(19px, 5vw, 32px);
+  border-radius: 22px;
+  background: linear-gradient(117deg, #070e45 10%, #11246a 62%, #214895);
+  color: #fff;
+  box-shadow: 0 13px 26px -16px #0d394b99;
+}
+.credential .waves {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+}
+.credential .between,
+.wallet .visit,
+.wallet .who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.credential strong {
+  font: 700 34px Georgia;
+  letter-spacing: -2px;
+}
+.credential small {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  color: #d8ece6;
+  font-weight: 600;
+}
+.wallet .who {
+  justify-content: flex-start;
+  margin: 32px 0 21px;
+}
+.wallet .who span {
+  padding: 11px;
+  background: #ffe3b9;
+  color: #533a24;
+  border-radius: 50%;
+  font-weight: 600;
+}
+.wallet .who h2 {
+  font: normal clamp(22px, 5vw, 31px) Georgia;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.credential code {
+  font: 500 clamp(16px, 4.6vw, 22px) monospace;
+  letter-spacing: 0.05em;
+  color: white;
+  background: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.wallet .credential button {
+  background: #ffffff21;
+  color: #fff;
+  padding: 6px 12px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.wallet .codeArea {
+  text-align: center;
+  margin: 16px 0;
+}
+.wallet .codeArea .stack {
+  margin: 0;
+}
+.wallet .codeArea svg[role] {
+  display: block;
+  margin: 0 auto;
+  width: 190px;
+}
+.wallet p {
+  max-width: none;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.wallet > h2,
+.wallet .letter h2 {
+  font: normal 26px Georgia;
+  margin: 24px 0 10px;
+}
+.wallet details {
+  border-bottom: 1px solid #ced9d6;
+  padding: 13px 0;
+}
+.wallet summary {
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 30px;
+}
+.wallet details[open] summary {
+  margin-bottom: 10px;
+}
+.wallet .segments {
+  display: flex;
+  background: #e3e9e6;
+  padding: 4px;
+  border-radius: 14px;
+}
+.wallet .segments button {
+  flex: 1;
+  padding: 6px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.wallet .segments button[aria-pressed='true'] {
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 2px 5px #14253012;
+}
+.wallet .visit {
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  margin: 3px 0;
+}
+.wallet .visit[aria-pressed='true'] {
+  background: #dfebe6;
+  color: #104b40;
+}
+.wallet .visit small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.wallet .letter {
+  padding: 22px;
+  background: #fff;
+  border-radius: 16px;
+  margin: 18px 0;
+}
+.wallet .letter h2 {
+  font-size: 23px;
+}
+.wallet .letter p {
+  color: #35494e;
+}
+.wallet .follow {
+  padding: 15px;
+  background: #fbe6c8;
+  border-radius: 12px;
+}
+.wallet [data-design='1'] {
+  background: #142761;
+}
+.wallet [data-design='2'] {
+  background: #71231f;
+}
+.wallet [data-design='3'] {
+  background: #064539;
+}
+.wallet [data-design='4'] {
+  background: #191919;
+}
+.wallet .weave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.credential .weave {
+  z-index: -1;
+  mask-image: linear-gradient(100deg, transparent 10%, #0001 40%, #000a 100%);
+}
+.wallet .credential .between,
+.wallet .credential .who {
+  text-shadow: 0 1px 5px #0006;
+}
+.wallet .credential .who span {
+  text-shadow: none;
+}
+.wallet .credential button {
+  background: #071435ac;
+}
+.wallet .designMenu {
+  margin-top: 12px;
+  border-top: 1px solid #ced9d6;
+}
+.wallet .designMenu summary span {
+  float: right;
+  font-size: 14px;
+  color: #346057;
+}
+.wallet .options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.wallet .options button {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  padding: 5px 3px;
+  font-size: 12px;
+  justify-items: center;
+  border: 2px solid transparent;
+  border-radius: 11px;
+}
+.wallet .options button[aria-pressed='true'] {
+  border-color: #146054;
+  background: #e2efe9;
+}
+.options button span {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 48px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.options [data-design='0'] {
+  background: linear-gradient(120deg, #070e45, #214895);
+}
+.options svg {
+  transform: scale(0.55);
+  transform-origin: top left;
+  width: 200%;
+  height: 200%;
+}

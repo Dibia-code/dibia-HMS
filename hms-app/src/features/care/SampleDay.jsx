@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import walk from './morning.webp?inline'
 import { Icon } from '@/components/Icon'
 import css from './day.css?inline'
 
@@ -30,7 +32,7 @@ export function Pressure() {
         {[0, 1].map((k) => {
           const pts = readings.map((r, i) => [10 + i * 48, (140 - r[k]) * 1.4])
           return (
-            <g key={k} stroke={k ? '#8876c9' : '#32285d'}>
+            <g key={k} stroke={k ? '#d37949' : '#245db6'}>
               <polyline points={pts.join(' ')} fill="none" strokeWidth="2.6" strokeLinejoin="round" />
               {pts.map(([x, y]) => (
                 <circle key={x} cx={x} cy={y} r="3.4" strokeWidth="2" fill="#fff" />
@@ -58,24 +60,40 @@ export function Pressure() {
     </section>
   )
 }
-export function Schedule({ taken, toggle, confirmed, confirm }) {
+export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, mark }) {
   return (
     <section className="schedule">
-      <h2>Today’s check-in</h2>
+      <h2>Your day</h2>
       <button className="event" aria-pressed={taken} onClick={toggle}>
         <span className={'tick ' + (taken ? 'checked' : '')}>{taken ? '✓' : ''}</span>
         <span>
-          <b>Amlodipine · 5 mg</b>
+          <b>Amlodipine, 5 mg</b>
           <small>8:00 am · {taken ? 'Marked as taken' : 'Morning medicine'}</small>
         </span>
-        <strong>{taken ? 'Undo' : 'Taken?'}</strong>
+        <strong>{taken ? 'Undo' : 'Mark taken'}</strong>
       </button>
-      <div className="event">
-        <span className="tick checked">✓</span>
+      <div className="event invoice">
+        <Icon name="receipt" size={23} />
         <span>
-          <b>Blood pressure recorded</b>
-          <small>7:15 am · 122/78 mmHg</small>
+          <b>₦5,600 due at the cashier</b>
+          <small>Oji Medical Centre · Outpatient visit</small>
         </span>
+        <button onClick={() => go('Bills')}>View bill</button>
+      </div>
+      <div className="event">
+        <button
+          className={'tick ' + (done ? 'checked' : '')}
+          aria-label="Complete daily goal"
+          aria-pressed={done}
+          onClick={() => mark(!done)}
+        >
+          {done ? '✓' : ''}
+        </button>
+        <span>
+          <b>{goal}</b>
+          <small>{done ? 'Completed today' : 'Daily goal'}</small>
+        </span>
+        <button onClick={() => go('My Health')}>Edit goal</button>
       </div>
       <h2>Next appointment</h2>
       <div className="event">
@@ -96,42 +114,42 @@ export function Schedule({ taken, toggle, confirmed, confirm }) {
   )
 }
 export function SampleDay({ card, go, goal, done, mark, ...state }) {
+  const [art, setArt] = useState(true)
+  const count = Number(state.taken) + Number(done) + 1
   return (
     <div className="journal">
       <style>{css}</style>
-      <div className="pair greeting">
+      <section className={'morning ' + (art ? 'painted' : 'plain')}>
+        {art && <img src={walk} alt="" />}
         <div>
           <em>{format(0, { weekday: 'long', day: 'numeric', month: 'long' })}</em>
           <h1>Hello, Chinedu</h1>
+          <p aria-live="polite">
+            {!state.taken
+              ? 'Have you taken your morning medicine?'
+              : !done
+                ? 'Your walk is still on today’s list.'
+                : 'Your daily check-ins are complete.'}
+          </p>
+          {card}
         </div>
-        {card}
-      </div>
-      <section className="invoice">
-        <div>
-          <span>Oji Medical Centre · Outpatient visit</span>
-          <h2>
-            ₦5,600 <small>to pay</small>
-          </h2>
-          <p>Visit the cashier before you leave.</p>
-        </div>
-        <button onClick={() => go('Records')}>
-          View bill <Icon name="arrowRight" size={18} />
+        <button className="switchArt" aria-pressed={art} onClick={() => setArt(!art)}>
+          {art ? 'Hide artwork' : 'Show artwork'}
         </button>
       </section>
       <div className="spread">
-        <Schedule {...state} />
+        <Schedule {...state} go={go} goal={goal} done={done} mark={mark} />
         <div>
           <Pressure />
-          <div className="habit">
-            <span>
-              <b>{goal}</b>
-              <small>{done ? 'Done today' : 'Daily goal'}</small>
-            </span>
-            <button onClick={() => mark(!done)}>{done ? 'Undo' : 'Mark done'}</button>
+          <div className="progress">
+            <b>Daily check-ins</b>
+            <span>{count} of 3</span>
+            <progress value={count} max="3" aria-label="Check-ins completed" />
+            <p>
+              Blood pressure logged{state.taken ? ' · Medicine taken' : ''}
+              {done ? ' · Goal met' : ''}
+            </p>
           </div>
-          <button className="adjust" onClick={() => go('My Health')}>
-            Change goal
-          </button>
         </div>
       </div>
     </div>

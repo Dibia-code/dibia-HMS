@@ -1,4 +1,6 @@
-import { SampleDay, Bill } from './SampleDay'
+import { Brand } from './Brand'
+import { Wallet, History } from './Wallet'
+import { SampleDay } from './SampleDay'
 import { example } from './example'
 import { useEffect, useState, useRef } from 'react'
 import { toQR } from 'toqr'
@@ -26,7 +28,7 @@ function Action({ icon, children, ...props }) {
     </button>
   )
 }
-function Card({ member }) {
+function Card({ member, design, changeDesign }) {
   const [ticket, set] = useState(null)
   useEffect(() => {
     if (ticket) {
@@ -37,10 +39,7 @@ function Card({ member }) {
   const pixels = ticket && toQR(ticket),
     size = Math.sqrt(pixels?.length)
   return (
-    <div className="pass">
-      <em>Dibia • TEST card</em>
-      <h2>{member.name}</h2>
-      <strong>{member.number}</strong>
+    <Wallet member={member} design={design} changeDesign={changeDesign}>
       {ticket ? (
         <>
           <svg
@@ -64,10 +63,7 @@ function Card({ member }) {
           </Action>
         </div>
       )}
-      <h2>{member.facility || 'No linked facilities'}</h2>
-      {member.local && <p>Hospital number {member.local}</p>}
-      <p>Reception checks your identity before opening your file.</p>
-    </div>
+    </Wallet>
   )
 }
 function Directory() {
@@ -153,10 +149,16 @@ function Claim({ finish, back }) {
   )
 }
 export default function MyCare() {
+  const [design, changeDesign] = useState(0)
   const preview = new URLSearchParams(location.search).get('sample') === '1'
   const [taken, take] = useState(false),
     [confirmed, confirm] = useState(false)
-  const [page, setPage] = useState(preview ? 'Today' : 'welcome'),
+  const [page, setPage] = useState(
+      preview
+        ? { card: 'card', records: 'Records' }[new URLSearchParams(location.search).get('screen')] ||
+            'Today'
+        : 'welcome',
+    ),
     [member, setMember] = useState(preview ? example : null),
     [pending, review] = useState(null)
   useCareUpdates(page === 'welcome' && !member && !pending)
@@ -168,6 +170,7 @@ export default function MyCare() {
     window.scrollTo(0, 0)
   }
   function clear() {
+    changeDesign(0)
     take(false)
     confirm(false)
     setMember(null)
@@ -244,7 +247,7 @@ export default function MyCare() {
     <main className="care">
       <style>{careStyles}</style>
       <header>
-        <strong>Dibia</strong>
+        <Brand />
         <small>Fictional demo</small>
         <a href="tel:112">
           <Icon name="phone" size={16} />
@@ -271,7 +274,7 @@ export default function MyCare() {
                   go('Today')
                 }}
               >
-                Explore Chinedu’s day
+                Explore my day
               </Action>
               {button('claim', 'I have a hospital code', 'scan', 'secondary')}
               {button('create', 'Create a personal account', 'userPlus', 'secondary')}
@@ -406,7 +409,7 @@ export default function MyCare() {
           )}
           {page === 'card' && member && (
             <div className="stack">
-              <Card member={member} />
+              <Card member={member} design={design} changeDesign={changeDesign} />
               {button('Today', 'Go to Today', 'arrowRight', 'primary')}
             </div>
           )}
@@ -423,9 +426,11 @@ export default function MyCare() {
           )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
-          {page === 'Records' && (
+          {member?.example && (page === 'Records' || page === 'Bills') && (
+            <History member={member} confirmed={confirmed} billing={page === 'Bills'} />
+          )}
+          {page === 'Records' && !member?.example && (
             <>
-              {member?.example && <Bill />}
               <h2>Visit history</h2>
               {member?.visits?.map((v, i) => (
                 <p className="row" key={i}>

@@ -4,6 +4,7 @@ export const example = {
   ...sampleMember,
   example: true,
   facility: 'Oji Medical Centre',
+  local: 'OMC-026-0187',
   balance: 5600,
   visits: [
     { date: date(), status: 'at_cashier' },
