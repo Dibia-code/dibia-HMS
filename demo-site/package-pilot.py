@@ -10,12 +10,15 @@ if not {'index.html','sw.js','build-info.json'} <= names or not any(n.startswith
     raise ValueError('Expected a My Care demo build')
 if any(f.is_symlink() or f.stat().st_size > 25*1024**2 or f.suffix not in {'.js','.css','.html','.svg','.json','.woff2','.webmanifest','.webp','.png'} for f in files):
     raise ValueError('Unexpected or oversized asset')
-if any(n.startswith(('functions/', 'api/', '_', '.')) or '/.' in n for n in names) or len(files)+3 > 1000:
+if any(n.startswith(('functions/', 'api/', '_', '.')) or '/.' in n for n in names) or len(files)+6 > 1000:
     raise ValueError('Only static assets are allowed')
 with ZipFile(target,'w',ZIP_DEFLATED) as z:
     for file in files:
         z.write(file, file.relative_to(source))
-    z.writestr('_redirects','/ /demo/care 302\n/demo /index.html 200\n/demo/* /index.html 200\n/demohospital /index.html 200\n/demohospital/* /index.html 200\n')
+    # Pages serves extensionless HTML paths and canonicalises /index.html to /.
+    for route in ('demo', 'demo/care', 'demohospital'):
+        z.write(source / 'index.html', route + '.html')
+    z.writestr('_redirects','/ /demo/care 302\n')
     z.writestr('404.html','<!doctype html><title>Dibia</title>Page unavailable')
     z.writestr('_headers',"""/*
   X-Robots-Tag: noindex, nofollow
