@@ -1,5 +1,5 @@
 {
-  "git": { "deploymentEnabled": { "patient/session-one": false } },
+  "git": { "deploymentEnabled": { "patient/session-one": false, "dibia-pilot": false } },
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
     {
