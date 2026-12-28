@@ -1,3 +1,4 @@
+import { ClientArrival } from './Arrival'
 import { CardPattern } from './CardPattern'
 import { Brand } from './Brand'
 import { useState } from 'react'
@@ -96,14 +97,7 @@ export function Wallet({ member, children, design, changeDesign }) {
       ) : (
         <p>No linked facilities yet.</p>
       )}
-      {member.example && (
-        <details>
-          <summary>Physical card</summary>
-          <p>Collection point</p>
-          <b>Oji Medical Centre, Aba</b>
-          <p>No card ordered. Ordering is unavailable in this demo.</p>
-        </details>
-      )}
+      {member.patientId && <ClientArrival member={member} />}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { TrainingDesk } from '../care/Arrival'
 import ReceptionLink from '../care/ReceptionLink'
 import {useIntakeDraft} from '@/components/shell/IntakeDrafts'
 import {registrationContact, needsContact} from '@/lib/contact'
@@ -450,6 +451,7 @@ export default function ReceptionPage() {
             <div className="text-muted">Patient ID {done.patient.dibiaId} · Visit {done.visit.visitNo}</div>
           </div>
         </div>
+        {import.meta.env.VITE_HMS_DEMO_MODE === 'true' && !done.visit.emergencyHandoff && <TrainingDesk key={done.patient.id} patient={done.patient} user={user}/>}
         <div className="row wrap mt-3">
           <Button variant="primary" icon="userPlus" onClick={reset}>Register another patient</Button>
           <Button variant="ghost" icon="queue" onClick={() => navigate(`/${user.hospitalSlug}/queue`)}>View queue</Button>
@@ -466,6 +468,7 @@ export default function ReceptionPage() {
         </CardHead>
         <p className="text-muted">Notify the clinical team immediately. You can open an emergency visit without biodata, payment or insurance details.</p>
       </Card>
+        {import.meta.env.VITE_HMS_DEMO_MODE === 'true' && !existing && <TrainingDesk user={user} onSelect={()=>setQuery('DBA-7K2M-Q9XA')}/>}
       {walkIn && <WalkInModal config={config} onClose={() => setWalkIn(false)} onDone={() => { setWalkIn(false); setQuery('') }} />}
       {emergency && (
         <Modal title="Emergency arrival" onClose={() => !busy && setEmergency(false)} actions={
@@ -558,6 +561,7 @@ export default function ReceptionPage() {
             </div>
           </Card>
           <IdentityCheck key={existing.id} patient={existing} confirmed={identityConfirmed} onConfirm={setIdentityConfirmed} />
+        {import.meta.env.VITE_HMS_DEMO_MODE === 'true' && identityConfirmed && <TrainingDesk key={existing.id} patient={existing} user={user}/>}
           {confirmBlock}
           {identityConfirmed && existing && !existing.identityPending && import.meta.env.VITE_CARE_ENABLED === "true" && import.meta.env.VITE_HMS_DEMO_MODE !== "true" && <ReceptionLink key={existing.id} patientId={existing.id}/>}
           {identityConfirmed && <Card>
