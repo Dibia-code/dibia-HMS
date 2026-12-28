@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+test "${CF_PAGES_BRANCH:-}" = "dibia-pilot" || exit 1
+tmp=$(mktemp -d)
+npm ci --prefix phone-app --ignore-scripts --no-audit --no-fund
+npm ci --prefix hms-app --no-audit --no-fund
+VITE_HMS_DEMO_MODE=true npm run build --prefix hms-app -- --outDir dist-browser --emptyOutDir
+python3 demo-site/package-pilot.py hms-app/dist-browser "$tmp/pilot.zip"
+mkdir pilot-dist
+python3 -m zipfile -e "$tmp/pilot.zip" pilot-dist

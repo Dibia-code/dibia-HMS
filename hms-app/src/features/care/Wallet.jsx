@@ -35,7 +35,7 @@ export function Wallet({ member, children, design, changeDesign }) {
           </svg>
         )}
         <div className="between">
-          <Brand />
+          <Brand inverse />
           <small>HEALTH CARD · TEST</small>
         </div>
         <div className="who">
