@@ -1,3 +1,4 @@
+import {StoredScans} from './FacilityScans'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/AuthContext'
 import { PERM } from '@/auth/permissions'
@@ -85,6 +86,7 @@ export default function PatientRecord({ patient, onClose }) {
 
   return (
     <Modal title={patient.fullName} onClose={onClose} labelledBy="record-title" actions={<Button variant="primary" onClick={onClose}>Close</Button>}>
+      {import.meta.env.VITE_LEGACY_SCANS === "true" && can(PERM.PATIENTS_MANAGE) && can(PERM.SETTINGS_MANAGE) && <StoredScans key={patient.id} patient={patient}/>}
       {(patient.importSource || patient.legacy?.length>0) && <Pill>Imported record</Pill>}
       {conflict && can(PERM.PATIENTS_MANAGE) && <section role="alert">
         <h3>Review conflicting edits</h3>

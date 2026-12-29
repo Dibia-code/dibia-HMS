@@ -202,7 +202,7 @@ export default function ReceptionPage() {
   }
   const [registering, setRegistering] = useState(false)
   const [step, setStep] = useState(1)
-  const [form, setForm, draftPrompt, clearDraft] = useIntakeDraft('reception', EMPTY)
+  const [form, setForm, draftPrompt, clearDraft, hasDraft] = useIntakeDraft('reception', EMPTY, startNew)
   const [errors, setErrors] = useState({})
   const [dupDismissed, setDupDismissed] = useState(false)
   const [route, setRoute] = useState({ departmentId: '', unitId: '', doctorId: '' })
@@ -530,6 +530,7 @@ export default function ReceptionPage() {
           </div>
         )}
 
+        {!registering && !existing && hasDraft && draftPrompt}
         {!registering && !existing && (
           <div className="mt-2">
             <div className="row" style={{ gap: 8 }}>

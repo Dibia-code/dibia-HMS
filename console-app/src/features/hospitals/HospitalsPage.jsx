@@ -1,3 +1,4 @@
+import {AssistedImport} from './AssistedImport'
 import { useMemo, useState } from 'react'
 import { useRepo } from '@/data/RepositoryContext'
 import { useLiveQuery } from '@/hooks/useLiveQuery'
@@ -153,6 +154,7 @@ export default function HospitalsPage() {
               </div>
               {expanded && (
                 <div className="hospital-accordion-details">
+    {import.meta.env.VITE_LEGACY_SCANS === 'true' && <AssistedImport hospital={p.id}/>}
                   <div className="hospital-detail"><span>Branches</span><strong>{p.branches ?? 0}</strong></div>
                   <div className="hospital-detail"><span>Staff</span><strong>{p.staff ?? 0}</strong></div>
                   <div className="hospital-detail"><span>Usage-days this month</span><strong>{number(usage.days)}{usage.tier.max === Infinity ? '' : ` of ${number(usage.tier.max)}`}</strong>{usage.level !== 'ok' && <Pill tone={usage.level === 'crit' ? 'failed' : 'pending'}>{usage.level === 'crit' ? 'Over ceiling' : 'Near ceiling'}</Pill>}</div>

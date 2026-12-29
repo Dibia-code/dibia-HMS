@@ -248,7 +248,7 @@ export default function StaffPage() {
               <Field label="First name" htmlFor="s-first" error={errors.name}><Input id="s-first" value={draft.firstName} onChange={(e) => set('firstName', e.target.value)} /></Field>
               <Field label="Surname" htmlFor="s-surname"><Input id="s-surname" value={draft.surname} onChange={(e) => set('surname', e.target.value)} /></Field>
               <Field label="Other names" htmlFor="s-other"><Input id="s-other" value={draft.otherNames} onChange={(e) => set('otherNames', e.target.value)} /></Field>
-              <Field label="Professional title" htmlFor="s-profession" hint="Choose a suggested title or enter the staff member’s appointment. Workspace roles control access separately."><Input id="s-profession" list="staff-titles" value={draft.profession} onChange={(e) => set('profession', e.target.value)} placeholder="e.g. Medical Officer" /><datalist id="staff-titles">{STAFF_TITLES.map((title) => <option value={title} key={title} />)}</datalist></Field>
+              <Field label="Job title at this facility" htmlFor="s-profession" hint="Choose a suggested title or enter the staff member’s appointment. Workspace roles control access separately."><Input id="s-profession" list="staff-titles" value={draft.profession} onChange={(e) => set('profession', e.target.value)} placeholder="e.g. Medical Officer" /><datalist id="staff-titles">{STAFF_TITLES.map((title) => <option value={title} key={title} />)}</datalist></Field>
               <Field label="Email" htmlFor="s-email" error={errors.email}>
                 <Input id="s-email" type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} placeholder="name@hospital.ng" />
               </Field>
@@ -278,7 +278,7 @@ export default function StaffPage() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Roles" span2 error={errors.roles} hint="Staff can hold several roles — access is the union of all of them.">
+              <Field label="What can this person do?" span2 error={errors.roles} hint="Choose roles for the work you delegate. A job title alone grants no access. Staff can hold several roles — access is the union of all of them.">
                 <RoleChipPicker value={draft.roleSlugs} roles={assignableRoles} onChange={(slugs) => set('roleSlugs', slugs)} />
               </Field>
               {canAssignAdminRoles && <Field label="General Manager · all branches" span2 hint="Review all branches and send owner handovers. Removing oversight clears the duties below. Separate roles and individual grants stay in place.">

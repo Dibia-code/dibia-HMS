@@ -1,0 +1,40 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {storeLegacyScan} from '../src/supabase-storage.js'
+import {registerLegacyScans} from '../src/legacy-scans.js'
+test('private scan storage prevents overwrites, cross-patient path reuse and invalid formats',async()=>{
+  const saved=new Set()
+  const storage={getBucket:async()=>({data:{public:false}}),from:()=>({upload:async(path,data,options)=>{
+    assert.equal(options.upsert,false)
+    if(saved.has(path))return {error:{error:'Duplicate'}}
+    saved.add(path)
+    return {}
+  }})}
+  const put=(id,type='application/pdf')=>storeLegacyScan('a',id,Buffer.from('%PDF-fixture'),type,storage)
+  assert.equal((await put('p')).duplicate,false)
+  assert.equal((await put('p')).duplicate,true)
+  await put('q')
+  assert.equal(saved.size,2)
+  await assert.rejects(put('p','image/png'))
+  await assert.rejects(put('../'))
+  storage.getBucket=async()=>({data:{public:true}})
+  await assert.rejects(put('p'))
+})
+test('platform requests require a live grant for this operator and hospital',async()=>{
+  const routes={}
+  const platformAuth=()=>{}
+  registerLegacyScans({post:(path,...handlers)=>{routes[path]=handlers},get:()=>{}},{
+    requireRole:()=>{},requirePermission:()=>{},asyncRoute:fn=>fn,platformAuth,
+    query:async(sql,args)=>{
+      assert.match(sql,/expires_at>now/)
+      assert.match(sql,/revoked_at is null/)
+      assert.deepEqual(args,['approval','facility','operator'])
+      return {rows:[]}
+    }
+  })
+  const [auth,gate]=routes['/platform/tenants/:hospital/scans/:grant/upload/:patient']
+  assert.equal(auth,platformAuth)
+  let status
+  await gate({params:{hospital:'facility',grant:'approval'},auth:{sub:'operator'}},{set(){},status(s){status=s;return this},json(){}},()=>assert.fail('missing grant'))
+  assert.equal(status,403)
+})

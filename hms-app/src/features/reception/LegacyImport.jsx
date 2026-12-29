@@ -1,3 +1,4 @@
+import {FacilityScans} from './FacilityScans'
 import {useState} from 'react'
 import {useRepo} from '@/data/RepositoryContext'
 import {useAuth} from '@/auth/AuthContext'
@@ -42,6 +43,7 @@ export default function LegacyImport({patients}){
     finally{setBusy(false)}
   }
   return <Card>
+    {import.meta.env.VITE_LEGACY_SCANS === 'true' && <FacilityScans patients={scoped}/>}
     <Button variant="quiet" onClick={()=>setOpen(true)}>Import old patient records</Button>
     {open && <Modal title="Review legacy records" onClose={()=>{if(!busy){setText('');setTrial(false);setOpen(false)}}}>
       <p>Use fictional data. Paste up to 100 spreadsheet rows without a header, in this order.</p>

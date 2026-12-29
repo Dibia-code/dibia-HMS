@@ -1,3 +1,4 @@
+import {downloadCopy} from './download'
 import { Brand } from './Brand'
 import { Wallet, History } from './Wallet'
 import { SampleDay } from './SampleDay'
@@ -426,6 +427,10 @@ export default function MyCare() {
           )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
+          {member && page === 'Records' && <div className="tile">
+            <button type="button" className="primary" onClick={() => downloadCopy(member)}>Download my summary</button>
+            <p>Includes available visits and payment details as a JSON file. Clinical notes and scans are not included.</p>
+          </div>}
           {member?.example && (page === 'Records' || page === 'Bills') && (
             <History member={member} confirmed={confirmed} billing={page === 'Bills'} />
           )}

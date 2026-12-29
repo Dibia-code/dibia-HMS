@@ -1,3 +1,4 @@
+import { ArchiveReader } from './ArchiveReader'
 import { Signature } from './Signature'
 import { usePageHeader } from '@/components/shell/usePageHeader'
 import { DocumentPrint } from './PrintLetter'
@@ -110,6 +111,14 @@ function Fields({ fields }) {
   ))
 }
 function Workspace({ id, user, remote }) {
+  const [copy, setCopy] = useState(null)
+  useEffect(() => {
+    if (!copy) return
+    const timer = setTimeout(() => setCopy(null), 900000)
+    const clear = () => setCopy(null)
+    window.addEventListener('pagehide', clear)
+    return () => {clearTimeout(timer); window.removeEventListener('pagehide', clear)}
+  }, [copy])
   const mod = catalog[id],
     roles = roleList(mod)
   const [role, choose] = useState(roles[0]),
@@ -216,6 +225,7 @@ function Workspace({ id, user, remote }) {
           : 'Hospital-export.json'
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 15000)
+        if (!demo) setCopy({archive, owner:user.userId})
         delete value.archive
       }
       set(value)
@@ -294,6 +304,8 @@ function Workspace({ id, user, remote }) {
       )}
       {state?.enabled && state.canRead && (
         <>
+          {id === 39 && !demo && copy && copy.owner === user.userId &&
+            <ArchiveReader archive={copy.archive} hospital={user.hospitalId} close={()=>setCopy(null)} />}
           {demo && !attendant && (
             <div className="seats">
               <label>

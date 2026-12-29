@@ -36,3 +36,7 @@ The current hospital registration is a combined owner and facility flow. Impleme
 ## Professional identity and facility setup | Design checkpoint
 
 When working on staff invitations, credentials or access, use [professional verification](professional-verification.md). Resume with the nursing leadership question, then delegated setup while approval is pending. No product changes shipped by this note.
+
+## Pilot usability and migration
+
+See [workflow review](workflow-review.md) for authority, credential exceptions, intake recovery, migration and record portability. Changes are under review.
