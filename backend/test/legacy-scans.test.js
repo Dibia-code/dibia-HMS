@@ -38,3 +38,26 @@ test('platform requests require a live grant for this operator and hospital',asy
   await gate({params:{hospital:'facility',grant:'approval'},auth:{sub:'operator'}},{set(){},status(s){status=s;return this},json(){}},()=>assert.fail('missing grant'))
   assert.equal(status,403)
 })
+test('temporary import is branch-bound, upload only, and requires an active staff grant',async()=>{
+  const routes={}
+  let grant=false
+  registerLegacyScans({post:(path,...handlers)=>{routes[path]=handlers},get:()=>{}},{
+    requireRole:()=>{},requirePermission:permission=>()=>assert.fail('unexpected '+permission),asyncRoute:fn=>fn,
+    query:async(sql,args)=>{
+      assert.match(sql,/operator_kind='staff'/)
+      assert.match(sql,/revoked_at is null and expires_at>now/)
+      assert.deepEqual(args,['reception','hospital','branch'])
+      return {rows:grant?[{id:'ok'}]:[]}
+    }
+  })
+  const gate=routes['/legacy-scans/:patient'][2]
+  const req={method:'POST',get:()=> 'temporary',auth:{sub:'reception',tenantId:'hospital',branchId:'branch'}}
+  let allowed=false
+  const res={status(s){assert.equal(s,403);return this},json(){}}
+  await gate(req,res,()=>{allowed=true})
+  assert.equal(allowed,false)
+  grant=true
+  await gate(req,res,()=>{allowed=true})
+  assert.equal(allowed,true)
+  assert.throws(()=>gate({...req,method:'GET'},res,()=>{}),/settings.manage/)
+})

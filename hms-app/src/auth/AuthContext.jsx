@@ -1,3 +1,4 @@
+import {beginHandover, handoverKey, locked} from './handover'
 import { workspaceReader } from './workspaceReader'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useBaseRepo, useScope, useSyncEngine } from '@/data/RepositoryContext'
@@ -82,6 +83,27 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('dibia:session-expired', expireSession)
   }, [sync])
 
+  // Drop all in-memory workspace state in sibling tabs and restored history pages.
+  useEffect(() => {
+    if (!backendAuthEnabled()) return
+    function leave() {
+      document.documentElement.style.visibility = 'hidden'
+      window.location.replace('/login?handover=1')
+    }
+    function storageChanged(event) {
+      if (event.key === handoverKey && event.newValue) leave()
+    }
+    function resumed(event) {
+      if (event.persisted && (locked() || loadSession()?.userId !== session?.userId)) leave()
+    }
+    window.addEventListener('storage', storageChanged)
+    window.addEventListener('pageshow', resumed)
+    return () => {
+      window.removeEventListener('storage', storageChanged)
+      window.removeEventListener('pageshow', resumed)
+    }
+  }, [session?.userId])
+
   // Restore an existing session's tenant scope on reload.
   useEffect(() => {
     if (backendAuthEnabled()) {
@@ -89,6 +111,7 @@ export function AuthProvider({ children }) {
       let refreshing = false
       const restoreBackendSession = async () => {
         if (cancelled || refreshing) return
+        if (locked()) { setRestoring(false); return }
         refreshing = true
         try {
           const response = await fetch(`${apiBase()}/auth/refresh`, { method: 'POST', credentials: 'include', headers: activeDeviceHeaders() })
@@ -98,20 +121,21 @@ export function AuthProvider({ children }) {
             error.status = response.status
             throw error
           }
-          if (cancelled) return
+          if (cancelled || locked()) return
           const next = fromBackend(result)
           const cached = loadSession()
           if (cached?.userId === next.userId && cached.passwordChangeSkipped) next.passwordChangeSkipped = true
           if (!next.userId || !next.hospitalId || !next.hospitalSlug) throw new Error('The server returned an incomplete hospital session')
           sync.remote?.setAccessToken?.(result.accessToken, next.hospitalId, next.backendBranchId)
           const moduleCodes = await loadBackendModules(sync.remote)
+          if (cancelled || locked()) return
           next.moduleCodes = moduleCodes ?? (cached?.userId === next.userId ? cached.moduleCodes || [] : [])
           localStorage.setItem(activeSessionKey(), JSON.stringify(next))
           setSession(next)
           setScope({ hospitalId: next.hospitalId, branchId: next.branchId })
           sync.drain()
         } catch (error) {
-          if (!cancelled) {
+          if (!cancelled && !locked()) {
             sync.remote?.setAccessToken?.(null)
             if (error.status === 401) {
               localStorage.removeItem(activeSessionKey())
@@ -164,6 +188,7 @@ export function AuthProvider({ children }) {
         }
         const next = fromBackend(result)
         if (!next.userId || !next.hospitalId || !next.hospitalSlug) throw new Error('The server returned an incomplete hospital session')
+        localStorage.removeItem(handoverKey)
         sync.remote?.setAccessToken?.(result.accessToken, next.hospitalId, next.backendBranchId)
         const moduleCodes = await loadBackendModules(sync.remote)
         const cached = loadSession()
@@ -235,6 +260,29 @@ export function AuthProvider({ children }) {
     if (!staff || staff.hospitalId !== 'hosp_demo') throw new Error('Demo account is unavailable')
     return login(staff.email, '')
   }, [baseRepo, login])
+
+  const switchStaff = useCallback(async () => {
+    if (!window.confirm('Switch staff? Save unfinished work first. Your replacement will sign in with their own details. This does not clock you out.')) return
+    if (!backendAuthEnabled()) {
+      localStorage.removeItem(activeSessionKey())
+      window.location.replace('/demo')
+      return
+    }
+    beginHandover(localStorage, activeSessionKey())
+    document.documentElement.style.visibility = 'hidden'
+    sync.remote?.setAccessToken?.(null)
+    try {
+      if (backendAuthEnabled()) {
+        await fetch(`${apiBase()}/auth/logout`, {
+          method:'POST', credentials:'include', signal:AbortSignal.timeout(3500)
+        })
+      }
+    } catch {
+      // The local lock remains until a successful interactive sign-in.
+    } finally {
+      window.location.replace('/login?handover=1')
+    }
+  }, [sync])
 
   const logout = useCallback(() => {
     const id = (() => {
@@ -406,10 +454,10 @@ export function AuthProvider({ children }) {
       landingPath: () => landingPath(perms),
       login,
       loginDemoAccount,
-      logout,
+      switchStaff, logout,
       updateSession,
     }),
-    [session, restoring, perms, login, loginDemoAccount, logout, updateSession],
+    [session, restoring, perms, login, loginDemoAccount, switchStaff, logout, updateSession],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

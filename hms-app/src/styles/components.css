@@ -1162,3 +1162,6 @@ table.data tr.row-info { --row-status: var(--pharm); }
 .record-subhead { margin: 16px 0 4px; font-size: 14px; }
 .identity-check { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-card); }
 .identity-ok { color: var(--confirmed); font-weight: 600; }
+
+.staff-handover { flex: none; min-height: 40px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 8px; padding: 0 9px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (max-width: 540px) { .module-bar:has(.staff-handover) .mb-module { display: none; } }

@@ -9,7 +9,7 @@ import DemoGuide from '@/features/demo/DemoGuide'
 import DemoRoleSwitcher from '@/features/demo/DemoRoleSwitcher'
 
 export function Topbar({ onMenu, menuOpen }) {
-  const { user } = useAuth()
+  const { user, switchStaff } = useAuth()
   const mod = useModule()
   const roles = user?.roles || []
   const roleText = roles.length ? `${roleLabel(roles[0])}${roles.length > 1 ? ` +${roles.length - 1}` : ''}` : 'Staff'
@@ -27,6 +27,7 @@ export function Topbar({ onMenu, menuOpen }) {
           <div className="n">{user?.name}</div>
           <div className="r">{roleText}</div>
         </div>
+        <button type="button" className="staff-handover" onClick={switchStaff}>Switch staff</button>
         <ProfileMenu />
       </div>
     </header>

@@ -141,7 +141,8 @@ export default function Login() {
           </span>
           <span className="name">Dibia</span>
         </div>
-        <h1>{demoMode ? 'Explore Dibia HMS' : 'Sign in'}</h1>
+        {location.search.includes('handover=1') && <p role="status">Staff handover. Sign in with your own account. A connection is required.</p>}
+      <h1>{demoMode ? 'Explore Dibia HMS' : 'Sign in'}</h1>
         {demoMode && <a href="/demo/care">Open My Care · personal demo</a>}
         <div className="sub">{demoMode ? 'Choose a sample role and explore the hospital workflows.' : hospital?.name ? hospital.name : 'Hospital management that keeps working offline.'}</div>
 

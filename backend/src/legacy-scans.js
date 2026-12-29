@@ -8,12 +8,14 @@ export function registerLegacyScans(app,{auth,platformAuth,platformAudit,require
     const {tenantId,branchId,sub}=req.auth
     const email=String(req.body?.email||'').trim()
     if(!branchId || !email) return res.sendStatus(400)
-    const {rows}=await query(`select id from public.profiles where active and lower(email)=lower($1)
+    const staff=req.body?.operatorKind==='staff'
+    const {rows}=staff ? await query(`select id from public.profiles where active and lower(email)=lower($1)
+      and hospital_id=$2 and branch_id=$3`,[email,tenantId,branchId]) : await query(`select id from public.profiles where active and lower(email)=lower($1)
       and roles @> array['platform_super_admin']::text[]`,[email])
-    if(rows.length!==1 || rows[0].id===sub) return res.status(400).json({message:'Confirm the Dibia operator email.'})
+    if(rows.length!==1 || rows[0].id===sub) return res.status(400).json({message:'Check the operator email and selected account type.'})
     const id=randomUUID()
     await recordAudit(tenantId,sub,'scan.grant_requested','branch',branchId,{operator:rows[0].id,id})
-    await query('insert into private.scan_grants(id,hospital_id,branch_id,approved_by,operator_id) values ($1,$2,$3,$4,$5)',[id,tenantId,branchId,sub,rows[0].id])
+    await query('insert into private.scan_grants(id,hospital_id,branch_id,approved_by,operator_id,operator_kind) values ($1,$2,$3,$4,$5,$6)',[id,tenantId,branchId,sub,rows[0].id,staff?'staff':'platform'])
     res.json({id})
   }))
   app.post('/scan-grants/revoke',...admin,asyncRoute(async(req,res)=>{
@@ -26,7 +28,7 @@ export function registerLegacyScans(app,{auth,platformAuth,platformAudit,require
   const gate=[platformAuth,asyncRoute(async(req,res,next)=>{
     res.set('Cache-Control','private, no-store')
     const {rows}=await query(`select g.branch_id from private.scan_grants g join public.tenants t on t.id=g.hospital_id
-      where g.id=$1 and g.hospital_id=$2 and g.operator_id=$3 and g.revoked_at is null and g.expires_at>now()
+      where g.id=$1 and g.hospital_id=$2 and g.operator_id=$3 and g.operator_kind='platform' and g.revoked_at is null and g.expires_at>now()
       and t.status='active'`,[req.params.grant,req.params.hospital,req.auth.sub])
     if(!rows.length)return res.status(403).json({message:'Ask the facility for an active import approval.'})
     req.scanBranch=rows[0].branch_id
@@ -55,7 +57,16 @@ export function registerLegacyScans(app,{auth,platformAuth,platformAudit,require
     res.json(result)
   }))
   const base='/legacy-scans/:patient'
-  const access=[auth,requirePermission('patients.manage'),requirePermission('settings.manage'),
+  const delegated=asyncRoute(async(req,res,next)=>{
+    const {sub,tenantId,branchId}=req.auth
+    if(!branchId)return res.sendStatus(403)
+    const {rows}=await query(`select id from private.scan_grants where operator_id=$1 and hospital_id=$2
+      and branch_id=$3 and operator_kind='staff' and revoked_at is null and expires_at>now() limit 1`,[sub,tenantId,branchId])
+    if(!rows.length)return res.status(403).json({message:'Ask your hospital administrator for temporary import access.'})
+    next()
+  })
+  const access=[auth,requirePermission('patients.manage'),(req,res,next)=>req.method==='POST' && req.get('X-Dibia-Import')==='temporary'
+    ? delegated(req,res,next) : requirePermission('settings.manage')(req,res,next),
     asyncRoute(async(req,res,next)=>{
       res.set('Cache-Control','private, no-store')
       const {tenantId,branchId}=req.auth

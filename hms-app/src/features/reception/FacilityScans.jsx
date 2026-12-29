@@ -4,23 +4,24 @@ import {useAuth} from '@/auth/AuthContext'
 import ScanQueue from './ScanQueue'
 import {uniqueMatch} from './scanGroups'
 
-export function FacilityScans({patients}){
+export function FacilityScans({patients,temporary=false}){
   const {user}=useAuth()
   const {remote}=useSyncEngine()
+  const [operatorKind,kind]=useState('staff')
   const [email,set]=useState('')
   const [notice,say]=useState('')
   if(!remote.configured || !user.branchId)return null
   async function post(path,body){
     const response=await remote.request(remote.baseUrl+path,{method:'POST',credentials:'include',body,
-      headers:{'Content-Type':body.type||'application/json'}})
+      headers:{'Content-Type':body.type||'application/json',...(temporary?{'X-Dibia-Import':'temporary'}:{})}})
     const result=await response.json().catch(()=>({}))
     if(!response.ok)throw Error(result.message||'Upload unavailable. Check access and try again.')
     return result
   }
   async function approve(revoke){
     try {
-      const result=await post(revoke?'/scan-grants/revoke':'/scan-grants',JSON.stringify({email}))
-      say(revoke?'Branch approvals revoked.':'Share this one-hour code with the approved operator only. '+result.id)
+      const result=await post(revoke?'/scan-grants/revoke':'/scan-grants',JSON.stringify({email,operatorKind}))
+      say(revoke?'Branch approvals revoked.':operatorKind==='staff'?'Staff member can now attach files here for one hour.':'Share this one-hour code with the approved operator only. '+result.id)
     }catch(e){say(e.message)}
   }
   return <details><summary>Import scans, photos and PDFs</summary>
@@ -30,10 +31,13 @@ export function FacilityScans({patients}){
         return p&&{id:p.id,name:p.fullName,dob:p.dob||p.dateOfBirth,dibiaId:p.dibiaId}
       }}
       upload={(id,file)=>post('/legacy-scans/'+encodeURIComponent(id),file)}/>
-    {user.roles.some(r=>['facility_admin','ceo_owner','super_admin'].includes(r))&&<details>
-      <summary>Authorise Dibia team assistance</summary>
-      <p>For one hour this named operator can match patients by exact ID and attach files in this branch. They cannot browse the patient list or download these files through this approval.</p>
-      <label>Dibia operator email <input type="email" value={email} onChange={e=>set(e.target.value)}/></label>
+    {!temporary&&user.roles.some(r=>['facility_admin','ceo_owner','super_admin'].includes(r))&&<details>
+      <summary>Give one hour of import access</summary>
+      <label>Who is helping? <select value={operatorKind} onChange={e=>{kind(e.target.value);set('');say('')}}>
+        <option value="staff">Staff in this branch</option><option value="platform">Dibia team</option>
+      </select></label>
+      {operatorKind==='staff'?<p>Staff with patient registration access can attach files for one hour. Their other permissions stay the same.</p>:<p>For one hour this named operator can match patients by exact ID and attach files in this branch. They cannot browse the patient list or download these files through this approval.</p>}
+      <label>Work email <input type="email" value={email} onChange={e=>set(e.target.value)}/></label>
       <button type="button" disabled={!email.trim()} onClick={()=>approve(false)}>Approve for one hour</button>
       <button type="button" onClick={()=>approve(true)}>Revoke all branch approvals</button>
       <p role="status">{notice}</p>

@@ -1,4 +1,5 @@
 // Backend API client for tenant-scoped sync and snapshot hydration.
+import { locked } from '../auth/handover'
 import { apiBase } from '@/lib/apiBase'
 import { activeDeviceHeaders } from '@/lib/deviceCredential'
 import { hmsDemoModeEnabled } from '@/lib/runtimeMode'
@@ -25,14 +26,14 @@ export class RemoteApiClient {
   async request(url, options) {
     const send = () => fetch(url, { ...options, headers: { ...activeDeviceHeaders(), ...options.headers, ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}) } })
     let response = await send()
-    if (response.status === 401 && this.hasEndpoint) {
+    if (response.status === 401 && this.hasEndpoint && !locked()) {
       if (!this.refreshPromise) {
         this.refreshPromise = fetch(`${this.baseUrl}/auth/refresh`, { method: 'POST', credentials: 'include', headers: activeDeviceHeaders() })
           .then(async (refresh) => ({ ok: refresh.ok, session: await refresh.json().catch(() => ({})) }))
           .finally(() => { this.refreshPromise = null })
       }
       const { ok, session } = await this.refreshPromise
-      if (ok && session.accessToken) {
+      if (ok && session.accessToken && !locked()) {
         this.setAccessToken(session.accessToken, this.hospitalId, this.backendBranchId)
         response = await send()
       }

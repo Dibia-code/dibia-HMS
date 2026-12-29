@@ -14,8 +14,9 @@ export default function LegacyImport({patients}){
   const {can,user}=useAuth()
   const toast=useToast()
   const repo=useRepo()
-  if(!patients||!can('patients.manage')||!can('settings.manage'))return null
+  if(!patients||!can('patients.manage'))return null
   const scoped=patients.filter(p=>p.hospitalId===user.hospitalId && (!user.branchId||user.branchId===p.branchId))
+  if(!can('settings.manage'))return import.meta.env.VITE_LEGACY_SCANS === 'true' ? <FacilityScans patients={scoped} temporary/> : null
   const rows=trial?previewImport(text,scoped):[]
   function preview(){
     try{previewImport(text,scoped);setTrial(true)}
