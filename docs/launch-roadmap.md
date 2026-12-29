@@ -32,3 +32,7 @@ The current hospital registration is a combined owner and facility flow. Impleme
 | A partner keeps existing software | Assess authorised APIs, FHIR, exports, files and permitted read-only integrations. Where appropriate, pilot a facility-installed local agent using deterministic screen automation without direct database changes or recurring AI inference. Verify lawful scope, contracts and patient-data permissions separately from device access. Restrict windows and fields, audit, allow revocation, stop on screen changes. Encrypt local queues, deduplicate on reconnect and review conflicts. Budget maintenance and updates. |
 | Reliable operational feeds exist | Publish approved availability for equipment, beds, hours, consultation slots, medicines and tests. Verify freshness per source. Fall back to contact to confirm after expiry or sync loss. Keep inventory counts and patient data private. |
 | Notifications are introduced | Commission original, short, heartwarming sounds differentiated by event type. Offer mute, quiet hours, vibration and visual alternatives. Avoid revealing conditions or mimicking clinical alarms. Test accessibility and fatigue. |
+
+## Professional identity and facility setup | Design checkpoint
+
+When working on staff invitations, credentials or access, use [professional verification](professional-verification.md). Resume with the nursing leadership question, then delegated setup while approval is pending. No product changes shipped by this note.
