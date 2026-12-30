@@ -238,7 +238,7 @@
   width: 200%;
   height: 200%;
 }
-.wallet .letter .visitAction {
+.wallet button.visitAction {
   background: #124c43;
   color: white;
   min-height: 46px;
@@ -261,4 +261,49 @@
 .wallet .letter li {
   line-height: 1.65;
   overflow-wrap: anywhere;
+}
+.wallet .invoiceLines .charge {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  border-top: 1px solid #dee6e3;
+  padding: 16px 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.invoiceLines .charge b {
+  white-space: nowrap;
+}
+.wallet .billLink {
+  color: #105649;
+  padding: 6px 0;
+  justify-content: space-between;
+  width: 100%;
+  margin: 6px 0 12px;
+}
+.wallet .letter h2 {
+  font:
+    600 20px/1.3 'Inter Variable',
+    sans-serif;
+  letter-spacing: -0.5px;
+  margin: 10px 0;
+}
+.wallet .letter p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 8px 0;
+}
+.wallet .letter summary {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.wallet .letter details {
+  border-top: 1px solid #e3e9e6;
+  border-bottom: 0;
+}
+.wallet .visit {
+  justify-content: space-between;
+}
+.wallet .letter ul {
+  padding-left: 16px;
 }

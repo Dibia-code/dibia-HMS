@@ -102,33 +102,31 @@ export function Wallet({ member, children, design, changeDesign }) {
     </div>
   )
 }
-function Visit({ previous, date, confirmed, onConfirm, select }) {
+function Visit({ paid, previous, date, confirmed, onConfirm, select }) {
   return (
     <article className="letter">
       <em>Dr Okafor · {date}</em>
-      <h2>What my doctor said</h2>
+      <h2>What your doctor said</h2>
       <p>
         {previous
           ? 'We reviewed your blood pressure together. One reading can change during the day. A week of readings will help us see the pattern.'
-          : 'Your rapid test showed malaria. We also looked at your home blood pressure readings together. Your latest reading was 122/78 mmHg.'}
+          : 'Your malaria test was positive. We reviewed your blood pressure log. Your last reading was 122/78 mmHg.'}
       </p>
       {previous ? (
         <>
-          <h2>My plan at the time</h2>
+          <h2>Plan from this visit</h2>
           <p>
-            Record my blood pressure each morning for a week and bring the readings to my next visit.
+            Record your blood pressure each morning for a week. Bring the readings to your next visit.
           </p>
           <p className="reviewed">Reviewed with Dr Okafor today</p>
           <button className="visitAction" onClick={() => select('Receipts')}>
-            View my receipt · ₦3,500
+            View receipt · ₦3,500
           </button>
         </>
       ) : (
         <>
-          <h2>Before I leave</h2>
-          <p>My bill is ready at the cashier. I can check the charges here.</p>
-          <button className="visitAction" onClick={() => select('Bills')}>
-            View my bill · ₦5,600
+          <button className="billLink" onClick={() => select('Bills')}>
+            {paid ? 'Paid · View receipt' : 'Review & pay · ₦5,600'} <Icon name="arrowRight" size={17} />
           </button>
           <details>
             <summary>Released lab report</summary>
@@ -147,11 +145,13 @@ function Visit({ previous, date, confirmed, onConfirm, select }) {
               unsure of.
             </p>
           </details>
-          <h2>At home</h2>
-          <p>
-            Follow the instructions on the medicine labels. Bring your medicines and blood pressure log
-            to the follow-up.
-          </p>
+          <details>
+            <summary>At home & what to bring</summary>
+            <p>
+              Follow the instructions on the medicine labels. Bring your medicines and blood pressure log
+              to the follow-up.
+            </p>
+          </details>
           <section className="returnVisit">
             <b aria-live="polite">{confirmed ? 'Follow-up confirmed' : 'Proposed follow-up'}</b>
             <p>
@@ -168,7 +168,47 @@ function Visit({ previous, date, confirmed, onConfirm, select }) {
     </article>
   )
 }
-export function History({ member, billing, confirmed, onConfirm }) {
+function Checkout({ paid, onPay }) {
+  const [review, setReview] = useState(false)
+  if (paid) return <Receipt />
+  return (
+    <>
+      <Bill paid={false} />
+      {review ? (
+        <section className="returnVisit">
+          <b>Pay from your account</b>
+          <p>Chinedu Okeke · Test bank account</p>
+          <p>₦5,600 to Oji Medical Centre</p>
+          <p>Simulation only. No money will move.</p>
+          <button className="visitAction" onClick={onPay}>
+            Confirm ₦5,600 · TEST
+          </button>
+          <button onClick={() => setReview(false)}>Cancel</button>
+        </section>
+      ) : (
+        <button className="visitAction" onClick={() => setReview(true)}>
+          Pay from my account · TEST
+        </button>
+      )}
+    </>
+  )
+}
+function Receipt() {
+  return (
+    <section className="letter">
+      <b role="status">Paid · TEST receipt</b>
+      <h2>₦5,600</h2>
+      <p>Oji Medical Centre · Outpatient visit</p>
+      <p>Test bank account · TEST-OMC-0187</p>
+      <details>
+        <summary>View charges</summary>
+        <Bill paid />
+      </details>
+      <p>Reception can see your payment in this demo. No desk visit needed to show proof.</p>
+    </section>
+  )
+}
+export function History({ member, onPay, billing, confirmed, onConfirm }) {
   const [tab, select] = useState(billing ? 'Bills' : 'Visits')
   const [index, choose] = useState(0)
   const date = (v) =>
@@ -190,7 +230,7 @@ export function History({ member, billing, confirmed, onConfirm }) {
       </div>
       {tab === 'Visits' ? (
         <>
-          <h2>Visit history</h2>
+          <h2>Visits</h2>
           {member.visits.map((v, i) => (
             <button key={i} className="visit" aria-pressed={index === i} onClick={() => choose(i)}>
               <span>
@@ -202,6 +242,7 @@ export function History({ member, billing, confirmed, onConfirm }) {
           ))}
           <Visit
             key={index}
+            paid={member.paid}
             previous={index === 1}
             date={date(member.visits[index])}
             confirmed={confirmed}
@@ -211,12 +252,12 @@ export function History({ member, billing, confirmed, onConfirm }) {
         </>
       ) : tab === 'Bills' ? (
         <>
-          <Bill />
-          <p>Payment is pending at the cashier.</p>
+          <Checkout paid={member.paid} onPay={onPay} />
         </>
       ) : (
         <>
           <h2>Receipts</h2>
+          {member.paid && <Receipt />}
           <div className="letter">
             <em>Paid · TEST</em>
             <h2>₦3,500</h2>

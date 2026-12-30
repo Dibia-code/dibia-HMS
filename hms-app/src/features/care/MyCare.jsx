@@ -285,6 +285,7 @@ export default function MyCare() {
         </div>
       ) : page === 'Today' && member?.example ? (
         <SampleDay
+          paid={member.paid}
           card={card}
           go={go}
           goal={goal}
@@ -428,6 +429,13 @@ export default function MyCare() {
           {page === 'My Health' && <div className="tile">{goals}</div>}
           {member?.example && (page === 'Records' || page === 'Bills') && (
             <History
+              onPay={() =>
+                setMember((current) =>
+                  current?.example && current.balance === 5600 && !current.paid
+                    ? { ...current, balance: 0, paid: true }
+                    : current,
+                )
+              }
               onConfirm={() => confirm(!confirmed)}
               member={member}
               confirmed={confirmed}

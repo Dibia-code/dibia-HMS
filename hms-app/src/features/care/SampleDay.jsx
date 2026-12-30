@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import walk from './morning.webp?inline'
 import { Icon } from '@/components/Icon'
 import css from './day.css?inline'
 
@@ -70,14 +68,6 @@ export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, ma
         </span>
         <strong>{taken ? 'Undo' : 'Mark taken'}</strong>
       </button>
-      <div className="event invoice">
-        <Icon name="receipt" size={23} />
-        <span>
-          <b>₦5,600 due at the cashier</b>
-          <small>Oji Medical Centre · Outpatient visit</small>
-        </span>
-        <button onClick={() => go('Bills')}>View bill</button>
-      </div>
       <div className="event">
         <button
           className={'tick ' + (done ? 'checked' : '')}
@@ -111,40 +101,28 @@ export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, ma
     </section>
   )
 }
-export function SampleDay({ card, go, goal, done, mark, ...state }) {
-  const [art, setArt] = useState(true)
+export function SampleDay({ paid, card, go, goal, done, mark, ...state }) {
   const count = Number(state.taken) + Number(done) + 1
   return (
     <div className="journal">
       <style>{css}</style>
-      <section className={'morning ' + (art ? 'painted' : 'plain')}>
-        {art && <img src={walk} alt="" />}
+      <div className="salute">
         <div>
-          <em>{format(0, { weekday: 'long', day: 'numeric', month: 'long' })}</em>
+          <small>{format(0, { weekday: 'long', day: 'numeric', month: 'short' })}</small>
           <h1>Hello, Chinedu</h1>
-          <p aria-live="polite">
-            {!state.taken
-              ? 'Have you taken your morning medicine?'
-              : !done
-                ? 'Next on your list · ' + goal
-                : !state.confirmed
-                  ? 'Please confirm your follow-up below.'
-                  : 'Your daily check-ins are complete.'}
-          </p>
-          {card}
         </div>
-        <button className="switchArt" aria-pressed={art} onClick={() => setArt(!art)}>
-          {art ? 'Hide artwork' : 'Show artwork'}
+        {card}
+      </div>
+      <section className="visitBrief">
+        <div>
+          <small>Oji Medical Centre · Today</small>
+          <h2>{paid ? 'Payment received' : 'Your bill is ready'}</h2>
+          <button onClick={() => go('Bills')}>{paid ? 'View receipt' : 'Review & pay · ₦5,600'}</button>
+        </div>
+        <button className="advice" onClick={() => go('Records')}>
+          <Icon name="report" size={19} /> My visit today <Icon name="arrowRight" size={17} />
         </button>
       </section>
-      <button className="visitLink" onClick={() => go('Records')}>
-        <Icon name="report" size={24} />
-        <span>
-          <b>My visit today</b>
-          <small>Dr Okafor’s advice, test result and next steps</small>
-        </span>
-        <Icon name="arrowRight" size={20} />
-      </button>
       <div className="spread">
         <Schedule {...state} go={go} goal={goal} done={done} mark={mark} />
         <div>
@@ -163,10 +141,9 @@ export function SampleDay({ card, go, goal, done, mark, ...state }) {
     </div>
   )
 }
-export function Bill() {
+export function Bill({ paid }) {
   return (
-    <div className="journal">
-      <style>{css}</style>
+    <div className="invoiceLines">
       <h2>Outpatient bill · TEST</h2>
       <p>Oji Medical Centre, Aba</p>
       {[
@@ -174,7 +151,7 @@ export function Bill() {
         ['Consultation', 3000],
         ['Artemether–lumefantrine', 1200],
         ['Paracetamol · 10 × ₦90', 900],
-        ['Balance due', 5600],
+        [paid ? 'Amount paid' : 'Balance due', 5600],
       ].map(([item, price]) => (
         <div className="pair charge" key={item}>
           {item}
