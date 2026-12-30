@@ -38,8 +38,8 @@
 .journal .event > button:last-child,
 .journal .event strong,
 .journal .confirm {
-  color: #194e97;
-  background: #e9f0f9;
+  color: var(--green);
+  background: var(--tint);
   padding: 10px 13px;
   border-radius: 9px;
   font-size: 13px;
@@ -76,8 +76,8 @@
   margin-top: 30px;
 }
 .calendar {
-  color: #944124;
-  background: #f9e8da;
+  color: var(--navy);
+  background: #e7ecf3;
   text-align: center;
   border-radius: 9px;
   padding: 7px 15px;
@@ -128,7 +128,7 @@
   padding-top: 14px;
   border-top: 1px solid #ced6df;
   margin-top: 16px;
-  color: #194e97;
+  color: var(--green);
   font-size: 14px;
 }
 .journal .progress {
@@ -186,28 +186,26 @@
 }
 .salute small {
   font-size: 14px;
-  color: #536761;
+  color: var(--muted);
 }
 .care .salute h1 {
-  font: normal clamp(29px, 5vw, 45px)/1.2 Georgia;
+  font: 620 clamp(26px, 5vw, 40px)/1.2 'Inter Variable', sans-serif;
   letter-spacing: -1px;
   margin: 4px 0;
 }
 .care .salute button {
   font-size: 14px;
   padding: 0;
-  color: #493591;
+  color: var(--green);
 }
 .visitBrief {
-  background: #302462;
+  background: var(--navy);
   color: white;
   border-radius: 18px;
   overflow: hidden;
 }
 .visitBrief > div {
   padding: 22px;
-  background:
-    repeating-radial-gradient(ellipse at 138% 150%, transparent 0 13px, #ffffff14 14px 15px), linear-gradient(110deg,#312467,#6648ac 70%,#a25689);
 }
 .visitBrief small {
   color: #d3e4ed;
@@ -223,14 +221,14 @@
 }
 .care .visitBrief button {
   font-size: 15px;
-  color: #302462;
+  color: var(--navy);
   background: #fff;
   border-radius: 10px;
   min-height: 44px;
 }
 .care .visitBrief .advice {
   border-top: 1px solid #ffffff30;
-  background: #ffffff08;
+  background: transparent;
   color: white;
   width: 100%;
   border-radius: 0;
@@ -252,12 +250,12 @@
 }
 .journal .event strong,
 .journal .checked {
-  background: #493591;
+  background: var(--green);
 }
 .journal .event > button:last-child,
 .journal .confirm {
-  color: #493591;
-  background: #ebe6fa;
+  color: var(--green);
+  background: var(--tint);
 }
 .journal .pressure {
   background: #fff;

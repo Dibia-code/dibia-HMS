@@ -8,7 +8,7 @@
   margin: 0;
 }
 .wallet {
-  color: #183044;
+  color: var(--ink);
   text-align: left;
 }
 .wallet .credential {
@@ -17,7 +17,7 @@
   overflow: hidden;
   padding: clamp(19px, 5vw, 32px);
   border-radius: 22px;
-  background: linear-gradient(117deg, #070e45 10%, #11246a 62%, #214895);
+  background: var(--navy);
   color: #fff;
   box-shadow: 0 13px 26px -16px #0d394b99;
 }
@@ -197,7 +197,7 @@
   overflow: hidden;
 }
 .options [data-design='0'] {
-  background: linear-gradient(120deg, #070e45, #214895);
+  background: var(--navy);
 }
 .options svg {
   transform: scale(0.55);
@@ -287,8 +287,8 @@
 }
 .records .recordTabs button {
   border-radius: 28px;
-  background: #ece8f7;
-  color: #413669;
+  background: #e9edf1;
+  color: var(--ink);
   padding: 0 13px;
   min-height: 44px;
   gap: 6px;
@@ -296,7 +296,7 @@
   font-weight: 550;
 }
 .records .recordTabs button[aria-pressed=true], .records button.visitAction {
-  background: #493591;
+  background: var(--navy);
   color: white;
 }
 .records h3 {
@@ -307,13 +307,13 @@
 .records .recordGroup {
   padding: 18px 18px 8px;
   margin-bottom: 14px;
-  border-radius: 22px;
+  border-radius: 16px;
   background: white;
-  box-shadow: 0 4px 20px #38245a08;
+  border: 1px solid var(--line);
 }
 .records .recordDate {
   font-size: 13px;
-  color: #655e76;
+  color: var(--muted);
   margin-bottom: 8px;
 }
 .records .recordGroup button, .records .recordLine {
@@ -339,11 +339,16 @@
 .records .recordGroup b {font-weight: 620; letter-spacing: -.4px}
 .records .recordLine strong {margin-left:auto; color:var(--ink); font-weight:550}
 .records .recordGroup .sourceVisit {
-  color: #523e98;
-  border-top: 1px solid #efeaf6;
+  color: var(--green);
+  border-top: 1px solid var(--line);
   margin-top: 6px;
   font-size: 14px;
   font-weight: 500;
 }
-.records .letter .returnVisit {background:#f4f0fc}
-.records .letter button.billLink {color:#493591}
+.records .letter .returnVisit {background:var(--tint)}
+.records .letter button.billLink {color:var(--navy)}
+
+.records .recordLine svg {color: var(--green)}
+.records .recordLine strong, .records .invoiceLines {font-variant-numeric: tabular-nums}
+.records .letter {border: 1px solid var(--line)}
+.records .invoiceLines h2 {font: 620 20px/1.3 'Inter Variable', sans-serif}
