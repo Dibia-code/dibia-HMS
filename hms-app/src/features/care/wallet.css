@@ -238,3 +238,27 @@
   width: 200%;
   height: 200%;
 }
+.wallet .letter .visitAction {
+  background: #124c43;
+  color: white;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  margin: 4px 0 14px;
+  width: 100%;
+  justify-content: center;
+}
+.wallet .returnVisit,
+.wallet .reviewed {
+  background: #edf5ef;
+  padding: 16px;
+  border-radius: 14px;
+  margin-top: 18px;
+}
+.wallet .returnVisit .visitAction {
+  margin-bottom: 0;
+}
+.wallet .letter li {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}

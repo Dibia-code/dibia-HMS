@@ -391,3 +391,24 @@ body:has(.journal),
     width: 100%;
   }
 }
+.journal .visitLink {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  width: 100%;
+  background: #e4efe9;
+  color: #154c43;
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.journal .visitLink span {
+  flex: 1;
+}
+.journal .visitLink small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.4;
+}

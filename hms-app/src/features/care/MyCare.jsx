@@ -427,7 +427,12 @@ export default function MyCare() {
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
           {member?.example && (page === 'Records' || page === 'Bills') && (
-            <History member={member} confirmed={confirmed} billing={page === 'Bills'} />
+            <History
+              onConfirm={() => confirm(!confirmed)}
+              member={member}
+              confirmed={confirmed}
+              billing={page === 'Bills'}
+            />
           )}
           {page === 'Records' && !member?.example && (
             <>
@@ -435,7 +440,7 @@ export default function MyCare() {
               {member?.visits?.map((v, i) => (
                 <p className="row" key={i}>
                   {new Date(v.date).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })} ·{' '}
-                  {v.status.replaceAll('_', ' ')}
+                  {v.status === 'closed' ? 'Visit completed' : nextStep(v)[0]}
                 </p>
               ))}
               {!member?.visits?.length && <p>No linked visits.</p>}
@@ -448,7 +453,10 @@ export default function MyCare() {
                   {r.number} · ₦{r.amount.toLocaleString('en-NG')}
                 </p>
               ))}
-              <p>Ask your care team for released reports and approved instructions.</p>
+              <p>
+                This view shows visit dates and billing only. Ask your care team for your visit summary
+                and released reports.
+              </p>
             </>
           )}
           {page === 'Me' && (

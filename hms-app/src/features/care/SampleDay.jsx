@@ -3,9 +3,7 @@ import walk from './morning.webp?inline'
 import { Icon } from '@/components/Icon'
 import css from './day.css?inline'
 
-const date = (offset = 0) => new Date(Date.now() + 86400000 * offset)
-const format = (offset, options) =>
-  date(offset).toLocaleDateString('en-GB', { ...options, timeZone: 'Africa/Lagos' })
+import { format } from './example'
 const readings = [
   [128, 81],
   [124, 82],
@@ -128,8 +126,10 @@ export function SampleDay({ card, go, goal, done, mark, ...state }) {
             {!state.taken
               ? 'Have you taken your morning medicine?'
               : !done
-                ? 'Your walk is still on today’s list.'
-                : 'Your daily check-ins are complete.'}
+                ? 'Next on your list · ' + goal
+                : !state.confirmed
+                  ? 'Please confirm your follow-up below.'
+                  : 'Your daily check-ins are complete.'}
           </p>
           {card}
         </div>
@@ -137,6 +137,14 @@ export function SampleDay({ card, go, goal, done, mark, ...state }) {
           {art ? 'Hide artwork' : 'Show artwork'}
         </button>
       </section>
+      <button className="visitLink" onClick={() => go('Records')}>
+        <Icon name="report" size={24} />
+        <span>
+          <b>My visit today</b>
+          <small>Dr Okafor’s advice, test result and next steps</small>
+        </span>
+        <Icon name="arrowRight" size={20} />
+      </button>
       <div className="spread">
         <Schedule {...state} go={go} goal={goal} done={done} mark={mark} />
         <div>

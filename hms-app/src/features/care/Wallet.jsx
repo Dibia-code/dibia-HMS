@@ -3,6 +3,7 @@ import { CardPattern } from './CardPattern'
 import { Brand } from './Brand'
 import { useState } from 'react'
 import { Icon } from '@/components/Icon'
+import { exampleReturnDate } from './example'
 import { Bill } from './SampleDay'
 import styles from './wallet.css?inline'
 
@@ -101,24 +102,34 @@ export function Wallet({ member, children, design, changeDesign }) {
     </div>
   )
 }
-function Visit({ previous }) {
+function Visit({ previous, date, confirmed, onConfirm, select }) {
   return (
     <article className="letter">
-      <em>Shared by Dr Okafor</em>
-      <h2>What we discussed</h2>
+      <em>Dr Okafor · {date}</em>
+      <h2>What my doctor said</h2>
       <p>
         {previous
-          ? 'We reviewed your blood pressure together. A single reading can change during the day. Please bring a week of home readings to your next visit.'
-          : 'Your malaria test was positive. We also reviewed your home blood pressure readings. Your latest reading was 122/78 mmHg.'}
+          ? 'We reviewed your blood pressure together. One reading can change during the day. A week of readings will help us see the pattern.'
+          : 'Your rapid test showed malaria. We also looked at your home blood pressure readings together. Your latest reading was 122/78 mmHg.'}
       </p>
-      <h2>What to do next</h2>
-      <p>
-        {previous
-          ? 'Record your blood pressure each morning and note the time.'
-          : 'Follow the instructions on the medicine labels. Bring your medicines and blood pressure log to your follow-up.'}
-      </p>
-      {!previous && (
+      {previous ? (
         <>
+          <h2>My plan at the time</h2>
+          <p>
+            Record my blood pressure each morning for a week and bring the readings to my next visit.
+          </p>
+          <p className="reviewed">Reviewed with Dr Okafor today</p>
+          <button className="visitAction" onClick={() => select('Receipts')}>
+            View my receipt · ₦3,500
+          </button>
+        </>
+      ) : (
+        <>
+          <h2>Before I leave</h2>
+          <p>My bill is ready at the cashier. I can check the charges here.</p>
+          <button className="visitAction" onClick={() => select('Bills')}>
+            View my bill · ₦5,600
+          </button>
           <details>
             <summary>Released lab report</summary>
             <b>Malaria rapid test · Positive</b>
@@ -126,16 +137,38 @@ function Visit({ previous }) {
           </details>
           <details>
             <summary>Medicines from this visit</summary>
-            <p>Artemether–lumefantrine</p>
-            <p>Paracetamol 500 mg</p>
-            <p>Ask the pharmacist if you are unsure about your dose.</p>
+            <p>Prescribed today</p>
+            <ul>
+              <li>Artemether–lumefantrine</li>
+              <li>Paracetamol 500 mg</li>
+            </ul>
+            <p>
+              Collection hasn’t been confirmed. Check with the pharmacy and ask about any dose you’re
+              unsure of.
+            </p>
           </details>
+          <h2>At home</h2>
+          <p>
+            Follow the instructions on the medicine labels. Bring your medicines and blood pressure log
+            to the follow-up.
+          </p>
+          <section className="returnVisit">
+            <b aria-live="polite">{confirmed ? 'Follow-up confirmed' : 'Proposed follow-up'}</b>
+            <p>
+              {exampleReturnDate()} · 10:30 am
+              <br />
+              Oji Medical Centre, Aba
+            </p>
+            <button className="visitAction" aria-pressed={confirmed} onClick={onConfirm}>
+              {confirmed ? 'Undo confirmation' : 'Confirm appointment'}
+            </button>
+          </section>
         </>
       )}
     </article>
   )
 }
-export function History({ member, billing, confirmed }) {
+export function History({ member, billing, confirmed, onConfirm }) {
   const [tab, select] = useState(billing ? 'Bills' : 'Visits')
   const [index, choose] = useState(0)
   const date = (v) =>
@@ -167,13 +200,14 @@ export function History({ member, billing, confirmed }) {
               <Icon name={index === i ? 'check' : 'arrowRight'} size={18} />
             </button>
           ))}
-          <Visit previous={index === 1} />
-          {index === 0 && (
-            <p className="follow">
-              Follow-up {confirmed ? 'confirmed' : 'proposed'} ·{' '}
-              {date({ date: new Date(member.visits[0].date.getTime() + 172800000) })} at 10:30 am
-            </p>
-          )}
+          <Visit
+            key={index}
+            previous={index === 1}
+            date={date(member.visits[index])}
+            confirmed={confirmed}
+            onConfirm={onConfirm}
+            select={select}
+          />
         </>
       ) : tab === 'Bills' ? (
         <>
