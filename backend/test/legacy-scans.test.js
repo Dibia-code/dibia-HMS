@@ -61,3 +61,20 @@ test('temporary import is branch-bound, upload only, and requires an active staf
   assert.equal(allowed,true)
   assert.throws(()=>gate({...req,method:'GET'},res,()=>{}),/settings.manage/)
 })
+
+test('standing staff access, timed support and targeted branch revocation',async()=>{
+  const routes={}
+  const calls=[]
+  registerLegacyScans({post:(path,...handlers)=>{for(const p of [path].flat())routes[p]=handlers.at(-1)},get:()=>{}},{
+    requireRole:()=>{},requirePermission:()=>{},asyncRoute:fn=>fn,recordAudit:async()=>{},
+    query:async(sql,args)=>{calls.push({sql,args});return {rows:[{id:'helper'}],rowCount:1}}
+  })
+  const run=(path,operatorKind)=>routes[path]({path,auth:{sub:'admin',tenantId:'h',branchId:'b'},body:{operatorKind,email:'a@example.org'}},{json:x=>x})
+  for(const kind of ['staff','platform']){
+    await run('/scan-grants',kind)
+    assert.match(calls.at(-1).sql,/when \$6::text='staff' then 'infinity'::timestamptz else now\(\)\+interval '1 hour'/)
+    assert.equal(calls.at(-1).args[5],kind)
+    assert.deepEqual(await run('/scan-grants/remove',kind),{revoked:true})
+    assert.deepEqual(calls.at(-1).args,['h','b','helper',kind])
+  }
+})

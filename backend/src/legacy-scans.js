@@ -4,18 +4,25 @@ import {storeLegacyScan,readExportFile} from './supabase-storage.js'
 
 export function registerLegacyScans(app,{auth,platformAuth,platformAudit,requireRole,requirePermission,asyncRoute,query,recordAudit}) {
   const admin=[auth,requireRole('facility_admin','ceo_owner','super_admin'),requirePermission('patients.manage'),requirePermission('settings.manage')]
-  app.post('/scan-grants',...admin,asyncRoute(async(req,res)=>{
+  app.post(['/scan-grants','/scan-grants/remove'],...admin,asyncRoute(async(req,res)=>{
     const {tenantId,branchId,sub}=req.auth
     const email=String(req.body?.email||'').trim()
-    if(!branchId || !email) return res.sendStatus(400)
+    if(!branchId || !email || !['staff','platform'].includes(req.body.operatorKind)) return res.sendStatus(400)
     const staff=req.body?.operatorKind==='staff'
     const {rows}=staff ? await query(`select id from public.profiles where active and lower(email)=lower($1)
       and hospital_id=$2 and branch_id=$3`,[email,tenantId,branchId]) : await query(`select id from public.profiles where active and lower(email)=lower($1)
       and roles @> array['platform_super_admin']::text[]`,[email])
     if(rows.length!==1 || rows[0].id===sub) return res.status(400).json({message:'Check the operator email and selected account type.'})
+    if(req.path==='/scan-grants/remove'){
+      await recordAudit(tenantId,sub,'scan.remove_requested','branch',branchId,{operator:rows[0].id})
+      const {rowCount}=await query(`update private.scan_grants set revoked_at=now() where hospital_id=$1 and branch_id=$2
+        and operator_id=$3 and operator_kind=$4 and revoked_at is null and expires_at>now()`,[tenantId,branchId,rows[0].id,req.body.operatorKind])
+      return res.json({revoked:rowCount>0})
+    }
     const id=randomUUID()
     await recordAudit(tenantId,sub,'scan.grant_requested','branch',branchId,{operator:rows[0].id,id})
-    await query('insert into private.scan_grants(id,hospital_id,branch_id,approved_by,operator_id,operator_kind) values ($1,$2,$3,$4,$5,$6)',[id,tenantId,branchId,sub,rows[0].id,staff?'staff':'platform'])
+    await query(`insert into private.scan_grants(id,hospital_id,branch_id,approved_by,operator_id,operator_kind,expires_at)
+      values ($1,$2,$3,$4,$5,$6,case when $6::text='staff' then 'infinity'::timestamptz else now()+interval '1 hour' end)`,[id,tenantId,branchId,sub,rows[0].id,staff?'staff':'platform'])
     res.json({id})
   }))
   app.post('/scan-grants/revoke',...admin,asyncRoute(async(req,res)=>{
@@ -62,7 +69,7 @@ export function registerLegacyScans(app,{auth,platformAuth,platformAudit,require
     if(!branchId)return res.sendStatus(403)
     const {rows}=await query(`select id from private.scan_grants where operator_id=$1 and hospital_id=$2
       and branch_id=$3 and operator_kind='staff' and revoked_at is null and expires_at>now() limit 1`,[sub,tenantId,branchId])
-    if(!rows.length)return res.status(403).json({message:'Ask your hospital administrator for temporary import access.'})
+    if(!rows.length)return res.status(403).json({message:'Ask your hospital administrator for import access.'})
     next()
   })
   const access=[auth,requirePermission('patients.manage'),(req,res,next)=>req.method==='POST' && req.get('X-Dibia-Import')==='temporary'

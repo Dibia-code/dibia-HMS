@@ -127,7 +127,7 @@ async function verifyDeviceAccess(tenantId, authUserId, deviceKey) {
     limit 1
   `, [tenantId, authUserId, deviceKey ? sha256(deviceKey) : ''])
   const staff = result.rows[0]
-  if (!staff?.device_required || staff.device_approved) return
+  if (!staff?.device_required || staff.device_approved) return staff?.device_approved === true
   const error = new Error('This account requires its approved hospital device to sign in')
   error.code = 'DEVICE_ACCESS_REQUIRED'
   error.status = 403
@@ -146,9 +146,9 @@ async function hospitalAccount(accessToken, deviceKey = '') {
     error.code = 'HOSPITAL_NOT_ACTIVE'
     throw error
   }
-  await verifyDeviceAccess(profile.tenantId, authUser.uid, deviceKey)
+  const approvedDevice = await verifyDeviceAccess(profile.tenantId, authUser.uid, deviceKey)
   const branch = profile.branchId ? await getBranch(profile.tenantId, profile.branchId) : null
-  return { authUser, profile, tenant, branch }
+  return { authUser, profile, tenant, branch, approvedDevice }
 }
 
 async function platformAccount(accessToken) {
@@ -416,7 +416,7 @@ app.post('/auth/register', rateLimit, asyncRoute(async (req, res) => {
 async function sendHospitalSession(res, accessToken, refreshToken, deviceKey = '') {
   const account = await hospitalAccount(accessToken, deviceKey)
   setCookie(res, 'dibia_refresh', refreshToken)
-  return session(account.profile, account.tenant, account.branch, accessToken)
+  return { ...session(account.profile, account.tenant, account.branch, accessToken), approvedDevice: account.approvedDevice }
 }
 
 async function sendPlatformSession(res, accessToken, refreshToken, cookie = 'dibia_refresh') {
