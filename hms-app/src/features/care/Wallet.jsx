@@ -102,7 +102,7 @@ export function Wallet({ member, children, design, changeDesign }) {
     </div>
   )
 }
-function Visit({ paid, previous, date, confirmed, onConfirm, select }) {
+function Visit({ visit, paid, previous, date, confirmed, onConfirm, select }) {
   return (
     <article className="letter">
       <em>Dr Okafor · {date}</em>
@@ -130,15 +130,14 @@ function Visit({ paid, previous, date, confirmed, onConfirm, select }) {
           </button>
           <details>
             <summary>Released lab report</summary>
-            <b>Malaria rapid test · Positive</b>
+            <b>{visit.results[0].name} · {visit.results[0].value}</b>
             <p>Oji Medical Centre laboratory · Reviewed by Dr Okafor</p>
           </details>
           <details>
             <summary>Medicines from this visit</summary>
             <p>Prescribed today</p>
             <ul>
-              <li>Artemether–lumefantrine</li>
-              <li>Paracetamol 500 mg</li>
+              {visit.medicines.map(name => <li key={name}>{name}</li>)}
             </ul>
             <p>
               Collection hasn’t been confirmed. Check with the pharmacy and ask about any dose you’re
@@ -208,9 +207,11 @@ function Receipt() {
     </section>
   )
 }
-export function History({ member, onPay, billing, confirmed, onConfirm }) {
+const categories = { Visits: 'calendar', 'Lab results': 'lab', Medicines: 'pill', Bills: 'payment', Receipts: 'receipt' }
+
+export function History({ openVisit, member, onPay, billing, confirmed, onConfirm }) {
   const [tab, select] = useState(billing ? 'Bills' : 'Visits')
-  const [index, choose] = useState(0)
+  const [index, choose] = useState(openVisit ? 0 : null)
   const date = (v) =>
     v.date.toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -218,30 +219,32 @@ export function History({ member, onPay, billing, confirmed, onConfirm }) {
       year: 'numeric',
       timeZone: 'Africa/Lagos',
     })
+  const isLab = tab === 'Lab results'
+  const showVisit = (i) => {
+    choose(i)
+    select('Visits')
+  }
   return (
-    <div className="wallet">
+    <div className="wallet records">
       <style>{styles}</style>
-      <div className="segments">
-        {['Visits', 'Bills', 'Receipts'].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => select(t)}>
+      <h2>My records</h2>
+      <div className="recordTabs" role="group" aria-label="Record type">
+        {Object.entries(categories).map(([t, icon]) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => {choose(null); select(t)}}>
+            {icon === 'lab' ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M13 3l8 8M14 4L3.8 14.2a4.24 4.24 0 0 0 6 6L20 10M8 10h11" />
+              </svg>
+            ) : <Icon name={icon} size={17} />}
             {t}
           </button>
         ))}
       </div>
-      {tab === 'Visits' ? (
+      {tab === 'Visits' && index !== null ? (
         <>
-          <h2>Visits</h2>
-          {member.visits.map((v, i) => (
-            <button key={i} className="visit" aria-pressed={index === i} onClick={() => choose(i)}>
-              <span>
-                <b>{i ? 'Blood pressure review' : 'Outpatient visit'}</b>
-                <small>{date(v)} · Oji Medical Centre</small>
-              </span>
-              <Icon name={index === i ? 'check' : 'arrowRight'} size={18} />
-            </button>
-          ))}
+          <button onClick={() => choose(null)}><Icon name="chevronLeft" size={16} />All visits</button>
           <Visit
-            key={index}
+            visit={member.visits[index]}
             paid={member.paid}
             previous={index === 1}
             date={date(member.visits[index])}
@@ -249,6 +252,35 @@ export function History({ member, onPay, billing, confirmed, onConfirm }) {
             onConfirm={onConfirm}
             select={select}
           />
+        </>
+      ) : ['Visits', 'Lab results', 'Medicines'].includes(tab) ? (
+        <>
+          <h3>{tab === 'Visits' ? 'Recent visits' : isLab ? 'Released results' : 'Prescription history'}</h3>
+          {member.visits.map((v, i) => (
+            <section className="recordGroup" key={i}>
+              <div className="recordDate">{date(v)} · {member.facility}</div>
+              {tab === 'Visits' ? (
+                <button onClick={() => showVisit(i)}>
+                  <span><b>{v.title}</b><small>Dr Okafor</small></span>
+                  <Icon name="chevronRight" size={20} />
+                </button>
+              ) : (
+                <>
+                  {isLab ? v.results.map(result => (
+                    <div className="recordLine" key={result.name}>
+                      <b>{result.name}</b><strong>{result.value}</strong>
+                    </div>
+                  )) : v.medicines.map(name => (
+                    <div className="recordLine" key={name}><Icon name="pill" size={19}/><b>{name}</b></div>
+                  ))}
+                  <button className="sourceVisit" onClick={() => showVisit(i)}>
+                    {isLab ? 'Reviewed' : 'Prescribed'} by Dr Okafor
+                    <Icon name="arrowRight" size={17}/>
+                  </button>
+                </>
+              )}
+            </section>
+          ))}
         </>
       ) : tab === 'Bills' ? (
         <>

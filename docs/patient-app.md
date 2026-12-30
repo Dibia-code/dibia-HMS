@@ -119,3 +119,9 @@ The TEST journey on My Dibia Card simulates proximity and a desk scan. It uses f
 For rollout, supply facilities with prepaid batches of unnamed cards. Scan once against the confirmed record. Use an opaque random identifier with no personal data. Atomically check branch stock, prevent double assignment, audit issuance and revoke lost cards before replacement. Keep the same Dibia number. Defer activation if offline until the server confirms. Personalised delivery is optional. Allow immediate registration without a phone and verify ownership separately before enabling account access. Possession alone grants no chart access.
 
 Keep proximity reminders opt-in, processed on device for selected facilities, with generic previews and a manual alternative. Only an explicit tap sends a request. Never infer attendance, queue position or payment from proximity.
+
+### Personal records in Explore my day
+
+The fictional profile groups visits, released lab results and prescription history by visit date and facility. Tap the review or prescriber row to open the source visit. Bills and receipts have separate filters. A prescription does not confirm dispensing or current use.
+
+For a connected account the server must scope each list and source visit to the signed-in person or an active grant for that specific purpose. Withhold unreleased results and restricted notes. A result grant alone must never expose the entire visit. The sample data is only for the fictional profile.

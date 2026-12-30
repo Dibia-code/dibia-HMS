@@ -119,7 +119,7 @@ export function SampleDay({ paid, card, go, goal, done, mark, ...state }) {
           <h2>{paid ? 'Payment received' : 'Your bill is ready'}</h2>
           <button onClick={() => go('Bills')}>{paid ? 'View receipt' : 'Review & pay · ₦5,600'}</button>
         </div>
-        <button className="advice" onClick={() => go('Records')}>
+        <button className="advice" onClick={() => go('Visit')}>
           <Icon name="report" size={19} /> My visit today <Icon name="arrowRight" size={17} />
         </button>
       </section>

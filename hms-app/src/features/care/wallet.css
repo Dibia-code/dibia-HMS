@@ -111,39 +111,6 @@
 .wallet details[open] summary {
   margin-bottom: 10px;
 }
-.wallet .segments {
-  display: flex;
-  background: #e3e9e6;
-  padding: 4px;
-  border-radius: 14px;
-}
-.wallet .segments button {
-  flex: 1;
-  padding: 6px;
-  min-height: 40px;
-  font-size: 14px;
-}
-.wallet .segments button[aria-pressed='true'] {
-  background: white;
-  border-radius: 10px;
-  box-shadow: 0 2px 5px #14253012;
-}
-.wallet .visit {
-  width: 100%;
-  text-align: left;
-  padding: 14px;
-  margin: 3px 0;
-}
-.wallet .visit[aria-pressed='true'] {
-  background: #dfebe6;
-  color: #104b40;
-}
-.wallet .visit small {
-  display: block;
-  font-weight: 400;
-  font-size: 13px;
-  margin-top: 4px;
-}
 .wallet .letter {
   padding: 22px;
   background: #fff;
@@ -307,3 +274,76 @@
 .wallet .letter ul {
   padding-left: 16px;
 }
+.records > h2 {
+  font: 650 32px/1.2 'Inter Variable', sans-serif;
+  letter-spacing: -1.4px;
+  margin: 4px 0 18px;
+}
+.records .recordTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 22px;
+}
+.records .recordTabs button {
+  border-radius: 28px;
+  background: #ece8f7;
+  color: #413669;
+  padding: 0 13px;
+  min-height: 44px;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.records .recordTabs button[aria-pressed=true], .records button.visitAction {
+  background: #493591;
+  color: white;
+}
+.records h3 {
+  font-size: 18px;
+  letter-spacing: -.5px;
+  margin: 30px 0 14px;
+}
+.records .recordGroup {
+  padding: 18px 18px 8px;
+  margin-bottom: 14px;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 4px 20px #38245a08;
+}
+.records .recordDate {
+  font-size: 13px;
+  color: #655e76;
+  margin-bottom: 8px;
+}
+.records .recordGroup button, .records .recordLine {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  background: transparent;
+}
+.records .recordGroup small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  margin: 4px 0;
+}
+.records .recordLine {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.records .recordGroup b {font-weight: 620; letter-spacing: -.4px}
+.records .recordLine strong {margin-left:auto; color:var(--ink); font-weight:550}
+.records .recordGroup .sourceVisit {
+  color: #523e98;
+  border-top: 1px solid #efeaf6;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.records .letter .returnVisit {background:#f4f0fc}
+.records .letter button.billLink {color:#493591}

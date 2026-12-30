@@ -427,8 +427,8 @@ export default function MyCare() {
           )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
-          {member?.example && (page === 'Records' || page === 'Bills') && (
-            <History
+          {member?.example && ['Records', 'Bills', 'Visit'].includes(page) && (
+            <History key={page} openVisit={page === 'Visit'}
               onPay={() =>
                 setMember((current) =>
                   current?.example && current.balance === 5600 && !current.paid
@@ -500,7 +500,7 @@ export default function MyCare() {
             <Action
               key={p}
               icon={icon}
-              aria-current={p === page ? 'page' : undefined}
+              aria-current={p === page || (p === 'Records' && ['Bills', 'Visit'].includes(page)) ? 'page' : undefined}
               onClick={() => go(p)}
             >
               {p}

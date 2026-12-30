@@ -196,10 +196,10 @@
 .care .salute button {
   font-size: 14px;
   padding: 0;
-  color: #104b40;
+  color: #493591;
 }
 .visitBrief {
-  background: #10294b;
+  background: #302462;
   color: white;
   border-radius: 18px;
   overflow: hidden;
@@ -207,7 +207,7 @@
 .visitBrief > div {
   padding: 22px;
   background:
-    repeating-radial-gradient(ellipse at 138% 150%, transparent 0 13px, #ffffff14 14px 15px), #10294b;
+    repeating-radial-gradient(ellipse at 138% 150%, transparent 0 13px, #ffffff14 14px 15px), linear-gradient(110deg,#312467,#6648ac 70%,#a25689);
 }
 .visitBrief small {
   color: #d3e4ed;
@@ -223,7 +223,7 @@
 }
 .care .visitBrief button {
   font-size: 15px;
-  color: #10294b;
+  color: #302462;
   background: #fff;
   border-radius: 10px;
   min-height: 44px;
@@ -252,12 +252,12 @@
 }
 .journal .event strong,
 .journal .checked {
-  background: #105649;
+  background: #493591;
 }
 .journal .event > button:last-child,
 .journal .confirm {
-  color: #13584a;
-  background: #e2eee9;
+  color: #493591;
+  background: #ebe6fa;
 }
 .journal .pressure {
   background: #fff;

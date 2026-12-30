@@ -7,8 +7,14 @@ export const example = {
   local: 'OMC-026-0187',
   balance: 5600,
   visits: [
-    { date: date(), status: 'at_cashier' },
-    { date: date(-30), status: 'closed' },
+    { date: date(), status: 'at_cashier',
+      title: 'Outpatient visit',
+      results: [{ name: 'Malaria rapid test', value: 'Positive' }],
+      medicines: ['Artemether–lumefantrine', 'Paracetamol 500 mg'] },
+    { date: date(-30), status: 'closed',
+      title: 'Blood pressure review',
+      results: [{ name: 'Fasting blood sugar', value: '5.1 mmol/L' }],
+      medicines: ['Amlodipine 5 mg'] },
   ],
   receipts: [{ number: 'RCP-DEMO01', amount: 3500 }],
 }
