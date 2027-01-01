@@ -381,7 +381,9 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
     <div className={`clinical-layout${showBackground ? '' : ' wide'}`}>
       {showBackground && <aside className="clinical-context">
         <Card>
-          <details className="cv-context" open>
+          <details className="cv-context" open onToggle={event => {
+            if (!event.currentTarget.open && showBackground) toggleBackground()
+          }}>
             <summary><span>Patient background</span><Icon name="chevronDown" size={18} /></summary>
             <dl>
               {round && <>
@@ -404,6 +406,10 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
       <div className="clinical-content">
         <Card className="cv-note">
           <CardHead title={round ? 'Round note' : 'Clerking'}>
+            <button type="button" className="cv-panel-toggle" onClick={toggleBackground}>
+              <Icon name={showBackground ? 'expand' : 'panel'} size={16} />
+              {showBackground ? 'Full width' : 'Restore background'}
+            </button>
             {editing && <ScribeButton fields={round ? ROUND_SCRIBE_FIELDS : CLERKING_SCRIBE_FIELDS} values={form}
               onChange={changeField} onActiveChange={setDictatingKey} />}
             {editing && <span className="cv-progress" aria-label={`${requiredDone} of ${requiredKeys.length} required sections done`}>
