@@ -1,0 +1,39 @@
+.arrival {
+  padding: 16px 0;
+  border-block: 1px solid #cddbd3;
+  margin: 20px 0;
+}
+.arrival h2 {
+  margin: 0 0 6px;
+}
+.arrival p {
+  margin: 6px 0;
+}
+.arrival button {
+  border: 0;
+  padding: 10px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  background: #dfebe6;
+  color: #17443b;
+  border-radius: 10px;
+  font-weight: 600;
+  margin: 8px 6px 6px 0;
+}
+.arrival button.primary {
+  background: #135b49;
+  color: white;
+}
+.arrival input {
+  display: block;
+  padding: 10px;
+  width: 100%;
+  border: 1px solid #a2b5af;
+  border-radius: 9px;
+}
+.arrival .testDesk {
+  background: #f0ede3;
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 12px;
+}

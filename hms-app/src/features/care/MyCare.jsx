@@ -1,4 +1,7 @@
-import { SampleDay, Bill } from './SampleDay'
+import { FollowUp, proposedSlot } from './FollowUp'
+import { Brand } from './Brand'
+import { Wallet, History } from './Wallet'
+import { SampleDay } from './SampleDay'
 import { example } from './example'
 import { useEffect, useState, useRef } from 'react'
 import { toQR } from 'toqr'
@@ -26,7 +29,7 @@ function Action({ icon, children, ...props }) {
     </button>
   )
 }
-function Card({ member }) {
+function Card({ member, design, changeDesign }) {
   const [ticket, set] = useState(null)
   useEffect(() => {
     if (ticket) {
@@ -37,10 +40,7 @@ function Card({ member }) {
   const pixels = ticket && toQR(ticket),
     size = Math.sqrt(pixels?.length)
   return (
-    <div className="pass">
-      <em>Dibia • TEST card</em>
-      <h2>{member.name}</h2>
-      <strong>{member.number}</strong>
+    <Wallet member={member} design={design} changeDesign={changeDesign}>
       {ticket ? (
         <>
           <svg
@@ -64,10 +64,7 @@ function Card({ member }) {
           </Action>
         </div>
       )}
-      <h2>{member.facility || 'No linked facilities'}</h2>
-      {member.local && <p>Hospital number {member.local}</p>}
-      <p>Reception checks your identity before opening your file.</p>
-    </div>
+    </Wallet>
   )
 }
 function Directory() {
@@ -153,10 +150,17 @@ function Claim({ finish, back }) {
   )
 }
 export default function MyCare() {
+  const [slot, setSlot] = useState(proposedSlot)
+  const [design, changeDesign] = useState(0)
   const preview = new URLSearchParams(location.search).get('sample') === '1'
   const [taken, take] = useState(false),
     [confirmed, confirm] = useState(false)
-  const [page, setPage] = useState(preview ? 'Today' : 'welcome'),
+  const [page, setPage] = useState(
+      preview
+        ? { card: 'card', records: 'Records' }[new URLSearchParams(location.search).get('screen')] ||
+            'Today'
+        : 'welcome',
+    ),
     [member, setMember] = useState(preview ? example : null),
     [pending, review] = useState(null)
   useCareUpdates(page === 'welcome' && !member && !pending)
@@ -168,7 +172,9 @@ export default function MyCare() {
     window.scrollTo(0, 0)
   }
   function clear() {
+    changeDesign(0)
     take(false)
+    setSlot(proposedSlot())
     confirm(false)
     setMember(null)
     review(null)
@@ -244,7 +250,7 @@ export default function MyCare() {
     <main className="care">
       <style>{careStyles}</style>
       <header>
-        <strong>Dibia</strong>
+        <Brand />
         <small>Fictional demo</small>
         <a href="tel:112">
           <Icon name="phone" size={16} />
@@ -271,7 +277,7 @@ export default function MyCare() {
                   go('Today')
                 }}
               >
-                Explore Chinedu’s day
+                Explore my day
               </Action>
               {button('claim', 'I have a hospital code', 'scan', 'secondary')}
               {button('create', 'Create a personal account', 'userPlus', 'secondary')}
@@ -281,7 +287,8 @@ export default function MyCare() {
           <div className="garden" />
         </div>
       ) : page === 'Today' && member?.example ? (
-        <SampleDay
+        <SampleDay slot={slot}
+          paid={member.paid}
           card={card}
           go={go}
           goal={goal}
@@ -406,7 +413,7 @@ export default function MyCare() {
           )}
           {page === 'card' && member && (
             <div className="stack">
-              <Card member={member} />
+              <Card member={member} design={design} changeDesign={changeDesign} />
               {button('Today', 'Go to Today', 'arrowRight', 'primary')}
             </div>
           )}
@@ -421,16 +428,36 @@ export default function MyCare() {
               {button('claim', 'Practise with a sample code', 'scan', 'primary')}
             </div>
           )}
+          {member?.example && page === 'booking' && (
+            <FollowUp slot={slot} confirmed={confirmed}
+              save={next => { setSlot(next); confirm(true); go('Today') }}
+              cancel={() => { setSlot(proposedSlot()); confirm(false); go('Today') }}
+            />
+          )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
-          {page === 'Records' && (
+          {member?.example && ['Records', 'Bills', 'Visit'].includes(page) && (
+            <History slot={slot} key={page} openVisit={page === 'Visit'}
+              onPay={() =>
+                setMember((current) =>
+                  current?.example && current.balance === 5600 && !current.paid
+                    ? { ...current, balance: 0, paid: true }
+                    : current,
+                )
+              }
+              onConfirm={() => confirm(!confirmed)}
+              member={member}
+              confirmed={confirmed}
+              billing={page === 'Bills'}
+            />
+          )}
+          {page === 'Records' && !member?.example && (
             <>
-              {member?.example && <Bill />}
               <h2>Visit history</h2>
               {member?.visits?.map((v, i) => (
                 <p className="row" key={i}>
                   {new Date(v.date).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })} ·{' '}
-                  {v.status.replaceAll('_', ' ')}
+                  {v.status === 'closed' ? 'Visit completed' : nextStep(v)[0]}
                 </p>
               ))}
               {!member?.visits?.length && <p>No linked visits.</p>}
@@ -443,7 +470,10 @@ export default function MyCare() {
                   {r.number} · ₦{r.amount.toLocaleString('en-NG')}
                 </p>
               ))}
-              <p>Ask your care team for released reports and approved instructions.</p>
+              <p>
+                This view shows visit dates and billing only. Ask your care team for your visit summary
+                and released reports.
+              </p>
             </>
           )}
           {page === 'Me' && (
@@ -479,7 +509,7 @@ export default function MyCare() {
             <Action
               key={p}
               icon={icon}
-              aria-current={p === page ? 'page' : undefined}
+              aria-current={p === page || (p === 'Records' && ['Bills', 'Visit'].includes(page)) ? 'page' : undefined}
               onClick={() => go(p)}
             >
               {p}
