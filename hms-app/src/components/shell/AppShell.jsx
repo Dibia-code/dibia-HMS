@@ -52,7 +52,7 @@ export function AppShell() {
           <nav aria-label="Workspace" className="workspace-tools" >
             <WorkspaceBack key={hospitalSlug} slug={hospitalSlug} />
           <Link to={`/${hospitalSlug}/referrals`}>Referrals</Link>
-          <Link className="department-link" to={`/${hospitalSlug}/departments`}>Department workspaces</Link>
+          <Link className="department-link" to={`/${hospitalSlug}/departments`}>More tasks</Link>
           </nav>
           <main className="content">
             <PageHead />

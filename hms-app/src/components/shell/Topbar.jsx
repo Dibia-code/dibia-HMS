@@ -17,15 +17,12 @@ export function Topbar({ onMenu, menuOpen }) {
   const roleText = roles.length ? `${roleLabel(roles[0])}${roles.length > 1 ? ` +${roles.length - 1}` : ''}` : 'Staff'
 
   return (
+    <>
     <header className="module-bar" style={{ '--module-accent': mod.accent }}>
       <Button className="mobile-menu-toggle" variant="quiet" icon={menuOpen ? 'close' : 'menu'} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} onClick={onMenu} />
       <div className="mb-module">{mod.label}</div>
       {user?.hospitalName && <div className="mb-hospital">{user.hospitalName}</div>}
       <div className="mb-right">
-        {hmsDemoModeEnabled() && <StaffStation key={mod.label} label={mod.label}/>}
-        {hmsDemoModeEnabled() && roles.includes('doctor') && <Resume user={user}/>}
-        {hmsDemoModeEnabled() && <DemoRoleSwitcher />}
-        {hmsDemoModeEnabled() && <span className="mb-guide"><DemoGuide triggerLabel={<><span className="lbl-full">Demo guide</span><span className="lbl-short">Guide</span></>} /></span>}
         <SyncChip />
         <div className="mb-who">
           <div className="n">{user?.name}</div>
@@ -35,5 +32,14 @@ export function Topbar({ onMenu, menuOpen }) {
         <ProfileMenu />
       </div>
     </header>
+    {hmsDemoModeEnabled() && <div className="preview-toolbar">
+      <div className="preview-controls">
+        <DemoRoleSwitcher />
+        <DemoGuide triggerLabel="Guide"/>
+      </div>
+      <StaffStation key={mod.label} label={mod.label}/>
+      {roles.includes('doctor') && <Resume user={user}/>}
+    </div>}
+    </>
   )
 }

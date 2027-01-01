@@ -1,3 +1,4 @@
+import {sampleCard} from './card'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {parseLink} from './links'
@@ -11,15 +12,15 @@ export function Sheet({children,close}){
     {children}
   </dialog>,document.body)
 }
-export function Scanner({onRead,label='Scan QR'}){
+export function Scanner({onRead,label='Scan QR',acceptCard=false}){
   const [open,set]=useState(false)
   return <><button type="button" className="station-action" onClick={()=>set(true)}>{label}</button>
-    {open && <Sheet close={()=>set(false)}><Camera onRead={station=>{set(false);onRead(station)}}/></Sheet>}</>
+    {open && <Sheet close={()=>set(false)}><Camera acceptCard={acceptCard} onRead={station=>{set(false);onRead(station)}}/></Sheet>}</>
 }
-function Camera({onRead}){
+function Camera({onRead,acceptCard}){
   const video=useRef(),callback=useRef(onRead)
   useEffect(()=>{callback.current=onRead})
-  const [message,say]=useState('Point the camera at a Dibia station code.')
+  const [message,say]=useState('Point the camera at the printed QR code.')
   useEffect(()=>{
     let stream,stop=false,timer
     const el=video.current,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -49,7 +50,7 @@ function Camera({onRead}){
         }
         if(stop)return
         if(raw){
-          const station=parseLink(raw,location.origin)
+          const station=acceptCard?raw===sampleCard:parseLink(raw,location.origin)
           if(station){end();callback.current(station);return}
           say('Use a QR from this Dibia preview.')
         }
@@ -61,6 +62,6 @@ function Camera({onRead}){
     start().catch(fail)
     document.addEventListener('visibilitychange',hide)
     return ()=>{end();document.removeEventListener('visibilitychange',hide)}
-  },[])
+  },[acceptCard])
   return <><h2>Scan QR</h2><video muted playsInline ref={video} style={{width:'100%',maxHeight:'55vh'}}/><p role="status">{message}</p></>
 }

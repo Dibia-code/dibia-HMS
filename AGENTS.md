@@ -1,6 +1,7 @@
 # Dibia HMS working rules
 
 Read CLAUDE.md for application conventions and docs/UPGRADE_PLAN.md and docs/UPGRADE_PROGRESS.md for scope and progress.
+For shared pilot or My Care work, read docs/preview-handoff.md before changing staff or patient screens.
 
 - Integrate all changes through reviewed pull requests to main. No direct production pushes. Keep the legacy demo branch intact until the owner retires it.
 - Target one main branch. Staff and staging run with demo mode off. Only demo-site enables VITE_HMS_DEMO_MODE=true. Sample demo records stay in the browser and the demo has no API proxy.

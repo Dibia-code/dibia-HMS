@@ -5,5 +5,20 @@
 .station-card{padding:14px;background:white;color:#163454;border:1px solid #cee0ed;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px}
 .station-card p{flex-basis:100%;margin:0}
 .station-tools{display:flex;gap:6px;align-items:center}
-@media(max-width:850px){.module-bar:has(.station-tools) .mb-right{overflow-x:auto;scrollbar-width:thin}.station-tools button{font-size:12px;padding:8px}.module-bar:has(.station-tools) .mb-module{display:none}}
 @media print{body:has(.station-sheet[open])>*:not(.station-sheet){display:none!important}.station-sheet[open]{position:static;max-height:none}.station-sheet :is(button,input,select,label,a){display:none}}
+.preview-toolbar,.preview-controls,.preview-toolbar .station-tools{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:8px}
+.preview-toolbar{padding:7px clamp(12px,3vw,40px);background:#f2f6fb;border-bottom:1px solid #dce5ed}
+.preview-toolbar .station-tools{order:-1}
+.preview-toolbar .station-card{order:2}
+.preview-controls{margin-left:auto;color:#123557}
+.preview-controls .demo-role-switcher,.preview-controls .demo-role-switcher select,.preview-controls .btn{color:#123557;background:white;border-color:#c5d5e1}
+.preview-toolbar button,.preview-toolbar select,.preview-toolbar a{min-height:40px}
+@media(max-width:650px){
+  .preview-controls{margin:0;width:100%;flex-wrap:nowrap}
+  .preview-controls .demo-role-switcher{flex:1;min-width:0}
+  .preview-controls .demo-role-switcher select{min-width:0;max-width:100%;flex:1}
+  .preview-toolbar .station-tools{gap:5px}
+  .preview-toolbar .station-action{font-size:13px;padding:7px 10px}
+  .app-shell .module-bar .mb-module,.app-shell .module-bar .mb-who{display:none}
+  .app-shell .module-bar{padding-inline:10px}
+}

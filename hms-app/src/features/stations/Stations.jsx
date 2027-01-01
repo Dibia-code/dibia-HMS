@@ -1,3 +1,4 @@
+import {CardReader} from './CardReader'
 import {useEffect,useState} from 'react'
 import {toQR} from 'toqr'
 import {Scanner,Sheet} from './Scan'
@@ -87,12 +88,12 @@ export function StaffStation({label}){
     choose(s.place);number(s.desk);say('Viewing sample arrivals for '+s.place+' '+s.desk)
   }
   return <>
-    <div className="station-tools"><button className="station-action" onClick={()=>set(true)}>Show QR</button><Scanner onRead={scan}/></div>
+    <div className="station-tools"><button className="station-action" onClick={()=>set(true)}>Show QR</button><Scanner onRead={scan}/><CardReader/></div>
     {open&&<Sheet close={()=>set(false)}><h2>Station QR</h2>
       <label>Facility or service<select value={place} onChange={e=>choose(e.target.value)}>{places.map(p=><option key={p}>{p}</option>)}</select></label>
       <label>Desk or room · no patient names<input maxLength={30} value={desk} onChange={e=>number(e.target.value)}/></label>
       <ShowCode place={place} desk={desk} close={()=>set(false)}/></Sheet>}
-    {(note||waiting.length>0)&&<div className="station-card" role="status" style={{position:'fixed',top:65,right:10,zIndex:50,maxWidth:'min(92vw,430px)',maxHeight:'35vh',overflow:'auto'}}>
+    {(note||waiting.length>0)&&<div className="station-card" role="status" style={{flexBasis:'100%',margin:0,maxHeight:'30vh',overflow:'auto'}}>
       {note&&<button onClick={()=>say('')}>{note} ×</button>}
       {waiting.map(row=><div key={row.id}><strong>{place} {desk} · {row.kind} · {row.id.slice(0,5).toUpperCase()}</strong>{' '}
         <button onClick={()=>send(station,'confirmed',row.id)}>Confirm arrival</button></div>)}

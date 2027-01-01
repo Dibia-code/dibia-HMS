@@ -454,41 +454,58 @@ function Workspace({ id, user, remote }) {
     </>
   )
 }
+const groups = [
+  ['Patient care', [30,31,37,27,29,28]],
+  ['Staff and operations', [34,35,36,38]],
+  ['Claims and records', [32,33,39]],
+]
+const tasks = {
+  27:'Track blood units, issues and reactions',
+  28:'Record intake, storage and release',
+  29:'Prepare clinical letters and certificates',
+  30:'Track imaging requests and reports',
+  31:'Open intensive care and maternity charts',
+  32:'Prepare and review insurance claims',
+  33:'Prepare public health reports',
+  34:'Plan shifts and record attendance',
+  35:'Log equipment and supply activity',
+  36:'Report an incident or follow up a complaint',
+  37:'Complete a specialist assessment',
+  38:'Request help and track support tickets',
+  39:'Prepare an authorised facility archive',
+}
 export default function Departments({ mortuary = false }) {
   const { user } = useAuth(),
     { remote } = useSyncEngine()
   const [params, update] = useSearchParams()
-  const id = mortuary ? 28 : catalog[Number(params.get('desk'))]
-    ? Number(params.get('desk'))
-    : 27
-  usePageHeader({title: mortuary ? 'Mortuary' : 'Department workspaces',
-    subtitle: mortuary ? 'Reception · Storage · Post-mortem · Release' : catalog[id].name}, [id,mortuary])
-  const choose = (n) => update({ desk: String(n) })
+  const selected = Number(params.get('desk'))
+  const id = mortuary ? 28 : catalog[selected] ? selected : null
+  const [search, setSearch] = useState('')
+  usePageHeader({
+    title: mortuary ? 'Mortuary' : id ? desks[id][0] : 'More tasks',
+    subtitle: mortuary ? 'Reception · Storage · Post-mortem · Release' :
+      id ? tasks[id] : 'Find a service, clinical form or administrative task.'
+  }, [id,mortuary])
+  const matches = groups.map(([title,ids])=>[title,ids.filter(n=>
+    [title,desks[n][0],catalog[n].name,tasks[n]].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  )]).filter(([,ids])=>ids.length)
   return (
     <div className="departments">
-      {!mortuary && <>
-      <nav className="desk-picker" aria-label="Departments">
-        {Object.entries(desks).map(([n, [name]]) => (
-          <button
-            key={n}
-            aria-pressed={Number(n) === id}
-            onClick={() => choose(n)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      <label>
-        Department
-        <select value={id} onChange={(e) => choose(Number(e.target.value))}>
-          {Object.entries(catalog).map(([key, m]) => (
-            <option value={key} key={key}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!id && <>
+        <label>Find a task
+          <input type="search" value={search} onChange={e=>setSearch(e.target.value)}
+            placeholder="Try imaging, shifts or export" />
+        </label>
+        {!matches.length && <p>No matching task. <button onClick={()=>setSearch('')}>Show all</button></p>}
+        {matches.map(([title,ids])=><section key={title}>
+          <h2>{title}</h2>
+          <div className="task-list">{ids.map(n=>
+            <button key={n} onClick={()=>update({desk:String(n)})}>
+              <strong>{desks[n][0]}</strong><span>{tasks[n]}</span>
+            </button>)}</div>
+        </section>)}
       </>}
+      {id && !mortuary && <button type="button" onClick={()=>update({})}>← All tasks</button>}
       {catalog[id] && user && (
         <Workspace
           key={[id, user.userId, user.branchId].join(':')}
