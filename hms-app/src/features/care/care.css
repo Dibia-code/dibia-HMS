@@ -409,3 +409,19 @@ body:has(.care > nav), .care:has(> nav) {
 @media (prefers-reduced-motion: no-preference) {
   .care button:active {transform: scale(.98)}
 }
+.booking fieldset {
+  border: 0;
+  margin: 18px 0;
+  padding: 0;
+  min-width: 0;
+}
+.booking legend {font-weight: 600; margin-bottom: 6px}
+.booking fieldset button {
+  background: #e9edf1;
+  margin: 3px 6px 3px 0;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.booking fieldset [aria-pressed=true] {background: var(--navy); color: white}
+.booking > button {width: 100%; margin-top: 12px}
+.booking p {margin: 10px 0; font-size: 14px}

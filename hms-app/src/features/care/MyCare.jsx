@@ -1,3 +1,4 @@
+import { FollowUp, proposedSlot } from './FollowUp'
 import { Brand } from './Brand'
 import { Wallet, History } from './Wallet'
 import { SampleDay } from './SampleDay'
@@ -149,6 +150,7 @@ function Claim({ finish, back }) {
   )
 }
 export default function MyCare() {
+  const [slot, setSlot] = useState(proposedSlot)
   const [design, changeDesign] = useState(0)
   const preview = new URLSearchParams(location.search).get('sample') === '1'
   const [taken, take] = useState(false),
@@ -172,6 +174,7 @@ export default function MyCare() {
   function clear() {
     changeDesign(0)
     take(false)
+    setSlot(proposedSlot())
     confirm(false)
     setMember(null)
     review(null)
@@ -284,7 +287,7 @@ export default function MyCare() {
           <div className="garden" />
         </div>
       ) : page === 'Today' && member?.example ? (
-        <SampleDay
+        <SampleDay slot={slot}
           paid={member.paid}
           card={card}
           go={go}
@@ -425,10 +428,16 @@ export default function MyCare() {
               {button('claim', 'Practise with a sample code', 'scan', 'primary')}
             </div>
           )}
+          {member?.example && page === 'booking' && (
+            <FollowUp slot={slot} confirmed={confirmed}
+              save={next => { setSlot(next); confirm(true); go('Today') }}
+              cancel={() => { setSlot(proposedSlot()); confirm(false); go('Today') }}
+            />
+          )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
           {member?.example && ['Records', 'Bills', 'Visit'].includes(page) && (
-            <History key={page} openVisit={page === 'Visit'}
+            <History slot={slot} key={page} openVisit={page === 'Visit'}
               onPay={() =>
                 setMember((current) =>
                   current?.example && current.balance === 5600 && !current.paid

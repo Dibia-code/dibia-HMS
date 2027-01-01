@@ -56,7 +56,7 @@ export function Pressure() {
     </section>
   )
 }
-export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, mark }) {
+export function Schedule({ slot, taken, toggle, confirmed, confirm, go, goal, done, mark }) {
   return (
     <section className="schedule">
       <h2>Your day</h2>
@@ -83,20 +83,23 @@ export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, ma
         </span>
         <button onClick={() => go('My Health')}>Edit goal</button>
       </div>
-      <h2>Next appointment</h2>
+      <h2>{confirmed ? 'Appointment confirmed' : 'Proposed follow-up'}</h2>
       <div className="event">
         <div className="calendar">
-          {format(2, { month: 'short' })}
-          <b>{format(2, { day: 'numeric' })}</b>
+          {format(slot.day, { month: 'short' })}
+          <b>{format(slot.day, { day: 'numeric' })}</b>
         </div>
         <span>
           <b>Follow-up with Dr Okafor</b>
-          <small>{format(2, { weekday: 'long' })} · 10:30 am</small>
-          <small>Oji Medical Centre, Aba</small>
+          <small>{format(slot.day, { weekday: 'long' })} · {slot.time} WAT</small>
+          <small>{slot.mode} · Oji Medical Centre</small>
         </span>
       </div>
       <button className="confirm" aria-pressed={confirmed} onClick={confirm}>
         {confirmed ? 'Confirmed · Undo' : 'Confirm appointment'}
+      </button>
+      <button className="confirm" onClick={() => go('booking')}>
+        {confirmed ? 'Manage appointment' : 'Video, phone or another time'}
       </button>
     </section>
   )

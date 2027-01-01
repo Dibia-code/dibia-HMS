@@ -3,7 +3,7 @@ import { CardPattern } from './CardPattern'
 import { Brand } from './Brand'
 import { useState } from 'react'
 import { Icon } from '@/components/Icon'
-import { exampleReturnDate } from './example'
+import { slotLabel } from './FollowUp'
 import { Bill } from './SampleDay'
 import styles from './wallet.css?inline'
 
@@ -102,7 +102,7 @@ export function Wallet({ member, children, design, changeDesign }) {
     </div>
   )
 }
-function Visit({ visit, paid, previous, date, confirmed, onConfirm, select }) {
+function Visit({ slot, visit, paid, previous, date, confirmed, onConfirm, select }) {
   return (
     <article className="letter">
       <em>Dr Okafor · {date}</em>
@@ -154,7 +154,7 @@ function Visit({ visit, paid, previous, date, confirmed, onConfirm, select }) {
           <section className="returnVisit">
             <b aria-live="polite">{confirmed ? 'Follow-up confirmed' : 'Proposed follow-up'}</b>
             <p>
-              {exampleReturnDate()} · 10:30 am
+              {slotLabel(slot)}
               <br />
               Oji Medical Centre, Aba
             </p>
@@ -209,7 +209,7 @@ function Receipt() {
 }
 const categories = { Visits: 'calendar', 'Lab results': 'lab', Medicines: 'pill', Bills: 'payment', Receipts: 'receipt' }
 
-export function History({ openVisit, member, onPay, billing, confirmed, onConfirm }) {
+export function History({ slot, openVisit, member, onPay, billing, confirmed, onConfirm }) {
   const [tab, select] = useState(billing ? 'Bills' : 'Visits')
   const [index, choose] = useState(openVisit ? 0 : null)
   const date = (v) =>
@@ -244,7 +244,7 @@ export function History({ openVisit, member, onPay, billing, confirmed, onConfir
         <>
           <button onClick={() => choose(null)}><Icon name="chevronLeft" size={16} />All visits</button>
           <Visit
-            visit={member.visits[index]}
+            slot={slot} visit={member.visits[index]}
             paid={member.paid}
             previous={index === 1}
             date={date(member.visits[index])}
