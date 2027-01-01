@@ -1,6 +1,8 @@
 import {CardReader} from './CardReader'
-import {useEffect,useState} from 'react'
-import {toQR} from 'toqr'
+import {useEffect,useRef,useState} from 'react'
+import {signSvg} from './sign'
+import logo from '../care/dibia-white.svg?raw'
+import {useToast} from '@/components/feedback/Toast'
 import {Scanner,Sheet} from './Scan'
 import {places,link,parseLink} from './links'
 
@@ -65,14 +67,11 @@ export function PatientStation({member,go,page,returning}){
 }
 export function ShowCode({place,desk,close}){
   const url=link(location.origin,place,desk)
-  const valid=parseLink(url,location.origin)
-  const pixels=valid?toQR(url):[]
-  const size=Math.sqrt(pixels.length)
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(size+8)+' '+(size+8)+'" shape-rendering="crispEdges"><rect x="-4" y="-4" width="100%" height="100%" fill="white"/><path d="'+Array.from(pixels,(p,i)=>p?'M'+(i%size)+' '+Math.floor(i/size)+'h1v1h-1z':'').join('')+'"/></svg>'
+  const svg=signSvg(location.origin,place,desk,logo)
   const image='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
-  return valid?<><h3>Demo Hospital · {place} {desk}</h3>
-    <img width="100%" src={image} alt="Station QR"/>
-    <div className="station-card"><a href={image} download="Dibia-station.svg">Download</a><button onClick={()=>window.print()}>Print</button>
+  return svg?<>
+    <img className="station-sign" width="100%" src={image} alt={`Demo Hospital · ${place} ${desk} · station sign`}/>
+    <div className="station-card"><a href={image} download={`Dibia-${place}-${desk}.svg`}>Download sign</a><button onClick={()=>window.print()}>Print A4</button>
     {place!=='Bed'&&<a href={url} target="_blank" rel="noopener noreferrer" onClick={close}>Try in another tab</a>}</div></>:<p>Enter a short desk or room label. Use letters, numbers, spaces or hyphens.</p>
 }
 export function StaffStation({label}){
@@ -83,6 +82,13 @@ export function StaffStation({label}){
   const [note,say]=useState('')
   const station={place,desk}
   const waiting=useStatus(station).filter(row=>row.kind!=='confirmed')
+  const seen=useRef(new Set())
+  const toast=useToast()
+  useEffect(()=>{
+    const count=waiting.filter(row=>!seen.current.has(row.id)).length
+    if(count)toast.info(`${place} ${desk} · ${count} new sample ${count===1?'arrival':'arrivals'}`,{duration:2800})
+    seen.current=new Set(waiting.map(row=>row.id))
+  },[waiting,toast,place,desk])
   function scan(s){
     if(s.place==='Bed'){if(!window.dispatchEvent(new CustomEvent('dibia-bed',{detail:s,cancelable:true})))return;say('Scan the bed from Ward rounds or Nursing to check the current occupant.');return}
     choose(s.place);number(s.desk);say('Viewing sample arrivals for '+s.place+' '+s.desk)

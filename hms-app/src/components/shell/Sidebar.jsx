@@ -1,3 +1,4 @@
+import {duties} from './duties'
 import {useState} from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -15,9 +16,10 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
   const slug = user?.hospitalSlug
   const [search,setSearch] = useState('')
   const available = visibleNav(can, user?.moduleCodes, backendEnabled, config.pharmacyCollectPayments, user?.roles || [], user?.hospitalId)
+  const {primary}=duties(available,user?.roles)
   const term = search.trim().toLowerCase()
   const sections = available.map(section=>({...section,items:section.items.filter(item=>
-    [item.label,section.label,item.to].join(' ').toLowerCase().includes(term))})).filter(section=>section.items.length)
+    term ? [item.label,section.label,item.to].join(' ').toLowerCase().includes(term) : primary.includes(item))})).filter(section=>section.items.length)
   const roles = (user?.roles || []).map(roleLabel).join(', ')
 
   return (
@@ -37,10 +39,10 @@ export function Sidebar({ onNavigate, open = false, onClose }) {
       </div>
 
       <label className="workspace-search"><Icon name="search" />
-        <input type="search" placeholder="Find a workspace" aria-label="Find a workspace" value={search}
+        <input type="search" placeholder="Find a task" aria-label="Find a task" value={search}
           onChange={event=>setSearch(event.target.value)} onKeyDown={event=>{if(event.key==='Escape')setSearch('')}} />
       </label>
-      {!sections.length && <p className="text-muted">No matching workspace</p>}
+      {!sections.length && <p className="text-muted">No matching task</p>}
       <nav aria-label="Main">
         {sections.map((section) => (
           <div key={`${section.module}-${section.label}`} style={{ '--module-accent': MODULES[section.module].accent }}>

@@ -8,7 +8,7 @@ esac
 tmp=$(mktemp -d)
 npm ci --prefix phone-app --ignore-scripts --no-audit --no-fund
 npm ci --prefix hms-app --no-audit --no-fund
-node --test hms-app/test/stations.test.mjs hms-app/test/preview-handoff.test.mjs
+node --test hms-app/test/staff-home.test.mjs hms-app/test/stations.test.mjs hms-app/test/preview-handoff.test.mjs
 VITE_HMS_DEMO_MODE=true npm run build --prefix hms-app -- --outDir dist-browser --emptyOutDir
 node hms-app/scripts/demo-cards.mjs hms-app/dist-browser
 python3 demo-site/package-pilot.py hms-app/dist-browser "$tmp/pilot.zip"

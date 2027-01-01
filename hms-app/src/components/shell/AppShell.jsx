@@ -1,3 +1,5 @@
+import {directReferral} from './duties'
+import {useAuth} from '@/auth/AuthContext'
 import {IntakeDrafts} from './IntakeDrafts'
 import { Outlet, Link, useParams, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { useState, useEffect } from 'react'
@@ -40,6 +42,7 @@ function WorkspaceBack({ slug }) {
 }
 
 export function AppShell() {
+  const {user}=useAuth()
   const { hospitalSlug } = useParams()
   const [navOpen, setNavOpen] = useState(false)
   return (
@@ -51,7 +54,7 @@ export function AppShell() {
           <SyncBanner />
           <nav aria-label="Workspace" className="workspace-tools" >
             <WorkspaceBack key={hospitalSlug} slug={hospitalSlug} />
-          <Link to={`/${hospitalSlug}/referrals`}>Referrals</Link>
+          {directReferral(user) && <Link to={`/${hospitalSlug}/referrals`}>Referrals</Link>}
           <Link className="department-link" to={`/${hospitalSlug}/departments`}>More tasks</Link>
           </nav>
           <main className="content">

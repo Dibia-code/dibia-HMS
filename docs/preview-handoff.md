@@ -15,3 +15,9 @@ The shared Cloudflare preview builds from dibia-workflow-review (PR 92, base dib
 2. At /demo/care check My Care, appointment follow-up, and summary download. Dibia ID and records remain free. Any facility registration charge follows facility rules. No automatic billing for physical cards.
 3. Staff can read two optional wallet-size designs. Both have a camera-readable QR and printed reference. The contactless version adds an NFC URL record. In this preview only the fixed fictional sample is recognised. Test Web NFC on compatible hardware with permission, disabled NFC and a blocked camera. Preserve manual patient search. A card is a lookup aid only. Production requires a revocable opaque card reference, staff authorisation, patient verification and audit. Never embed medical history or use card possession as consent.
 4. Verify More tasks at narrow and wide widths. Check direct department links, existing permissions, queue selection, ward placement checks and draft resume. Arrival notices must remain in document flow.
+
+## Staff dashboard and station signs
+
+Daily shortcuts use the union of assigned roles, restricted to the existing permitted navigation list. The rest of that list remains searchable and accessible under More tasks. Department discovery follows the department service read and review gates. The server remains authoritative. Keep role simulation under Demo options and separate from actual staff handover. Test denied access and mixed roles when revising navigation.
+
+Show QR chooses the current station and offers an A4 sign for the selected desk. Beds use the ward placement picker. Preview signs are for fictional tests only. Before issuing real signs, bind the facility, service and station to a verified server entry, use a stable production domain, test printed codes at distance, and keep manual registration available. Never use a patient name as a sign label.

@@ -1,3 +1,7 @@
+import {taskAccess} from './taskAccess'
+import {useDuties} from '@/components/shell/useDuties'
+import {referralLink,directReferral} from '@/components/shell/duties'
+import {Link} from 'react-router-dom'
 import { ArchiveReader } from './ArchiveReader'
 import { Signature } from './Signature'
 import { usePageHeader } from '@/components/shell/usePageHeader'
@@ -121,7 +125,7 @@ function Workspace({ id, user, remote }) {
   }, [copy])
   const mod = catalog[id],
     roles = roleList(mod)
-  const [role, choose] = useState(roles[0]),
+  const [role, choose] = useState(()=>roles.find(r=>user.roles.includes(r))||roles[0]),
     [seat, switchSeat] = useState('A')
   const attendant = demo && user.roles?.includes('mortuary_attendant')
   const actor = attendant ? {roles:user.roles,id:user.userId,training:true} : demo
@@ -307,7 +311,7 @@ function Workspace({ id, user, remote }) {
           {id === 39 && !demo && copy && copy.owner === user.userId &&
             <ArchiveReader archive={copy.archive} hospital={user.hospitalId} close={()=>setCopy(null)} />}
           {demo && !attendant && (
-            <div className="seats">
+            <details><summary>Demo options · change sample staff</summary><div className="seats">
               <label>
                 Sample role
                 <select value={role} onChange={(e) => choose(e.target.value)}>
@@ -326,7 +330,7 @@ function Workspace({ id, user, remote }) {
                   <option>B</option>
                 </select>
               </label>
-            </div>
+            </div></details>
           )}
           <p>{mod.help}</p>
           {demo && id === 38 && <a href="/demo/rounds">Open practice</a>}
@@ -478,15 +482,19 @@ export default function Departments({ mortuary = false }) {
   const { user } = useAuth(),
     { remote } = useSyncEngine()
   const [params, update] = useSearchParams()
+  const {secondary}=useDuties()
   const selected = Number(params.get('desk'))
-  const id = mortuary ? 28 : catalog[selected] ? selected : null
+  const id = mortuary ? 28 : taskAccess(selected,user) ? selected : null
   const [search, setSearch] = useState('')
   usePageHeader({
     title: mortuary ? 'Mortuary' : id ? desks[id][0] : 'More tasks',
     subtitle: mortuary ? 'Reception · Storage · Post-mortem · Release' :
       id ? tasks[id] : 'Find a service, clinical form or administrative task.'
   }, [id,mortuary])
-  const matches = groups.map(([title,ids])=>[title,ids.filter(n=>
+  const extra=secondary.filter(item=>item.to!=='mortuary')
+  if(referralLink(user)&&!directReferral(user))extra.push({to:'referrals',label:'Assigned referrals'})
+  const links=extra.filter(i=>i.label.toLowerCase().includes(search.trim().toLowerCase()))
+  const matches = groups.map(([title,ids])=>[title,ids.filter(n=>taskAccess(n,user) &&
     [title,desks[n][0],catalog[n].name,tasks[n]].join(' ').toLowerCase().includes(search.trim().toLowerCase())
   )]).filter(([,ids])=>ids.length)
   return (
@@ -494,9 +502,11 @@ export default function Departments({ mortuary = false }) {
       {!id && <>
         <label>Find a task
           <input type="search" value={search} onChange={e=>setSearch(e.target.value)}
-            placeholder="Try imaging, shifts or export" />
+            placeholder="Search your tasks" />
         </label>
-        {!matches.length && <p>No matching task. <button onClick={()=>setSearch('')}>Show all</button></p>}
+         {links.length>0&&<section><h2>Other actions</h2><div className="task-list">{links.map(i=>
+          <Link className="btn btn-quiet" key={i.to} to={`/${user.hospitalSlug}/${i.to}`}>{i.label}</Link>)}</div></section>}
+        {!matches.length && !links.length && <p>No matching task. <button onClick={()=>setSearch('')}>Show all</button></p>}
         {matches.map(([title,ids])=><section key={title}>
           <h2>{title}</h2>
           <div className="task-list">{ids.map(n=>
