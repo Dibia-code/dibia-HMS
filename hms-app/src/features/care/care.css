@@ -360,11 +360,68 @@ body:has(.care) {
   margin-bottom: 10px;
 }
 
-.care:has(.wallet) nav {position:static}
 @media(max-width:740px){
  .care header {display:grid; grid-template-columns:1fr auto; gap:2px 6px; padding-bottom:8px}
  .care header small {grid-column:1;grid-row:2}
  .care header a {grid-column:2;grid-row:1/3}
- .care:has(.journal) header small {margin-left:2px;grid-column:1;grid-row:1;align-self:end}
- .care:has(.journal) header strong {margin-bottom:10px}
 }
+
+body:has(.care > nav), .care:has(> nav) {
+  --ink: #132440;
+  --muted: #536174;
+  --navy: #10264b;
+  --green: #006960;
+  --tint: #e5f2ef;
+  --line: #dde3e7;
+  background: #f8f8f6;
+}
+.care:has(> nav) header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.care:has(> nav) header small {color: var(--muted)}
+.care:has(> nav) header a {background: transparent}
+.care:has(> nav) nav {
+  background: white;
+  border: 1px solid var(--line);
+  z-index: 3;
+}
+.care nav button {color: var(--muted)}
+.care nav [aria-current] {
+  background: var(--tint);
+  color: var(--green);
+}
+@media (max-width: 740px) {
+  .care:has(> nav) {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .care:has(> nav) nav {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    border-radius: 0;
+    border-width: 1px 0 0;
+    box-shadow: none;
+    padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
+  }
+  .care:has(> nav) footer {margin-top: 36px}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .care button:active {transform: scale(.98)}
+}
+.booking fieldset {
+  border: 0;
+  margin: 18px 0;
+  padding: 0;
+  min-width: 0;
+}
+.booking legend {font-weight: 600; margin-bottom: 6px}
+.booking fieldset button {
+  background: #e9edf1;
+  margin: 3px 6px 3px 0;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.booking fieldset [aria-pressed=true] {background: var(--navy); color: white}
+.booking > button {width: 100%; margin-top: 12px}
+.booking p {margin: 10px 0; font-size: 14px}

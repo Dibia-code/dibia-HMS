@@ -3,6 +3,7 @@ import { CardPattern } from './CardPattern'
 import { Brand } from './Brand'
 import { useState } from 'react'
 import { Icon } from '@/components/Icon'
+import { slotLabel } from './FollowUp'
 import { Bill } from './SampleDay'
 import styles from './wallet.css?inline'
 
@@ -101,43 +102,116 @@ export function Wallet({ member, children, design, changeDesign }) {
     </div>
   )
 }
-function Visit({ previous }) {
+function Visit({ slot, visit, paid, previous, date, confirmed, onConfirm, select }) {
   return (
     <article className="letter">
-      <em>Shared by Dr Okafor</em>
-      <h2>What we discussed</h2>
+      <em>Dr Okafor · {date}</em>
+      <h2>What your doctor said</h2>
       <p>
         {previous
-          ? 'We reviewed your blood pressure together. A single reading can change during the day. Please bring a week of home readings to your next visit.'
-          : 'Your malaria test was positive. We also reviewed your home blood pressure readings. Your latest reading was 122/78 mmHg.'}
+          ? 'We reviewed your blood pressure together. One reading can change during the day. A week of readings will help us see the pattern.'
+          : 'Your malaria test was positive. We reviewed your blood pressure log. Your last reading was 122/78 mmHg.'}
       </p>
-      <h2>What to do next</h2>
-      <p>
-        {previous
-          ? 'Record your blood pressure each morning and note the time.'
-          : 'Follow the instructions on the medicine labels. Bring your medicines and blood pressure log to your follow-up.'}
-      </p>
-      {!previous && (
+      {previous ? (
         <>
+          <h2>Plan from this visit</h2>
+          <p>
+            Record your blood pressure each morning for a week. Bring the readings to your next visit.
+          </p>
+          <p className="reviewed">Reviewed with Dr Okafor today</p>
+          <button className="visitAction" onClick={() => select('Receipts')}>
+            View receipt · ₦3,500
+          </button>
+        </>
+      ) : (
+        <>
+          <button className="billLink" onClick={() => select('Bills')}>
+            {paid ? 'Paid · View receipt' : 'Review & pay · ₦5,600'} <Icon name="arrowRight" size={17} />
+          </button>
           <details>
             <summary>Released lab report</summary>
-            <b>Malaria rapid test · Positive</b>
+            <b>{visit.results[0].name} · {visit.results[0].value}</b>
             <p>Oji Medical Centre laboratory · Reviewed by Dr Okafor</p>
           </details>
           <details>
             <summary>Medicines from this visit</summary>
-            <p>Artemether–lumefantrine</p>
-            <p>Paracetamol 500 mg</p>
-            <p>Ask the pharmacist if you are unsure about your dose.</p>
+            <p>Prescribed today</p>
+            <ul>
+              {visit.medicines.map(name => <li key={name}>{name}</li>)}
+            </ul>
+            <p>
+              Collection hasn’t been confirmed. Check with the pharmacy and ask about any dose you’re
+              unsure of.
+            </p>
           </details>
+          <details>
+            <summary>At home & what to bring</summary>
+            <p>
+              Follow the instructions on the medicine labels. Bring your medicines and blood pressure log
+              to the follow-up.
+            </p>
+          </details>
+          <section className="returnVisit">
+            <b aria-live="polite">{confirmed ? 'Follow-up confirmed' : 'Proposed follow-up'}</b>
+            <p>
+              {slotLabel(slot)}
+              <br />
+              Oji Medical Centre, Aba
+            </p>
+            <button className="visitAction" aria-pressed={confirmed} onClick={onConfirm}>
+              {confirmed ? 'Undo confirmation' : 'Confirm appointment'}
+            </button>
+          </section>
         </>
       )}
     </article>
   )
 }
-export function History({ member, billing, confirmed }) {
+function Checkout({ paid, onPay }) {
+  const [review, setReview] = useState(false)
+  if (paid) return <Receipt />
+  return (
+    <>
+      <Bill paid={false} />
+      {review ? (
+        <section className="returnVisit">
+          <b>Pay from your account</b>
+          <p>Chinedu Okeke · Test bank account</p>
+          <p>₦5,600 to Oji Medical Centre</p>
+          <p>Simulation only. No money will move.</p>
+          <button className="visitAction" onClick={onPay}>
+            Confirm ₦5,600 · TEST
+          </button>
+          <button onClick={() => setReview(false)}>Cancel</button>
+        </section>
+      ) : (
+        <button className="visitAction" onClick={() => setReview(true)}>
+          Pay from my account · TEST
+        </button>
+      )}
+    </>
+  )
+}
+function Receipt() {
+  return (
+    <section className="letter">
+      <b role="status">Paid · TEST receipt</b>
+      <h2>₦5,600</h2>
+      <p>Oji Medical Centre · Outpatient visit</p>
+      <p>Test bank account · TEST-OMC-0187</p>
+      <details>
+        <summary>View charges</summary>
+        <Bill paid />
+      </details>
+      <p>Reception can see your payment in this demo. No desk visit needed to show proof.</p>
+    </section>
+  )
+}
+const categories = { Visits: 'calendar', 'Lab results': 'lab', Medicines: 'pill', Bills: 'payment', Receipts: 'receipt' }
+
+export function History({ slot, openVisit, member, onPay, billing, confirmed, onConfirm }) {
   const [tab, select] = useState(billing ? 'Bills' : 'Visits')
-  const [index, choose] = useState(0)
+  const [index, choose] = useState(openVisit ? 0 : null)
   const date = (v) =>
     v.date.toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -145,44 +219,77 @@ export function History({ member, billing, confirmed }) {
       year: 'numeric',
       timeZone: 'Africa/Lagos',
     })
+  const isLab = tab === 'Lab results'
+  const showVisit = (i) => {
+    choose(i)
+    select('Visits')
+  }
   return (
-    <div className="wallet">
+    <div className="wallet records">
       <style>{styles}</style>
-      <div className="segments">
-        {['Visits', 'Bills', 'Receipts'].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => select(t)}>
+      <h2>My records</h2>
+      <div className="recordTabs" role="group" aria-label="Record type">
+        {Object.entries(categories).map(([t, icon]) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => {choose(null); select(t)}}>
+            {icon === 'lab' ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M13 3l8 8M14 4L3.8 14.2a4.24 4.24 0 0 0 6 6L20 10M8 10h11" />
+              </svg>
+            ) : <Icon name={icon} size={17} />}
             {t}
           </button>
         ))}
       </div>
-      {tab === 'Visits' ? (
+      {tab === 'Visits' && index !== null ? (
         <>
-          <h2>Visit history</h2>
+          <button onClick={() => choose(null)}><Icon name="chevronLeft" size={16} />All visits</button>
+          <Visit
+            slot={slot} visit={member.visits[index]}
+            paid={member.paid}
+            previous={index === 1}
+            date={date(member.visits[index])}
+            confirmed={confirmed}
+            onConfirm={onConfirm}
+            select={select}
+          />
+        </>
+      ) : ['Visits', 'Lab results', 'Medicines'].includes(tab) ? (
+        <>
+          <h3>{tab === 'Visits' ? 'Recent visits' : isLab ? 'Released results' : 'Prescription history'}</h3>
           {member.visits.map((v, i) => (
-            <button key={i} className="visit" aria-pressed={index === i} onClick={() => choose(i)}>
-              <span>
-                <b>{i ? 'Blood pressure review' : 'Outpatient visit'}</b>
-                <small>{date(v)} · Oji Medical Centre</small>
-              </span>
-              <Icon name={index === i ? 'check' : 'arrowRight'} size={18} />
-            </button>
+            <section className="recordGroup" key={i}>
+              <div className="recordDate">{date(v)} · {member.facility}</div>
+              {tab === 'Visits' ? (
+                <button onClick={() => showVisit(i)}>
+                  <span><b>{v.title}</b><small>Dr Okafor</small></span>
+                  <Icon name="chevronRight" size={20} />
+                </button>
+              ) : (
+                <>
+                  {isLab ? v.results.map(result => (
+                    <div className="recordLine" key={result.name}>
+                      <b>{result.name}</b><strong>{result.value}</strong>
+                    </div>
+                  )) : v.medicines.map(name => (
+                    <div className="recordLine" key={name}><Icon name="pill" size={19}/><b>{name}</b></div>
+                  ))}
+                  <button className="sourceVisit" onClick={() => showVisit(i)}>
+                    {isLab ? 'Reviewed' : 'Prescribed'} by Dr Okafor
+                    <Icon name="arrowRight" size={17}/>
+                  </button>
+                </>
+              )}
+            </section>
           ))}
-          <Visit previous={index === 1} />
-          {index === 0 && (
-            <p className="follow">
-              Follow-up {confirmed ? 'confirmed' : 'proposed'} ·{' '}
-              {date({ date: new Date(member.visits[0].date.getTime() + 172800000) })} at 10:30 am
-            </p>
-          )}
         </>
       ) : tab === 'Bills' ? (
         <>
-          <Bill />
-          <p>Payment is pending at the cashier.</p>
+          <Checkout paid={member.paid} onPay={onPay} />
         </>
       ) : (
         <>
           <h2>Receipts</h2>
+          {member.paid && <Receipt />}
           <div className="letter">
             <em>Paid · TEST</em>
             <h2>₦3,500</h2>

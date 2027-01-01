@@ -1,11 +1,7 @@
-import { useState } from 'react'
-import walk from './morning.webp?inline'
 import { Icon } from '@/components/Icon'
 import css from './day.css?inline'
 
-const date = (offset = 0) => new Date(Date.now() + 86400000 * offset)
-const format = (offset, options) =>
-  date(offset).toLocaleDateString('en-GB', { ...options, timeZone: 'Africa/Lagos' })
+import { format } from './example'
 const readings = [
   [128, 81],
   [124, 82],
@@ -60,7 +56,7 @@ export function Pressure() {
     </section>
   )
 }
-export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, mark }) {
+export function Schedule({ slot, taken, toggle, confirmed, confirm, go, goal, done, mark }) {
   return (
     <section className="schedule">
       <h2>Your day</h2>
@@ -72,14 +68,6 @@ export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, ma
         </span>
         <strong>{taken ? 'Undo' : 'Mark taken'}</strong>
       </button>
-      <div className="event invoice">
-        <Icon name="receipt" size={23} />
-        <span>
-          <b>₦5,600 due at the cashier</b>
-          <small>Oji Medical Centre · Outpatient visit</small>
-        </span>
-        <button onClick={() => go('Bills')}>View bill</button>
-      </div>
       <div className="event">
         <button
           className={'tick ' + (done ? 'checked' : '')}
@@ -95,46 +83,47 @@ export function Schedule({ taken, toggle, confirmed, confirm, go, goal, done, ma
         </span>
         <button onClick={() => go('My Health')}>Edit goal</button>
       </div>
-      <h2>Next appointment</h2>
+      <h2>{confirmed ? 'Appointment confirmed' : 'Proposed follow-up'}</h2>
       <div className="event">
         <div className="calendar">
-          {format(2, { month: 'short' })}
-          <b>{format(2, { day: 'numeric' })}</b>
+          {format(slot.day, { month: 'short' })}
+          <b>{format(slot.day, { day: 'numeric' })}</b>
         </div>
         <span>
           <b>Follow-up with Dr Okafor</b>
-          <small>{format(2, { weekday: 'long' })} · 10:30 am</small>
-          <small>Oji Medical Centre, Aba</small>
+          <small>{format(slot.day, { weekday: 'long' })} · {slot.time} WAT</small>
+          <small>{slot.mode} · Oji Medical Centre</small>
         </span>
       </div>
       <button className="confirm" aria-pressed={confirmed} onClick={confirm}>
         {confirmed ? 'Confirmed · Undo' : 'Confirm appointment'}
       </button>
+      <button className="confirm" onClick={() => go('booking')}>
+        {confirmed ? 'Manage appointment' : 'Video, phone or another time'}
+      </button>
     </section>
   )
 }
-export function SampleDay({ card, go, goal, done, mark, ...state }) {
-  const [art, setArt] = useState(true)
+export function SampleDay({ paid, card, go, goal, done, mark, ...state }) {
   const count = Number(state.taken) + Number(done) + 1
   return (
     <div className="journal">
       <style>{css}</style>
-      <section className={'morning ' + (art ? 'painted' : 'plain')}>
-        {art && <img src={walk} alt="" />}
+      <div className="salute">
         <div>
-          <em>{format(0, { weekday: 'long', day: 'numeric', month: 'long' })}</em>
+          <small>{format(0, { weekday: 'long', day: 'numeric', month: 'short' })}</small>
           <h1>Hello, Chinedu</h1>
-          <p aria-live="polite">
-            {!state.taken
-              ? 'Have you taken your morning medicine?'
-              : !done
-                ? 'Your walk is still on today’s list.'
-                : 'Your daily check-ins are complete.'}
-          </p>
-          {card}
         </div>
-        <button className="switchArt" aria-pressed={art} onClick={() => setArt(!art)}>
-          {art ? 'Hide artwork' : 'Show artwork'}
+        {card}
+      </div>
+      <section className="visitBrief">
+        <div>
+          <small>Oji Medical Centre · Today</small>
+          <h2>{paid ? 'Payment received' : 'Your bill is ready'}</h2>
+          <button onClick={() => go('Bills')}>{paid ? 'View receipt' : 'Review & pay · ₦5,600'}</button>
+        </div>
+        <button className="advice" onClick={() => go('Visit')}>
+          <Icon name="report" size={19} /> My visit today <Icon name="arrowRight" size={17} />
         </button>
       </section>
       <div className="spread">
@@ -155,10 +144,9 @@ export function SampleDay({ card, go, goal, done, mark, ...state }) {
     </div>
   )
 }
-export function Bill() {
+export function Bill({ paid }) {
   return (
-    <div className="journal">
-      <style>{css}</style>
+    <div className="invoiceLines">
       <h2>Outpatient bill · TEST</h2>
       <p>Oji Medical Centre, Aba</p>
       {[
@@ -166,7 +154,7 @@ export function Bill() {
         ['Consultation', 3000],
         ['Artemether–lumefantrine', 1200],
         ['Paracetamol · 10 × ₦90', 900],
-        ['Balance due', 5600],
+        [paid ? 'Amount paid' : 'Balance due', 5600],
       ].map(([item, price]) => (
         <div className="pair charge" key={item}>
           {item}

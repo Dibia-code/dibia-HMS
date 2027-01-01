@@ -138,6 +138,9 @@ export function ClientArrival({ member }) {
       {member.example && (
         <details className="testDesk">
           <summary>Try the Reception side · TEST</summary>
+          <p role="status">
+            Outpatient bill · {member.paid ? 'Paid ₦5,600 · TEST-OMC-0187' : '₦5,600 due'}
+          </p>
           <p>Fictional desk · Same browser only</p>
           {pending ? (
             <p>Arrival requested by {member.name}. Verify identity at the desk.</p>

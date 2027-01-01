@@ -1,5 +1,6 @@
 import {PatientStation} from '../stations/Stations'
 import {downloadCopy} from './download'
+import { FollowUp, proposedSlot } from './FollowUp'
 import { Brand } from './Brand'
 import { Wallet, History } from './Wallet'
 import { SampleDay } from './SampleDay'
@@ -151,6 +152,7 @@ function Claim({ finish, back }) {
   )
 }
 export default function MyCare() {
+  const [slot, setSlot] = useState(proposedSlot)
   const [design, changeDesign] = useState(0)
   const preview = new URLSearchParams(location.search).get('sample') === '1'
   const [taken, take] = useState(false),
@@ -174,6 +176,7 @@ export default function MyCare() {
   function clear() {
     changeDesign(0)
     take(false)
+    setSlot(proposedSlot())
     confirm(false)
     setMember(null)
     review(null)
@@ -287,7 +290,8 @@ export default function MyCare() {
           <div className="garden" />
         </div>
       ) : page === 'Today' && member?.example ? (
-        <SampleDay
+        <SampleDay slot={slot}
+          paid={member.paid}
           card={card}
           go={go}
           goal={goal}
@@ -427,14 +431,32 @@ export default function MyCare() {
               {button('claim', 'Practise with a sample code', 'scan', 'primary')}
             </div>
           )}
+          {member?.example && page === 'booking' && (
+            <FollowUp slot={slot} confirmed={confirmed}
+              save={next => { setSlot(next); confirm(true); go('Today') }}
+              cancel={() => { setSlot(proposedSlot()); confirm(false); go('Today') }}
+            />
+          )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
           {member && page === 'Records' && <div className="tile">
             <button type="button" className="primary" onClick={() => downloadCopy(member)}>Download my summary</button>
             <p>Includes available visits and payment details as a JSON file. Clinical notes and scans are not included.</p>
           </div>}
-          {member?.example && (page === 'Records' || page === 'Bills') && (
-            <History member={member} confirmed={confirmed} billing={page === 'Bills'} />
+          {member?.example && ['Records', 'Bills', 'Visit'].includes(page) && (
+            <History slot={slot} key={page} openVisit={page === 'Visit'}
+              onPay={() =>
+                setMember((current) =>
+                  current?.example && current.balance === 5600 && !current.paid
+                    ? { ...current, balance: 0, paid: true }
+                    : current,
+                )
+              }
+              onConfirm={() => confirm(!confirmed)}
+              member={member}
+              confirmed={confirmed}
+              billing={page === 'Bills'}
+            />
           )}
           {page === 'Records' && !member?.example && (
             <>
@@ -442,7 +464,7 @@ export default function MyCare() {
               {member?.visits?.map((v, i) => (
                 <p className="row" key={i}>
                   {new Date(v.date).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })} ·{' '}
-                  {v.status.replaceAll('_', ' ')}
+                  {v.status === 'closed' ? 'Visit completed' : nextStep(v)[0]}
                 </p>
               ))}
               {!member?.visits?.length && <p>No linked visits.</p>}
@@ -455,7 +477,10 @@ export default function MyCare() {
                   {r.number} · ₦{r.amount.toLocaleString('en-NG')}
                 </p>
               ))}
-              <p>Ask your care team for released reports and approved instructions.</p>
+              <p>
+                This view shows visit dates and billing only. Ask your care team for your visit summary
+                and released reports.
+              </p>
             </>
           )}
           {page === 'Me' && (
@@ -491,7 +516,7 @@ export default function MyCare() {
             <Action
               key={p}
               icon={icon}
-              aria-current={p === page ? 'page' : undefined}
+              aria-current={p === page || (p === 'Records' && ['Bills', 'Visit'].includes(page)) ? 'page' : undefined}
               onClick={() => go(p)}
             >
               {p}
