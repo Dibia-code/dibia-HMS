@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "patient/demo-session-one": false } },
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
