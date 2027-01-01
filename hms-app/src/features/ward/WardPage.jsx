@@ -1,3 +1,4 @@
+import {Beds} from '../stations/Beds'
 import WorklistFinder from '@/components/WorklistFinder'
 import CriticalAlert from '@/features/diagnostics/CriticalAlert'
 import {useRepo} from '@/data/RepositoryContext'
@@ -255,6 +256,7 @@ export default function WardPage() {
   const chosen = charts.find((chart) => chart.id === selected) || charts[0]
 
   return <div className="ward-workspace">
+    {user.hospitalId==='hosp_demo' && !writer.pending && <Beds rows={charts.map(c=>({...c,type:'inpatient'}))} open={c=>setSelected(c.id)}/>}
     {user.roles.includes('nurse') && !user.permDenies?.includes('clinical.workspace') && <OutpatientTriage />}
     {user.permGrants?.includes('ward.support') && <p>{user.name} · Ward support · Operational notes and escalation</p>}
     <Status service={service} writer={writer} />

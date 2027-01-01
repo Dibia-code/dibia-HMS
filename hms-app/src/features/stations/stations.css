@@ -1,0 +1,9 @@
+.station-sheet{width:min(92vw,400px);max-height:92dvh;overflow:auto;border:0;border-radius:18px;padding:22px;color:#102847;background:white}
+.station-sheet::backdrop{background:#081c39a8}
+.station-sheet :is(input,select){display:block;width:100%;padding:10px;border:1px solid #889bad;border-radius:8px;margin:6px 0 12px}
+.station-sheet button,.station-action,.station-card button,.station-card a{display:inline-flex;align-items:center;border:0;background:#e5f1fa;color:#123557;border-radius:9px;padding:9px 12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.station-card{padding:14px;background:white;color:#163454;border:1px solid #cee0ed;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px}
+.station-card p{flex-basis:100%;margin:0}
+.station-tools{display:flex;gap:6px;align-items:center}
+@media(max-width:850px){.module-bar:has(.station-tools) .mb-right{overflow-x:auto;scrollbar-width:thin}.station-tools button{font-size:12px;padding:8px}.module-bar:has(.station-tools) .mb-module{display:none}}
+@media print{body:has(.station-sheet[open])>*:not(.station-sheet){display:none!important}.station-sheet[open]{position:static;max-height:none}.station-sheet :is(button,input,select,label,a){display:none}}

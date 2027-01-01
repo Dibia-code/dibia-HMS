@@ -1,3 +1,5 @@
+import { CameraView, useCameraPermissions } from 'expo-camera'
+import { useRef } from 'react'
 import { useEffect, useState } from 'react'
 import {
   AppState,
@@ -33,6 +35,36 @@ function Button({
       <Text style={[s.label, primary && s.white]}>{label}</Text>
     </Pressable>
   )
+}
+function StationCamera(){
+  const [permission,ask]=useCameraPermissions()
+  const [open,set]=useState(false)
+  const [notice,say]=useState('')
+  const busy=useRef(false)
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{if(state!=='active')set(false)})
+    return ()=>sub.remove()
+  },[])
+  return <View>
+    <Button label={open?'Close scanner':'Scan a facility QR'} onPress={async()=>{
+      if(open){set(false);return}
+      busy.current=false
+      say('')
+      if(permission?.granted || (await ask()).granted)set(true)
+      else say('Allow camera access in Settings or use the code below.')
+    }}/>
+    {open&&<CameraView style={{height:260}} facing="back" barcodeScannerSettings={{barcodeTypes:['qr']}}
+      onBarcodeScanned={({data})=>{
+        if(busy.current)return
+        if(!/^https:\/\/(?:dibia-workflow-review\.)?dibia-pilot\.pages\.dev\/demo\/care\?station=[A-Za-z]+&desk=[A-Za-z0-9%._/-]+$/.test(data)){
+          say('Use the Dibia Cloudflare preview station code.');return
+        }
+        busy.current=true
+        set(false)
+        Linking.openURL(data).catch(()=>say('Could not open the station.'))
+      }}/>}
+    {!!notice&&<Text>{notice}</Text>}
+  </View>
 }
 function Ticket() {
   const [value, set] = useState('')
@@ -125,6 +157,7 @@ export default function MyCare({ exit }: { exit: () => void }) {
             <Text style={s.copy}>
               Fictional accounts only. Your practice session clears after five minutes or when you leave.
             </Text>
+            <StationCamera/>
             {button('I have a hospital code', 'Link record', true)}
             {button('Create a personal account', 'Create account')}
             {button('Help at Reception', 'Help')}

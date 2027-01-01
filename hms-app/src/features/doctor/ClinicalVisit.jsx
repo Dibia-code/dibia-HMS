@@ -1,3 +1,6 @@
+import {Beds} from '../stations/Beds'
+import {draftStore} from '@/components/shell/draftStore'
+import {getDB} from '@/data/db'
 import { complaintOrder } from '@/lib/complaintOrder'
 import Capacity from '../departments/Capacity'
 import { Signature } from '../departments/Signature'
@@ -73,7 +76,7 @@ const dispositions = {
   followup: 'Follow-up', referral: 'Referral', admission: 'Request admission', complete: 'Complete visit',
 }
 
-export default function ClinicalVisit({ visit, patient: initialPatient, history, prescriptions, onBack }) {
+export default function ClinicalVisit({ visit, patient: initialPatient, history, prescriptions, onBack, bedRows, onBed }) {
   const { user } = useAuth()
   const {config}=useHospital()
   const allowed=task=>permits(config.doctorPolicy,user.userId,task)
@@ -147,6 +150,29 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   const draftKey = round ? 'roundDraft' : 'draft'
   const signed = round ? clinical.rounds?.at(-1) : clinical.consultation
   const editing = visit.status !== 'closed' && (!signed || (round && (newRound || clinical.roundDraft)))
+  // Keep an encrypted recovery copy during the clinical writer's debounce window.
+  const [recovery] = useState(()=>draftStore(getDB,JSON.stringify([user.hospitalId,user.branchId,user.userId,visit.id,visit.patientId,draftKey])))
+  const [recoveryNotice,notifyRecovery]=useState('')
+  const changed=useRef(false)
+  const baseNote=signed?.id||null
+  const savedAt=clinical[draftKey]?.at
+  const author=clinical[draftKey]?.authorId
+  useEffect(()=>{
+    if(!hmsDemoModeEnabled() || visit.status==='closed' || (author && author!==user.userId))return
+    let live=true
+    recovery.read('note').then(copy=>{
+      if(!live||changed.current||!copy||copy.baseNote!==baseNote||(!round&&baseNote)||Date.parse(savedAt)>=copy.at)return
+      setForm(copy.fields)
+      if(round)setNewRound(true)
+      setTouched(true)
+      notifyRecovery('Recovered unfinished note on this device.')
+    }).catch(()=>{if(live)notifyRecovery('Could not check this device for a draft.')})
+    return ()=>{live=false}
+  },[recovery,baseNote,round,savedAt,author,user.userId,visit.status])
+  useEffect(()=>{
+    if(!hmsDemoModeEnabled()||!editing||!changed.current)return
+    recovery.write('note',{fields:form,at:Date.now(),baseNote}).catch(()=>notifyRecovery('Device recovery unavailable. Save before leaving.'))
+  },[recovery,form,editing,baseNote])
   const allergy = Array.isArray(patient.allergies) ? patient.allergies.join(', ') : patient.allergies
   const currentEncounter = clinical[draftKey]?.id || signed?.id
 
@@ -189,6 +215,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
     return true
   }
   function changeField(key, value) {
+    changed.current=true
     setMessage('')
     if (fieldErrors[key] || (key === 'assessment' && fieldErrors.workingDiagnosis)) {
       setFieldErrors((previous) => { const next = { ...previous }; delete next[key]; if (key === 'assessment') delete next.workingDiagnosis; return next })
@@ -247,7 +274,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
       ? `Consultation signed. ${patient.fullName} moved to ${status === 'at_pharmacy' ? 'Pharmacy' : 'Cashier'} in the queue.`
       : destination === 'admission' ? `Admission requested. The ward desk will place ${patient.fullName} in a ward and bed from the Queue.`
         : 'Consultation signed.')
-    if (saved) { setMark(null); setNewRound(false); rememberPhrases(user.userId, form) }
+    if (saved) { changed.current=false; notifyRecovery(''); if(hmsDemoModeEnabled())recovery.write('note',null).catch(()=>notifyRecovery('Old recovery copy could not be removed.')); setMark(null); setNewRound(false); rememberPhrases(user.userId, form) }
   }
   async function order() {
     const name = test.trim()
@@ -283,6 +310,10 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   ].filter(([, value]) => value)
 
   return <div className="clinical-visit">
+     {bedRows && !busy && !autosaving && <Beds rows={bedRows} open={async v=>{
+      if(v.id!==visit.id && (!unsaved || await saveDraft()))onBed(v.id)
+    }}/>}
+    {recoveryNotice&&<p role="status">{recoveryNotice}</p>}
     <div className="cv-topline">
       <Button variant="quiet" icon="chevronLeft" disabled={busy} onClick={leaveVisit}>Back to worklist</Button>
       <div className="cv-topline-tools">

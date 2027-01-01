@@ -40,3 +40,12 @@ When working on staff invitations, credentials or access, use [professional veri
 ## Pilot usability and migration
 
 See [workflow review](workflow-review.md) for authority, credential exceptions, intake recovery, migration and record portability. Changes are under review.
+
+## Station check-in and continuity decisions
+
+- Browser first. Use ordinary HTTPS QR links from camera apps, Google Lens, Dibia web and phone. Keep manual search, queues and staff-assisted intake. No download required. Offer installation and opt-in private web reminders only on supported devices.
+- Provide Show QR and Scan QR throughout staff workspaces. Facility, room, department and bed codes identify a location only. Use authenticated staff context, facility and branch scoping and revocable server identifiers before real use. Do not put patient data in codes. A printed QR or proximity alone never proves identity or authorises disclosure.
+- Patients can preregister with a free digital Dibia ID. Reuse verified details with consent at a first facility visit. For a known authorised patient, scanning signals arrival. Reception verifies identity and confirms with one action. Keep facility registration billing separate, following the facility's own fee and timing settings. Never delay emergency triage. A companion can ask for help without identifying themselves as the patient.
+- Keep consultation queue selection primary. Optional arrival prompts may indicate an expected patient, never reveal a chart based on proximity. Resolve a bed only against current authorised placements. Block ambiguous or stale placements and verify identity at bedside. Save drafts as staff type, scope recovery by worker, facility, branch, patient and visit, and keep unfinished work accessible in one tap.
+- Public rehearsal uses synthetic data in one browser. Before real device-to-device updates, implement authenticated arrival delivery, identity checks, anti-replay, reliable offline reconciliation and independent privacy review. Test camera focus, speed and accessibility on low-cost devices. Target under one second after camera readiness. No speed guarantee.
+- Optional physical cards may carry a one-time issue fee. Review a monthly maintenance fee only after defining ongoing benefits, cost, consent, cancellation and replacement terms. No card billing enabled. Digital ID, access to records and exports remain independent of card ownership and fees.

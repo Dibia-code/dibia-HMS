@@ -1,3 +1,5 @@
+import {StaffStation} from '@/features/stations/Stations'
+import {Resume} from '@/features/stations/Resume'
 import { useAuth } from '@/auth/AuthContext'
 import { roleLabel } from '@/auth/roles'
 import { SyncChip } from './SyncChip'
@@ -20,6 +22,8 @@ export function Topbar({ onMenu, menuOpen }) {
       <div className="mb-module">{mod.label}</div>
       {user?.hospitalName && <div className="mb-hospital">{user.hospitalName}</div>}
       <div className="mb-right">
+        {hmsDemoModeEnabled() && <StaffStation key={mod.label} label={mod.label}/>}
+        {hmsDemoModeEnabled() && roles.includes('doctor') && <Resume user={user}/>}
         {hmsDemoModeEnabled() && <DemoRoleSwitcher />}
         {hmsDemoModeEnabled() && <span className="mb-guide"><DemoGuide triggerLabel={<><span className="lbl-full">Demo guide</span><span className="lbl-short">Guide</span></>} /></span>}
         <SyncChip />

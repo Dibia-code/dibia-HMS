@@ -1,3 +1,4 @@
+import {PatientStation} from '../stations/Stations'
 import {downloadCopy} from './download'
 import { Brand } from './Brand'
 import { Wallet, History } from './Wallet'
@@ -255,6 +256,7 @@ export default function MyCare() {
           Emergency · 112
         </a>
       </header>
+      <PatientStation returning={()=>{setMember(example);go('Today')}} member={member} go={go} page={page}/>
       {!online && (
         <div role="status" className="notice">
           Offline • You’re viewing a local sample. No changes will be sent.
@@ -389,7 +391,7 @@ export default function MyCare() {
                 }
               }}
             >
-              <h2>Create a personal account</h2>
+              <h2>Create a free personal account</h2>
               <p>
                 Try the journey with a made-up name. This practice account disappears when you sign out.
               </p>
