@@ -1,3 +1,4 @@
+import {ConsultationsToday,LabToday} from './Today'
 import Welfare from './Welfare'
 import ManagerBriefing from './ManagerBriefing'
 import ManagerOverview from './ManagerOverview'
@@ -17,6 +18,9 @@ import { isUnsettledPayment, settlement } from '@/lib/billing'
 import { useUsageDays } from '@/hooks/useUsageDays'
 import { naira, number, formatDate, relativeTime } from '@/lib/format'
 import { MODULES, visibleNav } from '@/components/shell/nav'
+import {useDuties} from '@/components/shell/useDuties'
+import {taskAccess} from '../departments/taskAccess'
+import './staffHome.css'
 import { hmsBackendAuthEnabled } from '@/lib/runtimeMode'
 import { resetHospitalDemoData } from '@/data/seed'
 import AdminGlance from './AdminGlance'
@@ -142,7 +146,7 @@ function PharmacyDashboard({ full }) {
     <>
       {!full && (
         <StatRow cols={3}>
-          <StatCard to={`/${user.hospitalSlug}/dispensing`} label="Dispensing queue" value={number(dispensing)} delta="prescriptions waiting" tone={dispensing ? 'warn' : 'ok'} />
+          {can(PERM.DISPENSE) && <StatCard to={`/${user.hospitalSlug}/dispensing`} label="Dispensing queue" value={number(dispensing)} delta="prescriptions waiting" tone={dispensing ? 'warn' : 'ok'} />}
           <StatCard to={`/${user.hospitalSlug}/inventory?tab=restock`} label="Restock needed" value={number(stock.restock.length)} delta={stock.restock.length ? 'at or below threshold' : 'all healthy'} deltaDir={stock.restock.length ? 'down' : 'up'} tone={stock.restock.length ? 'warn' : 'ok'} />
           <StatCard to={`/${user.hospitalSlug}/inventory?tab=expiring`} label="Expiry alerts" value={number(stock.expiring.length)} delta="batches inside a warning window" tone={stock.expiring.length ? 'expiry' : 'ok'} />
         </StatRow>
@@ -339,7 +343,7 @@ function ModuleDirectory() {
           <div className="section-label" id="module-directory-title">Explore the hospital workspace</div>
           <p className="text-muted">Open any enabled module with the same workflows available to hospital staff.</p>
         </div>
-        <Pill tone="active">Demo workspace</Pill>
+        {user.hospitalId==='hosp_demo' && <Pill tone="active">Demo workspace</Pill>}
       </div>
       <div className="module-directory-grid">
         {sections.map((section) => {
@@ -385,7 +389,18 @@ function LowStockAlert() {
   )
 }
 
-function ReceptionBlock() {
+function StaffActions({user,preferred}) {
+  const actions=preferred.slice(0,3)
+  if(taskAccess(34,user)) actions.push({to:'departments?desk=34',label:'Shifts & attendance',icon:'staff'})
+  if(!actions.length)actions.push({to:'departments',label:'Find a task',icon:'search'})
+  return <nav className="staff-actions" aria-label="My daily tasks">
+    {actions.map(item=><Link key={item.to} to={`/${user.hospitalSlug}/${item.to}`}>
+      <Icon name={item.icon}/><span>{item.label}</span>
+    </Link>)}
+  </nav>
+}
+
+function ReceptionBlock({standalone=false}) {
   const { user } = useAuth()
   const { visits } = useHospitalData()
   const registered = visits.filter((v) => isToday(v.openedAt)).length
@@ -398,10 +413,10 @@ function ReceptionBlock() {
         <StatCard label="Waiting in queue" value={number(queue)} tone={queue ? 'warn' : 'ok'} />
         <StatCard label="Open visits" value={number(visits.filter((v) => v.status !== 'closed').length)} />
       </StatRow>
-      <div className="mt-3 row wrap">
+      {standalone && <div className="mt-3 row wrap">
         <Link to={`/${user.hospitalSlug}/reception`} className="btn btn-primary btn-lg">Register new patient</Link>
         <Link to={`/${user.hospitalSlug}/queue`} className="btn btn-ghost btn-lg">View queue</Link>
-      </div>
+      </div>}
       {waiting.length > 0 && (
         <Card className="mt-3">
           <CardHead title="Waiting now" />
@@ -417,7 +432,7 @@ function ReceptionBlock() {
   )
 }
 
-function CashierBlock() {
+function CashierBlock({standalone=false}) {
   const { user } = useAuth()
   const { visits, payments, config } = useHospitalData()
   const mine = payments.filter((p) => !isUnsettledPayment(p) && p.cashierId === user.userId && isToday(p.createdAt))
@@ -451,9 +466,9 @@ function CashierBlock() {
         <StatCard label="Outstanding bills" value={number(owing)} tone={owing ? 'warn' : 'ok'} />
         <StatCard label="Waiting at cashier" value={number(atCashier)} tone={atCashier ? 'warn' : 'ok'} />
       </StatRow>
-      <div className="mt-3">
+      {standalone && <div className="mt-3">
         <Link to={`/${user.hospitalSlug}/cashier`} className="btn btn-primary btn-lg">New payment</Link>
-      </div>
+      </div>}
       {awaiting.length > 0 && (
         <Card className="mt-3">
           <CardHead title="Awaiting payment" />
@@ -480,13 +495,15 @@ export default function DashboardPage() {
   const isHospitalManagement = roles.some((role) => [ROLE.FACILITY_ADMIN, ROLE.CEO_OWNER, ROLE.SUPER_ADMIN].includes(role))
   const admin = isHospitalManagement && can(PERM.DASHBOARD_ADMIN)
   const branchManager = !admin && roles.includes(ROLE.BRANCH_MANAGER)
-  const showReception = !admin && !branchManager && can(PERM.PATIENTS_MANAGE)
+  const {primary,preferred}=useDuties()
+  const available=to=>primary.some(item=>item.to===to)
+  const showReception = !admin && !branchManager && roles.includes(ROLE.RECEPTIONIST) && available('reception') && available('queue')
   // Pharmacy Cashier belongs to the pharmacy counter and must not see the
   // hospital-billing workspace. The two roles have deliberately separate
   // payment flows and permissions.
-  const showCashier = !admin && !branchManager && roles.includes(ROLE.CASHIER) && can(PERM.BILLING_VIEW)
+  const showCashier = !admin && !branchManager && roles.includes(ROLE.CASHIER) && available('cashier')
   const pharmacyRoles = [ROLE.PHARMACIST, ROLE.SUPERINTENDENT_PHARMACIST, ROLE.DISPENSER, ROLE.PHARMACY_CASHIER, ROLE.INVENTORY_OFFICER, ROLE.SALES_STAFF, ROLE.WAREHOUSE_OFFICER]
-  const showPharmacy = !admin && !branchManager && roles.some((role) => pharmacyRoles.includes(role))
+  const showPharmacy = !admin && !branchManager && roles.some((role) => pharmacyRoles.includes(role)) && available('inventory')
   const showFinance = !admin && !branchManager && roles.includes(ROLE.ACCOUNTANT)
   const primaryRole = roles.find((role) => role === ROLE.FACILITY_ADMIN || role === ROLE.CEO_OWNER || role === ROLE.SUPER_ADMIN)
     || roles[0]
@@ -499,6 +516,7 @@ export default function DashboardPage() {
 
   return (
     <>
+      {!admin && !branchManager && !roles.includes(ROLE.GENERAL_MANAGER) && <StaffActions user={user} preferred={preferred}/>}
       {user?.permGrants?.includes('welfare.approve') && can('welfare.approve') && can(PERM.BILLING_VIEW) && <Welfare/>}
       {!admin && roles.includes(ROLE.GENERAL_MANAGER) && can(PERM.OPERATIONS_REVIEW) && <ManagerOverview key={user.userId} />}
       {admin && (
@@ -510,20 +528,22 @@ export default function DashboardPage() {
           <AdminGlance ownerRepo={ownerRepo} />
           {user?.hospitalId === 'hosp_demo' && !hmsBackendAuthEnabled() && <DemoShowcaseBanner />}
           <QuickAccess />
-          <ModuleDirectory />
+          <details className="mt-3"><summary>All enabled services</summary><ModuleDirectory /></details>
           <DuplicateReview />
-          <PharmacyDashboard full />
+          <details className="mt-3"><summary>Pharmacy and stock details</summary><PharmacyDashboard full /></details>
         </>
       )}
       {branchManager && (
         <>
           <AdminGrid financeOnly />
           <QuickAccess />
-          <ReceptionBlock />
-          <div className="mt-3"><CashierBlock /></div>
+          <ReceptionBlock standalone />
+          <div className="mt-3"><CashierBlock standalone /></div>
           <div className="mt-3"><PharmacyDashboard /></div>
         </>
       )}
+      {available('doctor') && roles.includes(ROLE.DOCTOR) && <ConsultationsToday user={user}/>}
+      {available('diagnostics') && roles.includes(ROLE.LABORATORY_TECHNICIAN) && !user.permDenies?.includes('clinical.workspace') && <LabToday user={user}/>}
       {showReception && <ReceptionBlock />}
       {showCashier && (
         <div className={showReception ? 'mt-3' : ''}>

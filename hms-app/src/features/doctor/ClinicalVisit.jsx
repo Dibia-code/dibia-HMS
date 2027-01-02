@@ -1,3 +1,7 @@
+import {RequestPanel} from './TeamRequests'
+import {Beds} from '../stations/Beds'
+import {draftStore} from '@/components/shell/draftStore'
+import {getDB} from '@/data/db'
 import { complaintOrder } from '@/lib/complaintOrder'
 import Capacity from '../departments/Capacity'
 import { Signature } from '../departments/Signature'
@@ -73,7 +77,7 @@ const dispositions = {
   followup: 'Follow-up', referral: 'Referral', admission: 'Request admission', complete: 'Complete visit',
 }
 
-export default function ClinicalVisit({ visit, patient: initialPatient, history, prescriptions, onBack }) {
+export default function ClinicalVisit({ visit, patient: initialPatient, history, prescriptions, onBack, bedRows, onBed }) {
   const { user } = useAuth()
   const {config}=useHospital()
   const allowed=task=>permits(config.doctorPolicy,user.userId,task)
@@ -147,12 +151,35 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   const draftKey = round ? 'roundDraft' : 'draft'
   const signed = round ? clinical.rounds?.at(-1) : clinical.consultation
   const editing = visit.status !== 'closed' && (!signed || (round && (newRound || clinical.roundDraft)))
+  // Keep an encrypted recovery copy during the clinical writer's debounce window.
+  const [recovery] = useState(()=>draftStore(getDB,JSON.stringify([user.hospitalId,user.branchId,user.userId,visit.id,visit.patientId,draftKey])))
+  const [recoveryNotice,notifyRecovery]=useState('')
+  const changed=useRef(false)
+  const baseNote=signed?.id||null
+  const savedAt=clinical[draftKey]?.at
+  const author=clinical[draftKey]?.authorId
+  useEffect(()=>{
+    if(!hmsDemoModeEnabled() || visit.status==='closed' || (author && author!==user.userId))return
+    let live=true
+    recovery.read('note').then(copy=>{
+      if(!live||changed.current||!copy||copy.baseNote!==baseNote||(!round&&baseNote)||Date.parse(savedAt)>=copy.at)return
+      setForm(copy.fields)
+      if(round)setNewRound(true)
+      setTouched(true)
+      notifyRecovery('Recovered unfinished note on this device.')
+    }).catch(()=>{if(live)notifyRecovery('Could not check this device for a draft.')})
+    return ()=>{live=false}
+  },[recovery,baseNote,round,savedAt,author,user.userId,visit.status])
+  useEffect(()=>{
+    if(!hmsDemoModeEnabled()||!editing||!changed.current)return
+    recovery.write('note',{fields:form,at:Date.now(),baseNote}).catch(()=>notifyRecovery('Device recovery unavailable. Save before leaving.'))
+  },[recovery,form,editing,baseNote])
   const allergy = Array.isArray(patient.allergies) ? patient.allergies.join(', ') : patient.allergies
   const currentEncounter = clinical[draftKey]?.id || signed?.id
 
   // quiet: an autosave while the doctor types (no spinner, the form stays editable).
   async function save(action, change, success, { quiet = false } = {}) {
-    if(action!=='clinical.draft_saved' && (draftOnly || !allowed(action==='clinical.investigation_ordered'?'order':'sign'))){
+    if(action!=='clinical.draft_saved' && (draftOnly || !allowed(['clinical.investigation_ordered','clinical.team_requested'].includes(action)?'order':'sign'))){
       setError('Save the draft. Reassign the visit in Queue for qualified review and signature.')
       return false
     }
@@ -189,6 +216,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
     return true
   }
   function changeField(key, value) {
+    changed.current=true
     setMessage('')
     if (fieldErrors[key] || (key === 'assessment' && fieldErrors.workingDiagnosis)) {
       setFieldErrors((previous) => { const next = { ...previous }; delete next[key]; if (key === 'assessment') delete next.workingDiagnosis; return next })
@@ -247,7 +275,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
       ? `Consultation signed. ${patient.fullName} moved to ${status === 'at_pharmacy' ? 'Pharmacy' : 'Cashier'} in the queue.`
       : destination === 'admission' ? `Admission requested. The ward desk will place ${patient.fullName} in a ward and bed from the Queue.`
         : 'Consultation signed.')
-    if (saved) { setMark(null); setNewRound(false); rememberPhrases(user.userId, form) }
+    if (saved) { changed.current=false; notifyRecovery(''); if(hmsDemoModeEnabled())recovery.write('note',null).catch(()=>notifyRecovery('Old recovery copy could not be removed.')); setMark(null); setNewRound(false); rememberPhrases(user.userId, form) }
   }
   async function order() {
     const name = test.trim()
@@ -283,6 +311,10 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
   ].filter(([, value]) => value)
 
   return <div className="clinical-visit">
+     {bedRows && !busy && !autosaving && <Beds rows={bedRows} open={async v=>{
+      if(v.id!==visit.id && (!unsaved || await saveDraft()))onBed(v.id)
+    }}/>}
+    {recoveryNotice&&<p role="status">{recoveryNotice}</p>}
     <div className="cv-topline">
       <Button variant="quiet" icon="chevronLeft" disabled={busy} onClick={leaveVisit}>Back to worklist</Button>
       <div className="cv-topline-tools">
@@ -350,7 +382,9 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
     <div className={`clinical-layout${showBackground ? '' : ' wide'}`}>
       {showBackground && <aside className="clinical-context">
         <Card>
-          <details className="cv-context" open>
+          <details className="cv-context" open onToggle={event => {
+            if (!event.currentTarget.open && showBackground) toggleBackground()
+          }}>
             <summary><span>Patient background</span><Icon name="chevronDown" size={18} /></summary>
             <dl>
               {round && <>
@@ -373,6 +407,10 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
       <div className="clinical-content">
         <Card className="cv-note">
           <CardHead title={round ? 'Round note' : 'Clerking'}>
+            <button type="button" className="cv-panel-toggle" onClick={toggleBackground}>
+              <Icon name={showBackground ? 'expand' : 'panel'} size={16} />
+              {showBackground ? 'Full width' : 'Restore background'}
+            </button>
             {editing && <ScribeButton fields={round ? ROUND_SCRIBE_FIELDS : CLERKING_SCRIBE_FIELDS} values={form}
               onChange={changeField} onActiveChange={setDictatingKey} />}
             {editing && <span className="cv-progress" aria-label={`${requiredDone} of ${requiredKeys.length} required sections done`}>
@@ -453,6 +491,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
           {message && <p className="clinical-feedback" role="status">{message}</p>}
         </Card>
         <Card><CardHead title="Orders and results" />
+          {hmsDemoModeEnabled() && <RequestPanel visit={visit} clinical={clinical} disabled={busy||autosaving||draftOnly||!allowed('order')} ready={readyToOrder} save={save}/>}
           {visit.status !== 'closed' && <div className="cv-order-tiles">
             <div className="cv-order-tile">
               <h4><Icon name="pill" size={18} />Prescription</h4>

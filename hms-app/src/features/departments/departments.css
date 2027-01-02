@@ -283,3 +283,22 @@
     visibility: hidden !important;
   }
 }
+
+.departments .task-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));
+  gap:10px;
+  margin:10px 0 24px;
+}
+.departments .task-list button {
+  display:grid;
+  gap:5px;
+  align-content:start;
+  padding:15px;
+  text-align:left;
+  overflow-wrap:anywhere;
+  background:white;
+  color:#103a35;
+}
+.departments .task-list button:is(:hover,:focus-visible){border-color:#10635c;background:#ecfbf5}
+.departments .task-list span{font-weight:400;font-size:14px;line-height:1.45}

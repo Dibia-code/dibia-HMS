@@ -1,3 +1,7 @@
+import { getDB } from '@/data/db'
+import { getDeviceCredential } from '@/lib/deviceCredential'
+import { enrol, unlock, eligible } from './deskPin'
+import {beginHandover, handoverKey, locked} from './handover'
 import { workspaceReader } from './workspaceReader'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useBaseRepo, useScope, useSyncEngine } from '@/data/RepositoryContext'
@@ -82,6 +86,27 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('dibia:session-expired', expireSession)
   }, [sync])
 
+  // Drop all in-memory workspace state in sibling tabs and restored history pages.
+  useEffect(() => {
+    if (!backendAuthEnabled()) return
+    function leave() {
+      document.documentElement.style.visibility = 'hidden'
+      window.location.replace('/login?handover=1')
+    }
+    function storageChanged(event) {
+      if (event.key === handoverKey && (event.newValue || session?.offlineUntil)) leave()
+    }
+    function resumed(event) {
+      if (event.persisted && (locked() || loadSession()?.userId !== session?.userId)) leave()
+    }
+    window.addEventListener('storage', storageChanged)
+    window.addEventListener('pageshow', resumed)
+    return () => {
+      window.removeEventListener('storage', storageChanged)
+      window.removeEventListener('pageshow', resumed)
+    }
+  }, [session?.userId, session?.offlineUntil])
+
   // Restore an existing session's tenant scope on reload.
   useEffect(() => {
     if (backendAuthEnabled()) {
@@ -89,6 +114,7 @@ export function AuthProvider({ children }) {
       let refreshing = false
       const restoreBackendSession = async () => {
         if (cancelled || refreshing) return
+        if (locked()) { setRestoring(false); return }
         refreshing = true
         try {
           const response = await fetch(`${apiBase()}/auth/refresh`, { method: 'POST', credentials: 'include', headers: activeDeviceHeaders() })
@@ -98,20 +124,21 @@ export function AuthProvider({ children }) {
             error.status = response.status
             throw error
           }
-          if (cancelled) return
+          if (cancelled || locked()) return
           const next = fromBackend(result)
           const cached = loadSession()
           if (cached?.userId === next.userId && cached.passwordChangeSkipped) next.passwordChangeSkipped = true
           if (!next.userId || !next.hospitalId || !next.hospitalSlug) throw new Error('The server returned an incomplete hospital session')
           sync.remote?.setAccessToken?.(result.accessToken, next.hospitalId, next.backendBranchId)
           const moduleCodes = await loadBackendModules(sync.remote)
+          if (cancelled || locked()) return
           next.moduleCodes = moduleCodes ?? (cached?.userId === next.userId ? cached.moduleCodes || [] : [])
           localStorage.setItem(activeSessionKey(), JSON.stringify(next))
           setSession(next)
           setScope({ hospitalId: next.hospitalId, branchId: next.branchId })
           sync.drain()
         } catch (error) {
-          if (!cancelled) {
+          if (!cancelled && !locked()) {
             sync.remote?.setAccessToken?.(null)
             if (error.status === 401) {
               localStorage.removeItem(activeSessionKey())
@@ -149,11 +176,12 @@ export function AuthProvider({ children }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = useCallback(
-    async (email, password) => {
+    async (email, password, pin, deviceId = localStorage.getItem("dibia.deviceId")) => {
       const id = String(email).trim().toLowerCase()
       if (backendAuthEnabled()) {
+        const credential = getDeviceCredential(deviceId)
         const response = await fetch(`${apiBase()}/auth/login`, {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...activeDeviceHeaders() },
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(credential ? {'X-Dibia-Device-Key':credential} : {}) },
           body: JSON.stringify({ identifier: id, password }),
         })
         const result = await response.json().catch(() => ({}))
@@ -164,10 +192,26 @@ export function AuthProvider({ children }) {
         }
         const next = fromBackend(result)
         if (!next.userId || !next.hospitalId || !next.hospitalSlug) throw new Error('The server returned an incomplete hospital session')
+        if (result.approvedDevice && credential) localStorage.setItem('dibia.deviceId', deviceId)
+        localStorage.removeItem(handoverKey)
         sync.remote?.setAccessToken?.(result.accessToken, next.hospitalId, next.backendBranchId)
         const moduleCodes = await loadBackendModules(sync.remote)
         const cached = loadSession()
         next.moduleCodes = moduleCodes ?? (cached?.userId === next.userId ? cached.moduleCodes || [] : [])
+        let pinSaved = false
+        if (import.meta.env.VITE_DESK_PIN === 'true' && navigator.locks) {
+          try {
+            await navigator.locks.request('dibia-desk', async () => {
+              const db = await getDB()
+              await db.delete('meta','desk:'+next.userId)
+              if (pin && result.approvedDevice && eligible(next) && moduleCodes) {
+                await enrol(db,next,deviceId,credential,pin)
+                pinSaved = true
+              }
+            })
+          } catch { /* Online sign-in remains available without local storage. */ }
+        }
+        if (pin && !pinSaved) window.alert('Signed in without a PIN. Offline access needs an approved Reception device and an eligible staff account.')
         localStorage.setItem(activeSessionKey(), JSON.stringify(next))
         setSession(next)
         setScope({ hospitalId: next.hospitalId, branchId: next.branchId })
@@ -236,6 +280,50 @@ export function AuthProvider({ children }) {
     return login(staff.email, '')
   }, [baseRepo, login])
 
+  const offlineLogin = useCallback(async (key,pin) => {
+    const lock = localStorage.getItem(handoverKey)
+    if (import.meta.env.VITE_DESK_PIN !== 'true' || !backendAuthEnabled() || !lock || navigator.onLine || session) throw Error('Use online sign-in.')
+    const next = await navigator.locks.request('dibia-desk',async () => unlock(await getDB(),key,pin,getDeviceCredential))
+    if (navigator.onLine || localStorage.getItem(handoverKey) !== lock) throw Error('Sign in again.')
+    sync.remote?.setAccessToken?.(null)
+    setScope({hospitalId:next.hospitalId,branchId:next.branchId})
+    setSession(next)
+  }, [session,setScope,sync])
+
+  useEffect(() => {
+    if (!session?.offlineUntil) return
+    function leave() {
+      document.documentElement.style.visibility = 'hidden'
+      window.location.replace('/login?handover=1')
+    }
+    const timer = setTimeout(leave,Math.max(0,session.offlineUntil-Date.now()))
+    window.addEventListener('online',leave)
+    if (navigator.onLine) leave()
+    return () => { clearTimeout(timer); window.removeEventListener('online',leave) }
+  }, [session?.offlineUntil])
+
+  const switchStaff = useCallback(async () => {
+    if (!backendAuthEnabled()) {
+      localStorage.removeItem(activeSessionKey())
+      window.location.replace('/demo')
+      return
+    }
+    beginHandover(localStorage, activeSessionKey())
+    document.documentElement.style.visibility = 'hidden'
+    sync.remote?.setAccessToken?.(null)
+    try {
+      if (backendAuthEnabled()) {
+        await fetch(`${apiBase()}/auth/logout`, {
+          method:'POST', credentials:'include', signal:AbortSignal.timeout(3500)
+        })
+      }
+    } catch {
+      // The local lock remains until a successful interactive sign-in.
+    } finally {
+      window.location.replace('/login?handover=1')
+    }
+  }, [sync])
+
   const logout = useCallback(() => {
     const id = (() => {
       try { return JSON.parse(localStorage.getItem(activeSessionKey()) || 'null')?.userId } catch { return null }
@@ -299,7 +387,7 @@ export function AuthProvider({ children }) {
   }, [session?.userId, baseRepo, setScope])
 
   useEffect(() => {
-    if (!backendAuthEnabled() || !session?.userId) return undefined
+    if (!backendAuthEnabled() || session?.offlineUntil || !session?.userId) return undefined
     let cancelled = false
     const refreshModules = async () => {
       const moduleCodes = await loadBackendModules(sync.remote)
@@ -314,10 +402,10 @@ export function AuthProvider({ children }) {
     refreshModules()
     const timer = setInterval(refreshModules, 60_000)
     return () => { cancelled = true; clearInterval(timer) }
-  }, [session?.userId, sync])
+  }, [session?.userId, session?.offlineUntil, sync])
 
   useEffect(() => {
-    if (!backendAuthEnabled() || !session?.userId) return undefined
+    if (!backendAuthEnabled() || session?.offlineUntil || !session?.userId) return undefined
     let cancelled = false
     let refreshing = false
     const refreshAccess = async () => {
@@ -363,11 +451,11 @@ export function AuthProvider({ children }) {
       window.clearInterval(timer)
       dataBus.removeEventListener('change', onChange)
     }
-  }, [session?.userId, sync])
+  }, [session?.userId, session?.offlineUntil, sync])
 
   const updateSession = useCallback((patch) => {
     setSession((prev) => {
-      if (!prev) return prev
+      if (!prev || prev.offlineUntil) return prev
       const next = { ...prev, ...patch }
       localStorage.setItem(activeSessionKey(), JSON.stringify(next))
       return next
@@ -404,12 +492,12 @@ export function AuthProvider({ children }) {
       can: (need) => canDo(perms, need),
       // Landing path after login (no tenant prefix); router prepends the slug.
       landingPath: () => landingPath(perms),
-      login,
+      login, offlineLogin,
       loginDemoAccount,
-      logout,
+      switchStaff, logout,
       updateSession,
     }),
-    [session, restoring, perms, login, loginDemoAccount, logout, updateSession],
+    [session, restoring, perms, login, offlineLogin, loginDemoAccount, switchStaff, logout, updateSession],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

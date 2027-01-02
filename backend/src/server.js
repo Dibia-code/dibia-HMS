@@ -1,3 +1,4 @@
+import {registerLegacyScans} from './legacy-scans.js'
 import {registerCare} from './care/routes.js'
 import {registerReferrals} from './referrals/service.js'
 import {registerDepartments} from './departments/service.js'
@@ -70,7 +71,7 @@ app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cache-Control': 'no-store', ...(production ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}) })
   next()
 })
-app.use(cors({ origin: (origin, callback) => !origin || origins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), credentials: true, methods: ['GET','POST','PATCH','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','Authorization','X-Dibia-Device-Key'] }))
+app.use(cors({ origin: (origin, callback) => !origin || origins.includes(origin) ? callback(null, true) : callback(new Error('Origin not allowed')), credentials: true, methods: ['GET','POST','PATCH','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','Authorization','X-Dibia-Device-Key','X-Dibia-Import'] }))
 app.use(express.json({ limit: '256kb', strict: true, verify(req,_res,buf) {
   if (training && req.path === '/staging/webhook') req.rawBody = buf
 } }))
@@ -126,7 +127,7 @@ async function verifyDeviceAccess(tenantId, authUserId, deviceKey) {
     limit 1
   `, [tenantId, authUserId, deviceKey ? sha256(deviceKey) : ''])
   const staff = result.rows[0]
-  if (!staff?.device_required || staff.device_approved) return
+  if (!staff?.device_required || staff.device_approved) return staff?.device_approved === true
   const error = new Error('This account requires its approved hospital device to sign in')
   error.code = 'DEVICE_ACCESS_REQUIRED'
   error.status = 403
@@ -145,9 +146,9 @@ async function hospitalAccount(accessToken, deviceKey = '') {
     error.code = 'HOSPITAL_NOT_ACTIVE'
     throw error
   }
-  await verifyDeviceAccess(profile.tenantId, authUser.uid, deviceKey)
+  const approvedDevice = await verifyDeviceAccess(profile.tenantId, authUser.uid, deviceKey)
   const branch = profile.branchId ? await getBranch(profile.tenantId, profile.branchId) : null
-  return { authUser, profile, tenant, branch }
+  return { authUser, profile, tenant, branch, approvedDevice }
 }
 
 async function platformAccount(accessToken) {
@@ -415,7 +416,7 @@ app.post('/auth/register', rateLimit, asyncRoute(async (req, res) => {
 async function sendHospitalSession(res, accessToken, refreshToken, deviceKey = '') {
   const account = await hospitalAccount(accessToken, deviceKey)
   setCookie(res, 'dibia_refresh', refreshToken)
-  return session(account.profile, account.tenant, account.branch, accessToken)
+  return { ...session(account.profile, account.tenant, account.branch, accessToken), approvedDevice: account.approvedDevice }
 }
 
 async function sendPlatformSession(res, accessToken, refreshToken, cookie = 'dibia_refresh') {
@@ -1040,6 +1041,7 @@ registerWardRoutes(app, auth, asyncRoute)
 registerAssistant(app,auth,asyncRoute)
 app.get('/sync/snapshot', auth, asyncRoute(async (req, res) => { let pageState = null; if (req.query.cursor) { try { const cursor = jwt.verify(String(req.query.cursor),JWT_SECRET,{ algorithms:['HS256'],audience:'sync-snapshot' }); if (cursor.tenantId !== req.auth.tenantId || !Number.isSafeInteger(cursor.highWater) || (cursor.after !== null && typeof cursor.after !== 'string')) throw new Error(); pageState = { after: cursor.after, highWater: cursor.highWater } } catch { return apiError(res,'Invalid or expired snapshot cursor. Restart the snapshot.',400) } } const result = await readSupabaseSnapshot({ tenantId:req.auth.tenantId,pageState,pageSize:200,auth:req.auth }); const nextCursor = result.nextState ? jwt.sign({ ...result.nextState,tenantId:req.auth.tenantId,aud:'sync-snapshot' },JWT_SECRET,{ expiresIn:'1h' }) : null; res.json({ records:result.records,nextCursor,deltaCursor:result.deltaCursor }) }))
 app.post('/sync', auth, asyncRoute(async (req, res) => { const ops = Array.isArray(req.body?.ops) ? req.body.ops.slice(0,50) : []; try { res.json(await applySupabaseSync({ tenantId:req.auth.tenantId,actorId:req.auth.sub,ops,allowedEntities,timestamp:now })) } catch (error) { console.error('Supabase sync failed',{ requestId:req.requestId,...errorDiagnostics(error) }); apiError(res,'Sync failed') } }))
+if (process.env.DIBIA_LEGACY_SCANS === 'true') registerLegacyScans(app,{auth,platformAuth,requireRole,requirePermission,asyncRoute,query,recordAudit,platformAudit})
 app.post('/products/image', auth, requirePermission('inventory.manage'), express.raw({ type: 'image/jpeg', limit: '2mb' }), asyncRoute(async (req, res) => {
   if (!Buffer.isBuffer(req.body) || req.body.length < 4 || req.body[0] !== 0xff || req.body[1] !== 0xd8 || req.body[2] !== 0xff) return apiError(res, 'Choose a valid JPEG image', 400)
   const image = await uploadProductImage(req.auth.tenantId, req.body)

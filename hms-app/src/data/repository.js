@@ -1,3 +1,6 @@
+import {destination,respond} from '@/features/doctor/teamRequests'
+import {hmsDemoModeEnabled,withDemoDoctor} from '@/lib/runtimeMode'
+import {permits} from '../../../backend/src/shared/doctor-level.js'
 import {registrationContact} from '@/lib/contact'
 import { patientNames } from '@/lib/intake'
 import { enforceAllergies } from '@/lib/interactions'
@@ -22,6 +25,10 @@ import { bookingCharges, nextStage, stageBlockers } from '@/lib/surgery'
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
 // can refresh without a manual reload. detail.entities lists what changed.
 export const dataBus = new EventTarget()
+// Share only an invalidation signal. Each tab re-reads with its own scoped reader.
+const requestsChannel=hmsDemoModeEnabled()&&typeof BroadcastChannel!=='undefined'
+  ? new BroadcastChannel('dibia.demo.requests') : null
+if(requestsChannel)requestsChannel.onmessage=()=>emitChange(['visits'])
 function emitChange(entities) {
   dataBus.dispatchEvent(new CustomEvent('change', { detail: { entities: [...new Set(entities)] } }))
 }
@@ -1286,6 +1293,7 @@ export class LocalRepository {
 
   // Clinical demo records belong to the existing visit and never enter the live sync queue.
   async recordDemoClinical({ visitId, revision, actorId, action, change }) {
+    if(action==='clinical.team_requested'&&(!hmsDemoModeEnabled()||this.hospitalId!=='hosp_demo'))throw Error('Demo only.')
     const db = await getDB()
     const tx = db.transaction(['visits','staff','staff_roles','hospitals','audit_log','outbox'],'readwrite')
     const visits = tx.objectStore('visits')
@@ -1329,8 +1337,35 @@ export class LocalRepository {
       ...this._audit(action, visit.visitNo, { actorId }), branchId: visit.branchId, at,
     })
     await tx.done
+    if(action==='clinical.team_requested')requestsChannel?.postMessage('refresh')
     emitChange(['visits', 'audit_log'])
     return record
+  }
+
+  async respondDemoRequest(id,revision,requestId,actorId,decision,note){
+    if(!hmsDemoModeEnabled()||this.hospitalId!=='hosp_demo'||!this.branchId||this.reader?.sub!==actorId||
+      this.reader.permDenies?.includes('clinical.workspace'))throw Error('Demo access required.')
+    const db=await getDB()
+    const tx=db.transaction(['visits','staff','staff_roles','hospitals','audit_log'],'readwrite')
+    const visits=tx.objectStore('visits')
+    const visit=await visits.get(id)
+    const actor=await tx.objectStore('staff').get(actorId)
+    const links=await tx.objectStore('staff_roles').index('by_staff').getAll(actorId)
+    if(!actor||actor.active===false||[visit,actor].some(x=>x?.hospitalId!==this.hospitalId||x.branchId!==this.branchId)||
+      visit.clinical?.revision!==revision)throw Error('Request changed or unavailable. Refresh the worklist.')
+    const cfg=hospitalConfig(withDemoDoctor(await tx.objectStore('hospitals').get(this.hospitalId)))
+    const req=visit.clinical.teamRequests?.find(r=>r.id===requestId)
+    if(!req)throw Error('Request no longer available.')
+    const has=role=>this.reader.roles.includes(role)&&links.some(l=>l.role===role)
+    const receiver={...actor,doctor:has('doctor')&&permits(cfg.doctorPolicy,actorId,'sign'),
+      lab:has('laboratory_technician')&&!this.reader.permDenies?.includes('department.write')&&!this.reader.permDenies?.includes('department.read')}
+    const at=new Date().toISOString()
+    const next=respond(visit,requestId,receiver,decision,note,destination(cfg.departments,req),at)
+    await visits.put(next)
+    await tx.objectStore('audit_log').put({...this._audit('clinical.request_response',visit.visitNo,{actorId,requestId,decision}),at,branchId:this.branchId})
+    await tx.done
+    requestsChannel?.postMessage('refresh')
+    emitChange(['visits','audit_log'])
   }
 
   async correctVisitAssignment(id, route, fee, actorId) {

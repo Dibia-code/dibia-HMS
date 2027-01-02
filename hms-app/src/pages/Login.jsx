@@ -1,3 +1,6 @@
+import { getDB } from '@/data/db'
+import { desks } from '@/auth/deskPin'
+import { locked } from '@/auth/handover'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -12,11 +15,26 @@ import { DEMO_ROLES, lastDemoRole, rememberDemoRole } from '@/features/demo/demo
 const backendAuthEnabled = hmsBackendAuthEnabled
 
 export default function Login() {
-  const { login, loginDemoAccount, isAuthed, user, landingPath: currentLanding } = useAuth()
+  const { login, offlineLogin, loginDemoAccount, isAuthed, user, landingPath: currentLanding } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const toast = useToast()
 
+  const deskEnabled = import.meta.env.VITE_DESK_PIN === 'true' && backendAuthEnabled() && !!navigator.locks
+  const [accounts,setAccounts] = useState([])
+  const [selected,select] = useState('')
+  const [pin,setPin] = useState('')
+  const [repeat,setRepeat] = useState('')
+  const [offline,setOffline] = useState(!navigator.onLine)
+  useEffect(() => {
+    if (!deskEnabled) return
+    getDB().then(desks).then(setAccounts).catch(()=>setAccounts([]))
+    const update = () => { setOffline(!navigator.onLine); setPin(''); setRepeat('') }
+    window.addEventListener('online',update)
+    window.addEventListener('offline',update)
+    return () => { window.removeEventListener('online',update); window.removeEventListener('offline',update) }
+  }, [deskEnabled])
+  const quick = deskEnabled && offline && locked() && accounts.length > 0
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -54,7 +72,8 @@ export default function Login() {
     setBusy(true)
     setError('')
     try {
-      const session = await login(em, password)
+      if (pin !== repeat || (pin && !/^\d{6}$/.test(pin))) throw Error('Enter the same six digits twice.')
+      const session = await login(em, password, pin, accounts.find(a=>a.key===selected)?.deviceId)
       if (session.mustChangePassword) {
         navigate('/change-password', { replace: true })
         return
@@ -141,7 +160,8 @@ export default function Login() {
           </span>
           <span className="name">Dibia</span>
         </div>
-        <h1>{demoMode ? 'Explore Dibia HMS' : 'Sign in'}</h1>
+        {location.search.includes('handover=1') && <p role="status">Staff handover. Sign in with your own account.</p>}
+      <h1>{demoMode ? 'Explore Dibia HMS' : 'Sign in'}</h1>
         {demoMode && <a href="/demo/care">Open My Care · personal demo</a>}
         <div className="sub">{demoMode ? 'Choose a sample role and explore the hospital workflows.' : hospital?.name ? hospital.name : 'Hospital management that keeps working offline.'}</div>
 
@@ -152,7 +172,7 @@ export default function Login() {
                 <p>Choose a role to open the matching workspace. Demo records stay in this browser and do not sync to a real hospital.</p>
               </div>
               <Field label="Demo role" htmlFor="demo-role">
-                <select id="demo-role" value={demoRoleId} onChange={(event) => setDemoRoleId(event.target.value)}>
+                <select style={{appearance:"auto",backgroundImage:"none"}} id="demo-role" value={demoRoleId} onChange={(event) => setDemoRoleId(event.target.value)}>
                   {DEMO_ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
                 </select>
               </Field>
@@ -162,13 +182,32 @@ export default function Login() {
               </div>
               <p className="demo-password-note">No password is needed for this browser-only guest preview.</p>
               <p className="demo-role-description">{DEMO_ROLES.find((role) => role.id === demoRoleId)?.note}</p>
-              <div className="demo-login-actions">
+              <div className="demo-login-actions">{window.location.hostname.endsWith(".pages.dev")&&<a href="/signs">Station signs and cards</a>}
                 <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId, DEMO_ROLES.find((role) => role.id === demoRoleId)?.route)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
                 <DemoGuide autoOpen={new URLSearchParams(location.search).get('guide') === '1'} />
                 {import.meta.env.VITE_HMS_DEMO_MODE === "true" && <Link to="/demo/rounds">Try delegated rounds</Link>}
               </div>
             </section>}
-            {!demoMode && <form onSubmit={(e) => { e.preventDefault(); submit() }}>
+            {deskEnabled && accounts.length>0 && <Field label="Returning staff" htmlFor="desk-account">
+              <select id="desk-account" value={selected} onChange={e=>{select(e.target.value);setPin('');setRepeat('')}}>
+                <option value="">{quick?'Choose your name':'Use current device pairing'}</option>
+                {accounts.map(a=><option key={a.key} value={a.key}>{a.name}</option>)}
+              </select>
+            </Field>}
+            {quick && <form onSubmit={async e=>{
+              e.preventDefault()
+              setBusy(true)
+              try { await offlineLogin(selected,pin) }
+              catch(err) { setError(err.message); setPin('') }
+              finally { setBusy(false) }
+            }}>
+              <Field error={error} label="Your six-digit offline PIN" htmlFor="offline-pin">
+                <Input id="offline-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={e=>setPin(e.target.value)}/>
+              </Field>
+              <Button type="submit" disabled={busy || !selected || pin.length!==6}>Continue offline</Button>
+              <p>Sign in again when the connection returns. Five failed attempts require online sign-in.</p>
+            </form>}
+            {!demoMode && !quick && <form onSubmit={(e) => { e.preventDefault(); submit() }}>
               <Field label="Phone number or email" htmlFor="email" error={error}>
                 <Input id="email" type="text" inputMode="email" autoComplete="username" placeholder="0803 000 0000 or you@hospital.ng" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
               </Field>
@@ -181,7 +220,13 @@ export default function Login() {
               <div style={{ textAlign: 'right', marginTop: -6, marginBottom: 12 }}>
                 <Button type="button" variant="quiet" size="sm" onClick={() => { setResetEmail(email.includes('@') ? email.trim() : ''); setResetError(''); setResetNotice(''); setForgot(true) }}>Forgot your password or PIN?</Button>
               </div>
-              <Button variant="primary" size="lg" type="submit" block disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</Button>
+              {deskEnabled && !offline && <details>
+                <summary>Set a Reception PIN for this shift</summary>
+                <p>On your approved device, enter six digits twice for up to eight hours of offline handovers. Leaving both blank clears your previous PIN on sign-in.</p>
+                <label>New PIN <Input type="password" autoComplete="new-password" inputMode="numeric" maxLength={6} value={pin} onChange={e=>setPin(e.target.value)}/></label>
+                <label>Repeat PIN <Input type="password" autoComplete="new-password" inputMode="numeric" maxLength={6} value={repeat} onChange={e=>setRepeat(e.target.value)}/></label>
+              </details>}
+              <Button variant="primary" size="lg" type="submit"  block disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</Button>
             </form>}
 
             {!demoMode && hospital && <div className="addr"><b>{hospital.name}</b>{hospital.address ? <><br />{hospital.address}</> : null}</div>}

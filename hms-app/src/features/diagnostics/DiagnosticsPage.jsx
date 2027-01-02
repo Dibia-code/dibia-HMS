@@ -1,3 +1,4 @@
+import {RequestsInbox} from '../doctor/TeamRequests'
 import {useIntakeDraft} from '@/components/shell/IntakeDrafts'
 import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
@@ -673,6 +674,7 @@ export default function DiagnosticsPage() {
   const { data: payments } = useLiveQuery(() => repo.list('payments'), [repo])
   const [selected, setSelected] = useState('')
   const [filter, setFilter] = useState('open')
+  const [department, setDepartment] = useState('')
   const [location, setLocation] = useState('')
   const [intake, setIntake] = useState(null) // null | 'patient' | { visit, source }
   const [notice, setNotice] = useState('')
@@ -684,11 +686,13 @@ export default function DiagnosticsPage() {
   const visitMap = new Map((visits || []).map((visit) => [visit.id, visit]))
   const patientMap = new Map((patients || []).map((p) => [p.id, p]))
   const active = FILTERS.find((f) => f.key === filter)
-  const visible = all.filter((order) => active.test(order) && (!location || order.location === location))
+  const scoped = all.filter(order => (!department || serviceForm(order.service) === department) &&
+    (!location || order.location === location))
+  const visible = scoped.filter(active.test)
     .sort((a, b) => Number(a.status === 'released') - Number(b.status === 'released') ||
       Number(b.urgency === 'urgent') - Number(a.urgency === 'urgent') || a.createdAt.localeCompare(b.createdAt))
   const order = all.find((item) => item.id === selected)
-  const count = (key) => all.filter(FILTERS.find((f) => f.key === key).test).length
+  const count = (key) => scoped.filter(FILTERS.find((f) => f.key === key).test).length
   const locations = [...new Set(all.map((item) => item.location))]
   // Walk-ins Reception sent straight to the lab that have no request yet.
   const fromReception = (visits || []).filter((v) => v.labOnly && v.sentFromReception && v.status !== 'closed' && !all.some((o) => o.visitId === v.id))
@@ -696,6 +700,7 @@ export default function DiagnosticsPage() {
 
   return <>
     {all.filter(o=>criticalStatus(o)?.acknowledged===false).map(o=><button type="button" key={o.id} onClick={()=>setSelected(o.id)}>{o.visitNo} · <CriticalAlert order={o}/></button>)}
+    <RequestsInbox blood/>
     <nav className="lab-lanes" aria-label="Jump to worklist">
       {FILTERS.filter(f=>['collect','processing','results','review','released'].includes(f.key)).map(f=>
         <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={()=>{
@@ -737,12 +742,17 @@ export default function DiagnosticsPage() {
             {f.label}<span>{count(f.key)}</span>
           </button>)}
         </div>
+        <Select aria-label="Laboratory department" value={department} onChange={event => setDepartment(event.target.value)}>
+          <option value="">All departments</option>
+          {Object.entries(FORM_LABELS).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+        </Select>
+        {(department || location) && <Button variant="quiet" onClick={() => {setLocation(''); setDepartment('')}}>Clear filters</Button>}
         {locations.length > 1 && <Select aria-label="Location" value={location} onChange={(event) => setLocation(event.target.value)}>
           <option value="">All locations</option>
           {locations.map((item) => <option key={item}>{item}</option>)}
         </Select>}
       </div>
-      {!visible.length ? <EmptyState icon="activity" title={filter === 'open' ? 'Nothing waiting in the lab' : 'No orders here'} /> :
+      {!visible.length ? <EmptyState icon="activity" title={department || location ? 'No requests match these filters' : filter === 'open' ? 'Nothing waiting in the lab' : 'No orders here'} /> :
         <ul className="lab-worklist">{visible.map((item) => {
           const visit = visitMap.get(item.visitId)
           const balance = visit ? settlement(visit, (payments || []).filter((entry) => entry.visitId === visit.id), config).balance : null

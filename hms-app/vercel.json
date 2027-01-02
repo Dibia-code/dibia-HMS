@@ -1,4 +1,5 @@
 {
+  "buildCommand": "npm ci --prefix ../phone-app --ignore-scripts --no-audit --no-fund && npm run build",
   "git": { "deploymentEnabled": { "patient/session-one": false, "dibia-pilot": false } },
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [

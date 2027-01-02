@@ -1,3 +1,9 @@
+import {RequestsInbox} from '../doctor/TeamRequests'
+import {taskAccess} from './taskAccess'
+import {useDuties} from '@/components/shell/useDuties'
+import {referralLink,directReferral} from '@/components/shell/duties'
+import {Link} from 'react-router-dom'
+import { ArchiveReader } from './ArchiveReader'
 import { Signature } from './Signature'
 import { usePageHeader } from '@/components/shell/usePageHeader'
 import { DocumentPrint } from './PrintLetter'
@@ -110,9 +116,17 @@ function Fields({ fields }) {
   ))
 }
 function Workspace({ id, user, remote }) {
+  const [copy, setCopy] = useState(null)
+  useEffect(() => {
+    if (!copy) return
+    const timer = setTimeout(() => setCopy(null), 900000)
+    const clear = () => setCopy(null)
+    window.addEventListener('pagehide', clear)
+    return () => {clearTimeout(timer); window.removeEventListener('pagehide', clear)}
+  }, [copy])
   const mod = catalog[id],
     roles = roleList(mod)
-  const [role, choose] = useState(roles[0]),
+  const [role, choose] = useState(()=>roles.find(r=>user.roles.includes(r))||roles[0]),
     [seat, switchSeat] = useState('A')
   const attendant = demo && user.roles?.includes('mortuary_attendant')
   const actor = attendant ? {roles:user.roles,id:user.userId,training:true} : demo
@@ -216,6 +230,7 @@ function Workspace({ id, user, remote }) {
           : 'Hospital-export.json'
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 15000)
+        if (!demo) setCopy({archive, owner:user.userId})
         delete value.archive
       }
       set(value)
@@ -294,8 +309,10 @@ function Workspace({ id, user, remote }) {
       )}
       {state?.enabled && state.canRead && (
         <>
+          {id === 39 && !demo && copy && copy.owner === user.userId &&
+            <ArchiveReader archive={copy.archive} hospital={user.hospitalId} close={()=>setCopy(null)} />}
           {demo && !attendant && (
-            <div className="seats">
+            <details><summary>Demo options · change sample staff</summary><div className="seats">
               <label>
                 Sample role
                 <select value={role} onChange={(e) => choose(e.target.value)}>
@@ -314,7 +331,7 @@ function Workspace({ id, user, remote }) {
                   <option>B</option>
                 </select>
               </label>
-            </div>
+            </div></details>
           )}
           <p>{mod.help}</p>
           {demo && id === 38 && <a href="/demo/rounds">Open practice</a>}
@@ -442,41 +459,65 @@ function Workspace({ id, user, remote }) {
     </>
   )
 }
+const groups = [
+  ['Patient care', [30,31,37,27,29,28]],
+  ['Staff and operations', [34,35,36,38]],
+  ['Claims and records', [32,33,39]],
+]
+const tasks = {
+  27:'Track blood units, issues and reactions',
+  28:'Record intake, storage and release',
+  29:'Prepare clinical letters and certificates',
+  30:'Track imaging requests and reports',
+  31:'Open intensive care and maternity charts',
+  32:'Prepare and review insurance claims',
+  33:'Prepare public health reports',
+  34:'Plan shifts and record attendance',
+  35:'Log equipment and supply activity',
+  36:'Report an incident or follow up a complaint',
+  37:'Complete a specialist assessment',
+  38:'Request help and track support tickets',
+  39:'Prepare an authorised facility archive',
+}
 export default function Departments({ mortuary = false }) {
   const { user } = useAuth(),
     { remote } = useSyncEngine()
   const [params, update] = useSearchParams()
-  const id = mortuary ? 28 : catalog[Number(params.get('desk'))]
-    ? Number(params.get('desk'))
-    : 27
-  usePageHeader({title: mortuary ? 'Mortuary' : 'Department workspaces',
-    subtitle: mortuary ? 'Reception · Storage · Post-mortem · Release' : catalog[id].name}, [id,mortuary])
-  const choose = (n) => update({ desk: String(n) })
+  const {secondary}=useDuties()
+  const selected = Number(params.get('desk'))
+  const id = mortuary ? 28 : taskAccess(selected,user) ? selected : null
+  const [search, setSearch] = useState('')
+  usePageHeader({
+    title: mortuary ? 'Mortuary' : id ? desks[id][0] : 'More tasks',
+    subtitle: mortuary ? 'Reception · Storage · Post-mortem · Release' :
+      id ? tasks[id] : 'Find a service, clinical form or administrative task.'
+  }, [id,mortuary])
+  const extra=secondary.filter(item=>item.to!=='mortuary')
+  if(referralLink(user)&&!directReferral(user))extra.push({to:'referrals',label:'Assigned referrals'})
+  const links=extra.filter(i=>i.label.toLowerCase().includes(search.trim().toLowerCase()))
+  const matches = groups.map(([title,ids])=>[title,ids.filter(n=>taskAccess(n,user) &&
+    [title,desks[n][0],catalog[n].name,tasks[n]].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  )]).filter(([,ids])=>ids.length)
   return (
     <div className="departments">
-      {!mortuary && <>
-      <nav className="desk-picker" aria-label="Departments">
-        {Object.entries(desks).map(([n, [name]]) => (
-          <button
-            key={n}
-            aria-pressed={Number(n) === id}
-            onClick={() => choose(n)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      <label>
-        Department
-        <select value={id} onChange={(e) => choose(Number(e.target.value))}>
-          {Object.entries(catalog).map(([key, m]) => (
-            <option value={key} key={key}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!id && <>
+        <label>Find a task
+          <input type="search" value={search} onChange={e=>setSearch(e.target.value)}
+            placeholder="Search your tasks" />
+        </label>
+         {links.length>0&&<section><h2>Other actions</h2><div className="task-list">{links.map(i=>
+          <Link className="btn btn-quiet" key={i.to} to={`/${user.hospitalSlug}/${i.to}`}>{i.label}</Link>)}</div></section>}
+        {!matches.length && !links.length && <p>No matching task. <button onClick={()=>setSearch('')}>Show all</button></p>}
+        {matches.map(([title,ids])=><section key={title}>
+          <h2>{title}</h2>
+          <div className="task-list">{ids.map(n=>
+            <button key={n} onClick={()=>update({desk:String(n)})}>
+              <strong>{desks[n][0]}</strong><span>{tasks[n]}</span>
+            </button>)}</div>
+        </section>)}
       </>}
+      {id && !mortuary && <button type="button" onClick={()=>update({})}>← All tasks</button>}
+      {id===27 && demo && <RequestsInbox blood/>}
       {catalog[id] && user && (
         <Workspace
           key={[id, user.userId, user.branchId].join(':')}

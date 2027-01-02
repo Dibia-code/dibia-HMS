@@ -46,3 +46,20 @@ export async function readExportFile(bucket, name) {
   if (error || !data) throw Error('Archive attachment unavailable')
   return Buffer.from(await data.arrayBuffer())
 }
+
+// The digest makes interrupted retries idempotent for the same patient.
+// Original filenames can contain patient names and must never enter storage paths.
+export async function storeLegacyScan(hospital,patient,bytes,type,storage=storageClient().storage) {
+  const kinds = {'image/jpeg':['jpg',[255,216,255]],'image/png':['png',[137,80,78,71,13,10,26,10]],'application/pdf':['pdf',[37,80,68,70,45]]}
+  if (![hospital,patient].every(id=>/^[A-Za-z0-9_-]{1,100}$/.test(id)) ||
+      !Object.hasOwn(kinds,type) || !Buffer.isBuffer(bytes) || bytes.length>10485760 ||
+      !kinds[type][1].every((byte,i)=>bytes[i]===byte)) throw Error('Invalid scan')
+  const bucket='patient-files'
+  const info=await storage.getBucket(bucket)
+  if(info.error || info.data?.public!==false) throw Error('Private storage required')
+  const file=crypto.createHash('sha256').update(bytes).digest('hex')+'.'+kinds[type][0]
+  const path=[hospital,patient,'scan',file].join('/')
+  const result=await storage.from(bucket).upload(path,bytes,{contentType:type,cacheControl:'0',upsert:false})
+  if(result.error && result.error.error!=='Duplicate' && result.error.code!=='Duplicate') throw Error('Upload unavailable')
+  return {file,duplicate:!!result.error}
+}

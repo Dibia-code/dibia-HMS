@@ -1,3 +1,7 @@
+import {RequestsInbox} from './TeamRequests'
+import {Beds} from '../stations/Beds'
+import {useLocation} from 'react-router-dom'
+import {useEffect} from 'react'
 import WorklistFinder from '@/components/WorklistFinder'
 import { DiagnosticOrderForm, ReleasedDiagnostic } from '@/features/diagnostics/DiagnosticsPage'
 import { useMemo, useState } from 'react'
@@ -73,6 +77,10 @@ export default function DoctorPage({ ward = false }) {
         : Boolean(b.route?.emergency) - Boolean(a.route?.emergency) || Boolean(b.clinical?.triage) - Boolean(a.clinical?.triage) ||
           new Date(a.openedAt) - new Date(b.openedAt))
     : queue.filter((visit) => (visit.type === 'inpatient') === showWard)
+  const location=useLocation()
+  useEffect(()=>{
+    if(location.state?.resume) setSelected(location.state.resume)
+  },[location.key,location.state])
   const activeVisit = demoVisits.find((visit) => visit.id === selected)
   const activePatient = activeVisit && patientById.get(activeVisit.patientId)
   const doctorIds = new Set((staffRoles || []).filter((link) => link.role === ROLE.DOCTOR).map((link) => link.staffId))
@@ -92,18 +100,20 @@ export default function DoctorPage({ ward = false }) {
     <DoctorWardChart key={wardVisit} visitId={wardVisit} />
   </>
 
-  if (activeVisit && activePatient) return <ClinicalVisit key={activeVisit.id} visit={activeVisit} patient={activePatient}
+  if (activeVisit && activePatient) return <ClinicalVisit key={activeVisit.id} visit={activeVisit} bedRows={showWard && user.hospitalId==='hosp_demo'?demoVisits:null} onBed={setSelected} patient={activePatient}
     history={(visits || []).filter((visit) => visit.patientId === activePatient.id && visit.id !== activeVisit.id)}
     prescriptions={(prescriptions || []).filter((rx) => rx.patientId === activePatient.id)}
     onBack={() => setSelected(null)} />
 
   return (
     <>
+      <RequestsInbox/>
       <div className="grid mt-3">
         <Card>
           <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>
             <Link className="btn btn-quiet btn-sm" to={`/${user.hospitalSlug}/queue${showWard ? "?view=admissions" : ""}`}>Open queue</Link>
           </CardHead>
+           {showWard && user.hospitalId==='hosp_demo' && <Beds rows={demoVisits} open={v=>setSelected(v.id)}/>}
           {clinicalWorkspace && !showWard && worklist.length > 0 && (
             <p className="cell-sub mb-2">Select a patient to start or resume a consultation.</p>
           )}

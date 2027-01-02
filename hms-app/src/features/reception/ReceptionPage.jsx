@@ -188,7 +188,6 @@ export default function ReceptionPage() {
 
   const [query, setQuery] = useState('')
   const [selectedPatient, setSelectedPatient] = useState(null)
-  const [arrival,setArrival]=useState(null)
   const [when,setWhen]=useState('')
   const {data:bookings}=useLiveQuery(()=>repo.list('appointments'),[repo])
   const [identityConfirmed, setIdentityConfirmed] = useState(false)
@@ -196,16 +195,21 @@ export default function ReceptionPage() {
   const existing = selectedPatient
 
   function setExisting(patient) {
-    setArrival(null)
+    if(existing?.id!==patient?.id){
+      setRoute({departmentId:'',unitId:'',doctorId:''})
+      setHmo({on:false,scheme:'',memberId:''})
+      setWhen('')
+    }
     setSelectedPatient(patient)
     setIdentityConfirmed(false)
   }
   const [registering, setRegistering] = useState(false)
   const [step, setStep] = useState(1)
-  const [form, setForm, draftPrompt, clearDraft] = useIntakeDraft('reception', EMPTY)
+  const [form, setForm, draftPrompt, clearDraft, hasDraft] = useIntakeDraft('reception', EMPTY, startNew)
   const [errors, setErrors] = useState({})
   const [dupDismissed, setDupDismissed] = useState(false)
-  const [route, setRoute] = useState({ departmentId: '', unitId: '', doctorId: '' })
+  const [currentRoute, setRoute] = useState({ departmentId: '', unitId: '', doctorId: '' })
+  const route=currentRoute
   const [hmo, setHmo] = useState({ on: false, scheme: '', memberId: '' })
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(null)
@@ -260,6 +264,8 @@ export default function ReceptionPage() {
   }
 
   function startNew() {
+    setRoute({departmentId:'',unitId:'',doctorId:''})
+    setHmo({on:false,scheme:'',memberId:''})
     setExisting(null)
     setRegistering(true)
     setStep(1)
@@ -346,11 +352,13 @@ export default function ReceptionPage() {
       checkBooking(old,row,clinic.booking||{},bookings||[])
       if(old)await repo.update('appointments',old.id,row)
       else await repo.create('appointments',row)
-      setArrival(null)
       toast.success('Saved locally. Check sync before confirming.')
     }catch(e){toast.error(e.message)}finally{setBusy(false)}
   }
-  async function openVisit() {
+  async function openVisit(booking=null) {
+    const arrival=booking?.patientId ? booking : null
+    const route=arrival ? {departmentId:arrival.departmentId,doctorId:arrival.clinicianId,unitId:'',pregnant:currentRoute.pregnant} : currentRoute
+    if(arrival && (arrival.patientId!==existing?.id || arrival.status!=='scheduled'))return
     if (busy || (existing && !identityConfirmed)) return
     if (!existing) {
       for (const section of [1, 2]) {
@@ -462,12 +470,11 @@ export default function ReceptionPage() {
 
   return (
     <>
-      <Card className="mb-3">
-        <CardHead title="Emergency arrival">
-          <Button variant="primary" icon="activity" onClick={() => setEmergency(true)}>Record emergency arrival</Button>
-        </CardHead>
-        <p className="text-muted">Notify the clinical team immediately. You can open an emergency visit without biodata, payment or insurance details.</p>
-      </Card>
+      <div className="row wrap mb-3">
+          <Button variant="primary" icon="activity" onClick={()=>setEmergency(true)}>Emergency arrival</Button>
+          <Button variant="ghost" icon="queue" onClick={()=>navigate(`/${user.hospitalSlug}/queue`)}>View queue</Button>
+          <small>Notify the clinical team immediately. No payment or ID required for emergency intake.</small>
+      </div>
         {import.meta.env.VITE_HMS_DEMO_MODE === 'true' && !existing && <TrainingDesk user={user} onSelect={()=>setQuery('DBA-7K2M-Q9XA')}/>}
       {walkIn && <WalkInModal config={config} onClose={() => setWalkIn(false)} onDone={() => { setWalkIn(false); setQuery('') }} />}
       {emergency && (
@@ -481,7 +488,7 @@ export default function ReceptionPage() {
         </Modal>
       )}
       <Card className="mb-3">
-        <LegacyImport patients={patients}/>
+        <details><summary>Older records and imports</summary><LegacyImport patients={patients}/></details>
         {pendingContacts.length > 0 && <details className="follow-up">
           <summary>Contact follow-up · {pendingContacts.length}</summary>
           <p>Confirm identity before adding a phone number.</p>
@@ -530,6 +537,7 @@ export default function ReceptionPage() {
           </div>
         )}
 
+        {!registering && !existing && hasDraft && draftPrompt}
         {!registering && !existing && (
           <div className="mt-2">
             <div className="row" style={{ gap: 8 }}>
@@ -566,20 +574,21 @@ export default function ReceptionPage() {
           {identityConfirmed && existing && !existing.identityPending && import.meta.env.VITE_CARE_ENABLED === "true" && import.meta.env.VITE_HMS_DEMO_MODE !== "true" && <ReceptionLink key={existing.id} patientId={existing.id}/>}
           {identityConfirmed && <Card>
             <CardHead title="Appointments · Lagos time"/>
+            <details><summary>Book or reschedule</summary>
             <p>Use the clinic and doctor selected above. Choose a new time to book or move.</p>
             <input aria-label="Appointment time" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/>
-            <Button disabled={busy||!when||!route.doctorId} onClick={()=>book(null)}>Book</Button>
+            <Button disabled={busy||!when||!route.doctorId} onClick={()=>book(null)}>Book</Button></details>
             {(bookings||[]).filter(b=>b.patientId===existing.id && b.status==='scheduled').map(b=><div key={b.id}>
               <p>{config.departments.find(d=>d.id===b.departmentId)?.name} · {doctors.find(d=>d.id===b.clinicianId)?.name}</p>
               <p>SMS preview · {reminder(b)}</p>
               <Button disabled={busy||!when||!route.doctorId} onClick={()=>book(b)}>Move</Button>
               <Button disabled={busy} onClick={()=>book(b,'cancelled')}>Cancel booking</Button>
               <Button disabled={busy||Date.parse(b.scheduledAt)>Date.now()} onClick={()=>book(b,'missed')}>Missed</Button>
-              <Button disabled={busy} onClick={()=>{setArrival(b);setRoute({departmentId:b.departmentId,doctorId:b.clinicianId,unitId:''})}}>Select arrival</Button>
+              <Button disabled={busy} onClick={()=>openVisit(b)}>Confirm arrival & open visit</Button>
             </div>)}
-            {arrival && <p>Confirm below to join the queue · {reminder(arrival)}</p>}
+
           </Card>}
-          <Button variant="primary" size="lg" className={busy ? 'loading' : undefined} disabled={busy || !identityConfirmed} onClick={openVisit}>
+          <Button variant="primary" size="lg" className={busy ? 'loading' : undefined} disabled={busy || !identityConfirmed} onClick={()=>openVisit()}>
             {busy ? '' : 'Confirm and open visit'}
           </Button>
         </>
@@ -733,7 +742,7 @@ export default function ReceptionPage() {
             {step < 3 ? (
               <Button variant="primary" iconRight="arrowRight" onClick={next}>Next</Button>
             ) : (
-              <Button variant="primary" className={busy ? 'loading' : undefined} disabled={busy} onClick={openVisit}>
+              <Button variant="primary" className={busy ? 'loading' : undefined} disabled={busy} onClick={()=>openVisit()}>
                 {busy ? '' : 'Confirm and open visit'}
               </Button>
             )}

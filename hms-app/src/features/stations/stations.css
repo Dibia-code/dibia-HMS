@@ -1,0 +1,36 @@
+.station-sheet{width:min(92vw,400px);max-height:92dvh;overflow:auto;border:0;border-radius:18px;padding:22px;color:#102847;background:white}
+.station-sheet::backdrop{background:#081c39a8}
+.station-sheet :is(input,select){display:block;width:100%;padding:10px;border:1px solid #889bad;border-radius:8px;margin:6px 0 12px}
+.station-sheet button,.station-action,.station-card button,.station-card a{display:inline-flex;align-items:center;border:0;background:#e5f1fa;color:#123557;border-radius:9px;padding:9px 12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.station-card{padding:14px;background:white;color:#163454;border:1px solid #cee0ed;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px}
+.station-card p{flex-basis:100%;margin:0}
+.station-tools{display:flex;gap:6px;align-items:center}
+@media print{body:has(.station-sheet[open])>*:not(.station-sheet){display:none!important}.station-sheet[open]{position:static;max-height:none}.station-sheet :is(button,input,select,label,a){display:none}}
+.preview-toolbar,.preview-controls,.preview-toolbar .station-tools{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:8px}
+.preview-toolbar{padding:7px clamp(12px,3vw,40px);background:#f2f6fb;border-bottom:1px solid #dce5ed}
+.preview-toolbar .station-tools{order:-1}
+.preview-toolbar .station-card{order:2}
+.preview-controls{margin-left:auto;color:#123557}
+.preview-controls .demo-role-switcher,.preview-controls .demo-role-switcher select,.preview-controls .btn{color:#123557;background:white;border-color:#c5d5e1}
+.preview-toolbar button,.preview-toolbar select,.preview-toolbar a{min-height:40px}
+@media(max-width:650px){
+  .preview-controls{margin:0;width:100%;flex-wrap:nowrap}
+  .preview-controls .demo-role-switcher{flex:1;min-width:0}
+  .preview-controls .demo-role-switcher select{min-width:0;max-width:100%;flex:1}
+  .preview-toolbar .station-tools{gap:5px}
+  .preview-toolbar .station-action{font-size:13px;padding:7px 10px}
+  .app-shell .module-bar .mb-module,.app-shell .module-bar .mb-who{display:none}
+  .app-shell .module-bar{padding-inline:10px}
+}
+.station-sign{display:block;max-height:48dvh;object-fit:contain}
+@media print{
+  body:has(.station-sheet[open] .station-sign) .station-sheet[open]{width:100%;max-width:none;height:auto;overflow:visible;padding:0;margin:0;border:none;box-shadow:none}
+  .station-sheet[open]:has(.station-sign)>:not(.station-sign){display:none!important}
+  .station-sheet[open] .station-sign{width:100%;height:96vh;max-height:96vh;object-fit:contain;break-inside:avoid}
+  .station-sheet[open]::backdrop{background:none}
+}
+.preview-controls .demo-role-switcher{position:relative;display:inline-flex;align-items:center;gap:6px}
+.preview-controls .demo-role-switcher select{appearance:none;background-image:none;cursor:pointer;padding-right:32px}
+.demo-arrow{position:absolute;right:10px;font-size:18px;pointer-events:none}
+.preview-controls .demo-role-switcher span{display:inline;font-size:13px}
+@media(max-width:550px){.preview-controls .demo-role-switcher select{max-width:136px}}

@@ -1,3 +1,4 @@
+import { reviewSheet } from './sheet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthContext'
@@ -54,36 +55,13 @@ const MOVE_LABEL = {
 }
 
 const emptyDraft = () => ({
-  name: '', genericName: '', category: '', taxClass: '', unit: 'tablet', packSize: '10', cartonSize: '10', barcode: '',
+  name: '', genericName: '', category: '', taxClass: '', unit: 'tablet', packSize: '1', cartonSize: '1', barcode: '',
   strengthValue: '', strengthUnit: 'mg', dosageForm: 'solid', rx: false, controlled: false, image: '', imageBlob: null, price: '', batchNo: '', mfgDate: '', expiry: '', quantity: '', cost: '', supplier: '',
 })
 
 const emptyBatch = () => ({ batchNo: '', mfgDate: '', expiry: '', quantity: '', unit: 'unit', cost: '', price: '', supplier: '' })
 
-function parseCsv(text) {
-  const rows = []
-  let row = []
-  let cell = ''
-  let quoted = false
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index]
-    if (quoted && char === '"' && text[index + 1] === '"') { cell += '"'; index += 1 }
-    else if (char === '"') quoted = !quoted
-    else if (char === ',' && !quoted) { row.push(cell.trim()); cell = '' }
-    else if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && text[index + 1] === '\n') index += 1
-      row.push(cell.trim())
-      if (row.some(Boolean)) rows.push(row)
-      row = []
-      cell = ''
-    } else cell += char
-  }
-  row.push(cell.trim())
-  if (row.some(Boolean)) rows.push(row)
-  if (rows.length < 2) return []
-  const headers = rows.shift().map((value) => value.replace(/^\uFEFF/, '').toLowerCase().replace(/[^a-z]/g, ''))
-  return rows.map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] || ''])))
-}
+
 
 function ExpiryChip({ expiry, windows }) {
   if (!expiry) return <span className="text-muted">No expiry</span>
@@ -112,7 +90,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
   const actor = { id: user.userId, name: user.name }
   const isDefault = product.thresholdOverride == null
 
-  const receiveDraftKey = `inventory.receiveDraft.${user.hospitalId}.${product.id}`
+  const receiveDraftKey = `inventory.receiveDraft.${user.hospitalId}.${repo.branchId}.${user.userId}.${product.id}`
 
   useEffect(() => {
     let active = true
@@ -172,7 +150,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
       }
       await repo.update('products', product.id, {
         name: edit.name.trim(), genericName: edit.genericName.trim().toLowerCase(), category: edit.category.trim(),
-        strength: [edit.strengthValue.trim(), edit.strengthUnit.trim()].filter(Boolean).join(' '), unit: edit.unit.trim() || 'unit',
+        strength: edit.dosageForm === 'supply' || !edit.strengthValue.trim() ? '' : [edit.strengthValue.trim(), edit.strengthUnit.trim()].filter(Boolean).join(' '), unit: edit.unit.trim() || 'unit',
         dosageForm: edit.dosageForm, price: Number(edit.price), costPrice: Number(edit.cost || 0),
         rx: edit.rx, controlled: edit.controlled, image: imageUrl, taxClass: edit.taxClass,
       })
@@ -234,7 +212,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
         <Pill tone={meta.tone}>{meta.label}</Pill>
         {product.controlled && <Pill tone="pending">Controlled drug</Pill>}
         {product.rx && <Pill tone="info" dot={false}>Prescription</Pill>}
-        <span className="text-muted">{[product.genericName || 'No generic name', product.strength, product.dosageForm === 'liquid' ? 'Liquid / fluid' : product.dosageForm === 'solid' ? 'Solid' : '', product.category].filter(Boolean).join(' · ')}</span>
+        <span className="text-muted">{[product.genericName || 'No generic name', product.strength, product.dosageForm === 'liquid' ? 'Liquid / fluid' : product.dosageForm === 'solid' ? 'Solid' : product.dosageForm === 'supply' ? 'Supply' : '', product.category].filter(Boolean).join(' · ')}</span>
       </div>
       {canManage && <div className="row wrap mb-2"><Button size="sm" variant="ghost" onClick={openEdit}>Edit drug details and image</Button>{product.image && <img className="img-thumb-lg" src={product.image} alt={`${product.name} product`} />}</div>}
       <div className="stat-row cols-3 mb-2">
@@ -357,7 +335,7 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
             <Field label="Strength amount" htmlFor="edit-drug-strength"><Input id="edit-drug-strength" type="number" min="0" step="any" value={edit.strengthValue} onChange={(event) => setEdit({ ...edit, strengthValue: event.target.value })} /></Field>
             <Field label="Strength unit" htmlFor="edit-drug-strength-unit"><Input id="edit-drug-strength-unit" list="edit-strength-units" value={edit.strengthUnit} onChange={(event) => setEdit({ ...edit, strengthUnit: event.target.value })} /><datalist id="edit-strength-units">{['mg', 'mcg', 'g', 'mL', 'mg/5 mL', 'mg/mL', 'IU', '%'].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
             <Field label="Dispensing unit" htmlFor="edit-drug-unit"><Input id="edit-drug-unit" list="edit-dispensing-units" value={edit.unit} onChange={(event) => setEdit({ ...edit, unit: event.target.value })} /><datalist id="edit-dispensing-units">{['tablet', 'capsule', 'bottle', 'vial', 'ampoule', 'sachet', 'tube', 'strip', 'inhaler', 'pack'].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
-            <Field label="Drug form" htmlFor="edit-drug-form"><Select id="edit-drug-form" value={edit.dosageForm} onChange={(event) => setEdit({ ...edit, dosageForm: event.target.value })}><option value="solid">Solid</option><option value="liquid">Liquid / fluid</option></Select></Field>
+            <Field label="Item type" htmlFor="edit-drug-form"><Select id="edit-drug-form" value={edit.dosageForm} onChange={(event) => setEdit({ ...edit, dosageForm: event.target.value })}><option value="solid">Solid</option><option value="liquid">Liquid / fluid</option><option value="supply">Supply (e.g. syringe)</option></Select></Field>
             <Field label="Cost price per unit (naira)" htmlFor="edit-drug-cost"><Input id="edit-drug-cost" type="number" min="0" value={edit.cost} onChange={(event) => setEdit({ ...edit, cost: event.target.value })} /></Field>
             <Field label="Selling price per unit (naira)" htmlFor="edit-drug-price"><Input id="edit-drug-price" type="number" min="0" value={edit.price} onChange={(event) => setEdit({ ...edit, price: event.target.value, error: '' })} /></Field>
             <Field label="Product image" span2>
@@ -386,6 +364,12 @@ function DrugDetail({ product, summary, movements, suppliers, canManage, config,
 }
 
 export default function InventoryPage() {
+  const {user}=useAuth()
+  const repo=useRepo()
+  return <BranchInventory key={JSON.stringify([user.hospitalId,repo.branchId,user.userId,user.roles,user.permDenies])} />
+}
+
+function BranchInventory() {
   const { user, can } = useAuth()
   const canManage = can(PERM.INVENTORY_MANAGE)
   const repo = useRepo()
@@ -407,8 +391,11 @@ export default function InventoryPage() {
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const fileRef = useRef(null)
+  const [sheet, setSheet] = useState(null)
+  const [progress, setProgress] = useState(null)
+  const importLock = useRef(false)
   const importRef = useRef(null)
-  const draftKey = `inventory.productDraft.${user.hospitalId}.${user.branchId || 'all'}`
+  const draftKey = `inventory.productDraft.${user.hospitalId}.${repo.branchId}.${user.userId}`
 
   useEffect(() => {
     let active = true
@@ -429,10 +416,8 @@ export default function InventoryPage() {
 
   useEffect(() => {
     if (!draft) return undefined
-    const timer = window.setTimeout(() => {
-      getDB().then((db) => db.put('meta', { key: draftKey, value: draft })).catch(() => toast.error('The unfinished product form could not be saved on this device'))
-    }, 150)
-    return () => window.clearTimeout(timer)
+    getDB().then((db) => db.put('meta', { key: draftKey, value: draft })).catch(() => toast.error('The unfinished product form could not be saved on this device'))
+
   }, [draft, draftKey, toast])
 
   const { data: products } = useLiveQuery(() => repo.list('products'), [repo])
@@ -444,12 +429,12 @@ export default function InventoryPage() {
     {
       title: 'Inventory',
       subtitle: 'Stock, batches and expiry',
-      actions: canManage && !draft && (
+      actions: canManage && !draft && !sheet && (
         <div className="row wrap">
           <Button variant="ghost" icon="plus" onClick={() => { setReceiveProductId(''); setReceiveChooserOpen(true) }}>Receive stock</Button>
-          <Button variant="ghost" onClick={() => importRef.current?.click()}>Import spreadsheet</Button>
+          <Button variant="ghost" onClick={() => importRef.current?.click()}>Import CSV</Button>
           <Button variant="quiet" onClick={() => {
-            const file = new Blob(['name,category,strength,strengthUnit,form,unit,quantity,costPrice,sellingPrice,supplier,batchNumber,expiryDate\n'], { type: 'text/csv' })
+            const file = new Blob(['name,genericName,category,strength,strengthUnit,form,unit,quantity,costPrice,sellingPrice,supplier,batchNumber,expiryDate,rx,controlled\n'], { type: 'text/csv' })
             const url = URL.createObjectURL(file)
             const link = document.createElement('a')
             link.href = url
@@ -457,42 +442,20 @@ export default function InventoryPage() {
             link.click()
             URL.revokeObjectURL(url)
           }}>Download sheet template</Button>
-          <Button variant="primary" icon="plus" onClick={() => { setErrors({}); setDraft(emptyDraft()) }}>Add product</Button>
+          <Button variant="primary" icon="plus" onClick={() => { setErrors({}); setDraft(emptyDraft()) }}>Add item</Button>
           <input ref={importRef} type="file" accept=".csv,text/csv" hidden onChange={async (event) => {
             const file = event.target.files?.[0]
             event.target.value = ''
             if (!file) return
             try {
-              const records = parseCsv(await file.text())
-              if (!records.length) throw new Error('The spreadsheet has no product rows')
-              if (records.length > 500) throw new Error('Import up to 500 products at a time')
-              let imported = 0
-              const failed = []
-              for (const [index, item] of records.entries()) {
-                const name = item.name?.trim()
-                const price = Number(item.sellingprice)
-                const quantity = Number(item.quantity || 0)
-                if (!name || !Number.isFinite(price) || price < 0 || !Number.isFinite(quantity) || quantity < 0) {
-                  failed.push(index + 2)
-                  continue
-                }
-                try {
-                  const strength = [item.strength?.trim(), item.strengthunit?.trim()].filter(Boolean).join(' ')
-                  await repo.createProduct({
-                    product: { name, genericName: item.genericname?.trim().toLowerCase() || '', category: item.category?.trim() || '', strength, dosageForm: item.form?.toLowerCase() === 'liquid' ? 'liquid' : 'solid', unit: item.unit?.trim() || 'unit', packSize: 1, cartonSize: 1, barcode: '', rx: false, controlled: false, image: null, price, costPrice: Number(item.costprice || 0) || 0 },
-                    batch: { batchNo: item.batchnumber?.trim() || '', mfgDate: '', expiry: item.expirydate || null, received: quantity, cost: Number(item.costprice || 0) || 0, price, supplier: item.supplier?.trim() || '' },
-                    actor: { id: user.userId, name: user.name },
-                  })
-                  imported += 1
-                } catch { failed.push(index + 2) }
-              }
-              toast.info(`${imported} products saved on this device${failed.length ? `; check spreadsheet rows ${failed.join(', ')}` : ''}. They will sync when connected.`)
+              const rows = reviewSheet(await file.text(), await repo.list('products'))
+              setSheet(rows)
             } catch (error) { toast.error(error.message || 'Could not import that spreadsheet') }
           }} />
         </div>
       ),
     },
-    [canManage, !!draft, repo, toast, user.userId, user.name],
+    [canManage, !!draft, !!sheet, repo, toast, user.userId, user.name],
   )
 
   const items = useMemo(
@@ -554,7 +517,9 @@ export default function InventoryPage() {
     if (saving) return
     const e = {}
     if (!draft.name.trim()) e.name = 'Required'
-    if (draft.price === '' || Number.isNaN(Number(draft.price))) e.price = 'Enter a price'
+    if (!draft.price.trim() || !Number.isFinite(Number(draft.price)) || Number(draft.price)<0) e.price = 'Enter a price of zero or more'
+    if ([draft.cost,draft.quantity].some(v => !Number.isFinite(Number(v)) || Number(v)<0)) return toast.error('Quantity and cost must be zero or more')
+    if (![draft.packSize,draft.cartonSize].every(v => Number.isInteger(Number(v)) && Number(v)>0)) return toast.error('Use whole numbers of at least 1 for packs and cartons')
     if (draft.mfgDate && draft.expiry && draft.expiry <= draft.mfgDate) e.expiry = 'Expiry date must be after the manufacturing date'
     setErrors(e)
     if (Object.keys(e).length) return
@@ -577,7 +542,7 @@ export default function InventoryPage() {
       const product = {
         id: productId,
         name: draft.name.trim(), genericName: draft.genericName.trim().toLowerCase(), category: draft.category.trim(),
-        strength: [draft.strengthValue.trim(), draft.strengthUnit].filter(Boolean).join(' '), dosageForm: draft.dosageForm,
+        strength: draft.dosageForm === 'supply' || !draft.strengthValue.trim() ? '' : [draft.strengthValue.trim(), draft.strengthUnit].filter(Boolean).join(' '), dosageForm: draft.dosageForm,
         unit: draft.unit || 'unit', packSize: Number(draft.packSize) || 1, cartonSize: Number(draft.cartonSize) || 1,
         barcode: draft.barcode.trim(), rx: !!draft.rx, controlled: !!draft.controlled, image: imageUrl,
         price: Number(draft.price), costPrice: Number(draft.cost || 0),
@@ -602,6 +567,38 @@ export default function InventoryPage() {
     }
   }
 
+  async function importItems() {
+    if (importLock.current || !canManage || sheet.some(r => r.errors.length)) return
+    importLock.current = true
+    let count = 0
+    setProgress(0)
+    try {
+      for (const {item, strength} of sheet) {
+        const price = Number(item.sellingprice)
+        const cost = Number(item.costprice || 0)
+        const controlled = item.controlled?.toLowerCase() === 'yes'
+        await repo.createProduct({
+          product: {name:item.name, genericName:item.genericname?.toLowerCase() || '', category:item.category || '',
+            strength, dosageForm:item.form?.toLowerCase() || 'solid', unit:item.unit || 'unit', packSize:1,
+            cartonSize:1, barcode:'', rx:controlled || item.rx?.toLowerCase() === 'yes', controlled, image:null,
+            price, costPrice:cost, taxClass:defaultProductTaxClass({category:item.category || ''})},
+          batch: {batchNo:item.batchnumber || '', mfgDate:'', expiry:item.expirydate || null,
+            received:Number(item.quantity || 0), cost, price, supplier:item.supplier || ''},
+          actor:{id:user.userId,name:user.name}
+        })
+        setProgress(++count)
+      }
+      toast.success(`${count} items saved on this device.`)
+      setSheet(null)
+    } catch (error) {
+      setSheet(sheet.slice(count))
+      toast.error(`${count} saved. Stopped at row ${sheet[count].row}. ${error.message || 'Check this row.'}`)
+    } finally {
+      importLock.current = false
+      setProgress(null)
+    }
+  }
+
   function closeProductForm() {
     if (saving) return
     getDB().then((db) => db.delete('meta', draftKey)).catch(() => {})
@@ -613,6 +610,17 @@ export default function InventoryPage() {
 
   return (
     <>
+      {sheet && canManage && <Modal xl title="Review stock before adding it" onClose={() => { if (!importLock.current) setSheet(null) }}
+        actions={<><Button disabled={progress !== null} onClick={() => setSheet(null)}>Cancel</Button>
+          <Button variant="primary" disabled={progress !== null || sheet.some(r => r.errors.length)} onClick={importItems}>
+            {progress === null ? `Add ${sheet.length} items` : `Saving ${progress} of ${sheet.length}`}</Button></>}>
+        <p role="status">{sheet.some(r => r.errors.length) ? 'Fix the rows marked below in your file, then cancel and choose it again.' : 'Check the quantities, selling prices and prescription flags before saving.'}</p>
+        <p>Blank quantity and cost mean zero. Blank rx and controlled fields mean no. Use yes for restricted medicines.</p>
+        <ol>{sheet.map(({item,row,strength,errors}) => <li key={row}>
+          <strong>Row {row} · {item.name} {strength}</strong> — {item.quantity || 0} {item.unit || 'units'} · ₦{item.sellingprice} each · {item.form || 'solid'} · Rx {item.controlled?.toLowerCase()==='yes'?'yes':item.rx || 'no'} · Controlled {item.controlled || 'no'}
+          {errors.length > 0 && <p><strong>Fix this row</strong> — {errors.join(' · ')}</p>}</li>)}</ol>
+      </Modal>}
+      {canManage && !draft && !sheet && <p>Adding several items? Download the template, fill it in and save as CSV. Choose Import CSV to review up to 500 new items. For existing items, use Receive stock.</p>}
       <div className="inv-toolbar">
         <div className="filter-chips">
           {TABS.map((t) => (
@@ -637,11 +645,15 @@ export default function InventoryPage() {
         <div className="mb-3">
           <FormPanel title="New product" submitLabel={saving ? 'Saving product…' : 'Save product'} submitDisabled={saving} onClose={closeProductForm} onSubmit={save}>
             <FormGrid>
-              <Field label="Product name" htmlFor="p-name" error={errors.name} required><Input id="p-name" value={draft.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Amoxicillin 500mg" /></Field>
+              <Field label="Item name" htmlFor="p-name" error={errors.name} required><Input id="p-name" value={draft.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Amoxicillin or 5 mL syringe" /></Field>
               <Field label="Generic name" htmlFor="p-gen" hint="Used for substitutions and interaction checks"><Input id="p-gen" value={draft.genericName} onChange={(e) => set('genericName', e.target.value)} placeholder="e.g. amoxicillin" /></Field>
-              <Field label="Strength amount" htmlFor="p-strength" hint="The amount of medicine in each dose"><Input id="p-strength" type="number" min="0" step="any" value={draft.strengthValue} onChange={(e) => set('strengthValue', e.target.value)} placeholder="500" /></Field>
+              <Field label="Strength amount" htmlFor="p-strength" hint="Skip for supplies"><Input id="p-strength" type="number" min="0" step="any" value={draft.strengthValue} onChange={(e) => set('strengthValue', e.target.value)} placeholder="500" /></Field>
               <Field label="Strength unit" htmlFor="p-strength-unit"><Input id="p-strength-unit" list="strength-units" value={draft.strengthUnit} onChange={(e) => set('strengthUnit', e.target.value)} placeholder="mg, mL" /><datalist id="strength-units">{['mg', 'mcg', 'g', 'mL', 'mg/5 mL', 'mg/mL', 'IU', '%'].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>
-              <Field label="Drug form" htmlFor="p-form"><Select id="p-form" value={draft.dosageForm} onChange={(e) => set('dosageForm', e.target.value)}><option value="solid">Solid</option><option value="liquid">Liquid / fluid</option></Select></Field>
+              <Field label="Item type" htmlFor="p-form"><Select id="p-form" value={draft.dosageForm} onChange={(e) => {
+                const dosageForm = e.target.value
+                setDraft(d => ({...d, dosageForm, unit: ['tablet','bottle','piece'].includes(d.unit)
+                  ? ({solid:'tablet',liquid:'bottle',supply:'piece'})[dosageForm] : d.unit}))
+              }}><option value="solid">Solid</option><option value="liquid">Liquid / fluid</option><option value="supply">Supply (e.g. syringe)</option></Select></Field>
               <Field label="Category" htmlFor="p-cat"><Input id="p-cat" list="drug-categories" value={draft.category} onChange={(e) => set('category', e.target.value)} placeholder="Choose or type a category" /><datalist id="drug-categories">{[...new Set(['Pain relief', 'Antibiotic', 'Antimalarial', 'Allergy', 'Vitamins and supplements', 'Stomach and digestion', 'Blood pressure', 'Diabetes', 'First aid', 'Other', ...(products || []).map((product) => product.category).filter(Boolean)])].map((category) => <option key={category} value={category} />)}</datalist></Field>
               <Field label="VAT class" htmlFor="p-tax" hint="Medicines and medical consumables are zero-rated under the Nigeria Tax Act 2025. Your accountant confirms each item."><Select id="p-tax" value={draft.taxClass || defaultProductTaxClass({ category: draft.category })} onChange={(e) => set('taxClass', e.target.value)}>{Object.entries(TAX_CLASSES).map(([key, item]) => <option key={key} value={key}>{item.label}{key === 'standard' ? ' (VAT applies)' : ''}</option>)}</Select></Field>
               <Field label="Dispensing unit" htmlFor="p-unit" hint="What staff count or give: tablets, capsules, bottles, etc."><Input id="p-unit" list="dispensing-units" value={draft.unit} onChange={(e) => set('unit', e.target.value)} placeholder="tablet, bottle, sachet" /><datalist id="dispensing-units">{[...new Set(['tablet', 'capsule', 'bottle', 'vial', 'ampoule', 'sachet', 'tube', 'strip', 'inhaler', 'suppository', 'dropper', 'pack', ...(products || []).map((product) => product.unit).filter(Boolean)])].map((unit) => <option key={unit} value={unit} />)}</datalist></Field>

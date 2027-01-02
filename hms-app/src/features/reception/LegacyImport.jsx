@@ -1,3 +1,4 @@
+import {FacilityScans} from './FacilityScans'
 import {useState} from 'react'
 import {useRepo} from '@/data/RepositoryContext'
 import {useAuth} from '@/auth/AuthContext'
@@ -13,8 +14,9 @@ export default function LegacyImport({patients}){
   const {can,user}=useAuth()
   const toast=useToast()
   const repo=useRepo()
-  if(!patients||!can('patients.manage')||!can('settings.manage'))return null
+  if(!patients||!can('patients.manage'))return null
   const scoped=patients.filter(p=>p.hospitalId===user.hospitalId && (!user.branchId||user.branchId===p.branchId))
+  if(!can('settings.manage'))return import.meta.env.VITE_LEGACY_SCANS === 'true' ? <FacilityScans patients={scoped} temporary/> : null
   const rows=trial?previewImport(text,scoped):[]
   function preview(){
     try{previewImport(text,scoped);setTrial(true)}
@@ -42,6 +44,7 @@ export default function LegacyImport({patients}){
     finally{setBusy(false)}
   }
   return <Card>
+    {import.meta.env.VITE_LEGACY_SCANS === 'true' && <FacilityScans patients={scoped}/>}
     <Button variant="quiet" onClick={()=>setOpen(true)}>Import old patient records</Button>
     {open && <Modal title="Review legacy records" onClose={()=>{if(!busy){setText('');setTrial(false);setOpen(false)}}}>
       <p>Use fictional data. Paste up to 100 spreadsheet rows without a header, in this order.</p>

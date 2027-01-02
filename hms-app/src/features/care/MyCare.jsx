@@ -1,3 +1,5 @@
+import {PatientStation} from '../stations/Stations'
+import {downloadCopy} from './download'
 import { FollowUp, proposedSlot } from './FollowUp'
 import { Brand } from './Brand'
 import { Wallet, History } from './Wallet'
@@ -257,6 +259,7 @@ export default function MyCare() {
           Emergency · 112
         </a>
       </header>
+      <PatientStation returning={()=>{setMember(example);go('Today')}} member={member} go={go} page={page}/>
       {!online && (
         <div role="status" className="notice">
           Offline • You’re viewing a local sample. No changes will be sent.
@@ -392,7 +395,7 @@ export default function MyCare() {
                 }
               }}
             >
-              <h2>Create a personal account</h2>
+              <h2>Create a free personal account</h2>
               <p>
                 Try the journey with a made-up name. This practice account disappears when you sign out.
               </p>
@@ -436,6 +439,10 @@ export default function MyCare() {
           )}
           {page === 'Find Care' && <Directory />}
           {page === 'My Health' && <div className="tile">{goals}</div>}
+          {member && page === 'Records' && <div className="tile">
+            <button type="button" className="primary" onClick={() => downloadCopy(member)}>Download my summary</button>
+            <p>Includes available visits and payment details as a JSON file. Clinical notes and scans are not included.</p>
+          </div>}
           {member?.example && ['Records', 'Bills', 'Visit'].includes(page) && (
             <History slot={slot} key={page} openVisit={page === 'Visit'}
               onPay={() =>

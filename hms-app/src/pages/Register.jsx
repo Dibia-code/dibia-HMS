@@ -119,8 +119,8 @@ export default function Register() {
           </span>
           <span className="name">Dibia</span>
         </div>
-      <h1>Create your hospital account</h1>
-        <div className="sub">Free to start. No onboarding fee.</div>
+      <h1>Register your facility</h1>
+        <div className="sub">Register the facility and its first administrator together. Dibia reviews the request before access starts.</div>
 
         <form
           onSubmit={(e) => {
@@ -128,12 +128,23 @@ export default function Register() {
             submit()
           }}
         >
+          <h2>Facility details</h2>
           <FormGrid>
             <Field label="Hospital name" htmlFor="hospital" error={errors.hospital} span2 required>
               <Input id="hospital" value={form.hospital} onChange={set('hospital')} placeholder="Demo Hospital" autoFocus />
             </Field>
+            <Field label="Hospital address" htmlFor="address" span2>
+              <Input id="address" value={form.address} onChange={set('address')} placeholder="Street, town, state" />
+            </Field>
+          </FormGrid>
+          <h2>Your sign-in details</h2>
+          <p>Use an email only you control. Invite staff separately after approval.</p>
+          <FormGrid>
             <Field label="Your name" htmlFor="ownerName" error={errors.ownerName} required>
               <Input id="ownerName" value={form.ownerName} onChange={set('ownerName')} placeholder="Adaeze John" />
+            </Field>
+            <Field label="Email" htmlFor="email" error={errors.email} span2 required>
+              <Input id="email" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="you@hospital.ng" />
             </Field>
             <Field label="Phone number" htmlFor="phone" hint="You can also sign in with this number">
               <Input id="phone" value={form.phone} onChange={set('phone')} placeholder="0803 000 0000" />
@@ -141,16 +152,10 @@ export default function Register() {
             <Field label="Password" htmlFor="password" error={errors.password} span2 required hint={`At least ${minPasswordLength} characters. You will use it with your email or phone number to sign in.`}>
               <Input id="password" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
             </Field>
-            <Field label="Hospital address" htmlFor="address" span2>
-              <Input id="address" value={form.address} onChange={set('address')} placeholder="Street, town, state" />
-            </Field>
-            <Field label="Email" htmlFor="email" error={errors.email} span2 required>
-              <Input id="email" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="you@hospital.ng" />
-            </Field>
           </FormGrid>
           <div className="mt-2">
               <Button variant="primary" type="submit" block disabled={busy}>
-              {busy ? 'Creating...' : 'Create hospital'}
+              {busy ? 'Creating...' : 'Submit for approval'}
             </Button>
           </div>
         </form>

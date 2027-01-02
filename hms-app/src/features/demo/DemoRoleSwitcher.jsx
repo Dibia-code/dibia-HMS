@@ -32,11 +32,11 @@ export default function DemoRoleSwitcher() {
 
   return (
     <label className="demo-role-switcher">
-      <span>Viewing as</span>
+      <span>View as</span>
       <select aria-label="Switch demo role" value={current} disabled={busy} onChange={(event) => switchTo(event.target.value)}>
         {!current && <option value="">Choose a role</option>}
         {DEMO_ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
-      </select>
+      </select><b className="demo-arrow" aria-hidden="true">▾</b>
     </label>
   )
 }

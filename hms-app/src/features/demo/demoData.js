@@ -12,6 +12,7 @@ export const DEMO_ROLES = [
   { id: 'st_h_chew', label: 'CHEW / nursing support', email: 'chew@demohospital.ng', note: 'Review assigned ward support and escalation', route: 'nursing' },
   { id: 'st_h_mortuary', label: 'Mortuary Attendant', email: 'mortuary@demohospital.ng', note: 'Receive, track and check tagged cases', route: 'mortuary' },
   { id: 'st_h_lab', label: 'Laboratory Scientist', email: 'lab@demohospital.ng', note: 'Take walk-in and doctor requests, collect specimens, enter results', route: 'diagnostics' },
+  { id: 'st_h_doctor_bassey', label: 'Receiving doctor · Dr Bassey', email:'doctor.bassey@demohospital.ng', note:'Review sample consultations and handovers', route:'doctor' },
   { id: 'st_h_doctor', label: 'Doctor', email: 'doctor@demohospital.ng', note: 'Review patients and clinical work', route: 'doctor' },
 ]
 
