@@ -1,3 +1,4 @@
+import {RequestsInbox} from '../doctor/TeamRequests'
 import {taskAccess} from './taskAccess'
 import {useDuties} from '@/components/shell/useDuties'
 import {referralLink,directReferral} from '@/components/shell/duties'
@@ -516,6 +517,7 @@ export default function Departments({ mortuary = false }) {
         </section>)}
       </>}
       {id && !mortuary && <button type="button" onClick={()=>update({})}>← All tasks</button>}
+      {id===27 && demo && <RequestsInbox blood/>}
       {catalog[id] && user && (
         <Workspace
           key={[id, user.userId, user.branchId].join(':')}

@@ -10,7 +10,7 @@ if not {'index.html','sw.js','build-info.json'} <= names or not any(n.startswith
     raise ValueError('Expected a My Care demo build')
 if any(f.is_symlink() or f.stat().st_size > 25*1024**2 or f.suffix not in {'.js','.css','.html','.svg','.json','.woff2','.webmanifest','.webp','.png'} for f in files):
     raise ValueError('Unexpected or oversized asset')
-if any(n.startswith(('functions/', 'api/', '_', '.')) or '/.' in n for n in names) or len(files)+6 > 1000:
+if any(n.startswith(('functions/', 'api/', '_', '.')) or '/.' in n for n in names) or len(files)+8 > 1000:
     raise ValueError('Only static assets are allowed')
 with ZipFile(target,'w',ZIP_DEFLATED) as z:
     for file in files:
@@ -18,6 +18,13 @@ with ZipFile(target,'w',ZIP_DEFLATED) as z:
     # Pages serves extensionless HTML paths and canonicalises /index.html to /.
     for route in ('demo', 'demo/care', 'demohospital'):
         z.write(source / 'index.html', route + '.html')
+    signs = sorted(n for n in names if n.startswith(('station-', 'sample-')) and n.endswith('.svg') and n[:-4].replace('-','').isalpha())
+    items = ''.join(f'<article><a href="/{n}"><img src="/{n}" alt=""><br>{n[:-4].split("-")[-1].title()}</a> · <a download href="/{n}">Download</a></article>' for n in signs)
+    z.writestr('signs.html', """<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dibia · Station signs and cards</title><style>body{margin:5%;font:17px system-ui;color:#112750}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:22px}article{padding:16px;border:1px solid #ccd5df;border-radius:16px}img{width:100%;height:260px;object-fit:contain}a{color:#184984}</style>
+<a href="/demo">Staff demo</a> · <a href="/demo/care">My Care</a><h1>Station signs and cards</h1>
+<p>Open a sign to print it. These samples are for practice only.</p><main>""" + items + '</main></html>')
+    z.write(source / 'index.html', 'demo/rounds.html')
     z.writestr('_redirects','/ /demo/care 302\n')
     z.writestr('404.html','<!doctype html><title>Dibia</title>Page unavailable')
     z.writestr('_headers',"""/*

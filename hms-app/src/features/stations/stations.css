@@ -22,11 +22,6 @@
   .app-shell .module-bar .mb-module,.app-shell .module-bar .mb-who{display:none}
   .app-shell .module-bar{padding-inline:10px}
 }
-.preview-toolbar details.preview-controls{display:block;width:auto;max-width:100%;margin-left:auto}
-.preview-controls summary{font-size:13px;font-weight:600;cursor:pointer;padding:10px 4px}
-.preview-controls[open]{flex-basis:100%;order:3}
-.preview-controls[open] .demo-role-switcher{display:inline-flex;max-width:100%;margin-right:8px}
-@media(max-width:550px){.preview-toolbar details.preview-controls{margin:0}.preview-toolbar{gap:4px 8px}}
 .station-sign{display:block;max-height:48dvh;object-fit:contain}
 @media print{
   body:has(.station-sheet[open] .station-sign) .station-sheet[open]{width:100%;max-width:none;height:auto;overflow:visible;padding:0;margin:0;border:none;box-shadow:none}
@@ -34,4 +29,8 @@
   .station-sheet[open] .station-sign{width:100%;height:96vh;max-height:96vh;object-fit:contain;break-inside:avoid}
   .station-sheet[open]::backdrop{background:none}
 }
-.preview-toolbar .preview-controls:not([open])>:not(summary){display:none}
+.preview-controls .demo-role-switcher{position:relative;display:inline-flex;align-items:center;gap:6px}
+.preview-controls .demo-role-switcher select{appearance:none;background-image:none;cursor:pointer;padding-right:32px}
+.demo-arrow{position:absolute;right:10px;font-size:18px;pointer-events:none}
+.preview-controls .demo-role-switcher span{display:inline;font-size:13px}
+@media(max-width:550px){.preview-controls .demo-role-switcher select{max-width:136px}}

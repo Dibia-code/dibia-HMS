@@ -1,3 +1,6 @@
+import {destination,respond} from '@/features/doctor/teamRequests'
+import {hmsDemoModeEnabled,withDemoDoctor} from '@/lib/runtimeMode'
+import {permits} from '../../../backend/src/shared/doctor-level.js'
 import {registrationContact} from '@/lib/contact'
 import { patientNames } from '@/lib/intake'
 import { enforceAllergies } from '@/lib/interactions'
@@ -1331,6 +1334,31 @@ export class LocalRepository {
     await tx.done
     emitChange(['visits', 'audit_log'])
     return record
+  }
+
+  async respondDemoRequest(id,revision,requestId,actorId,decision,note){
+    if(!hmsDemoModeEnabled()||this.hospitalId!=='hosp_demo'||!this.branchId||this.reader?.sub!==actorId||
+      this.reader.permDenies?.includes('clinical.workspace'))throw Error('Demo access required.')
+    const db=await getDB()
+    const tx=db.transaction(['visits','staff','staff_roles','hospitals','audit_log'],'readwrite')
+    const visits=tx.objectStore('visits')
+    const visit=await visits.get(id)
+    const actor=await tx.objectStore('staff').get(actorId)
+    const links=await tx.objectStore('staff_roles').index('by_staff').getAll(actorId)
+    if(!actor||actor.active===false||[visit,actor].some(x=>x?.hospitalId!==this.hospitalId||x.branchId!==this.branchId)||
+      visit.clinical?.revision!==revision)throw Error('Request changed or unavailable. Refresh the worklist.')
+    const cfg=hospitalConfig(withDemoDoctor(await tx.objectStore('hospitals').get(this.hospitalId)))
+    const req=visit.clinical.teamRequests?.find(r=>r.id===requestId)
+    if(!req)throw Error('Request no longer available.')
+    const has=role=>this.reader.roles.includes(role)&&links.some(l=>l.role===role)
+    const receiver={...actor,doctor:has('doctor')&&permits(cfg.doctorPolicy,actorId,'sign'),
+      lab:has('laboratory_technician')&&!this.reader.permDenies?.includes('department.write')&&!this.reader.permDenies?.includes('department.read')}
+    const at=new Date().toISOString()
+    const next=respond(visit,requestId,receiver,decision,note,destination(cfg.departments,req),at)
+    await visits.put(next)
+    await tx.objectStore('audit_log').put({...this._audit('clinical.request_response',visit.visitNo,{actorId,requestId,decision}),at,branchId:this.branchId})
+    await tx.done
+    emitChange(['visits','audit_log'])
   }
 
   async correctVisitAssignment(id, route, fee, actorId) {

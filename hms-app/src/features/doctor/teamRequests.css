@@ -1,0 +1,5 @@
+.request-form{display:grid;gap:12px;padding:12px 0;overflow-wrap:anywhere}
+.request-form label{display:grid;gap:6px;min-width:0}
+.request-form :is(select,input,textarea){width:100%;min-width:0;color:inherit;background:var(--surface);padding:10px;border:1px solid var(--hairline);border-radius:8px;font:inherit}
+.request-form textarea{min-height:80px}
+.team-requests{padding:10px 0;overflow-wrap:anywhere}

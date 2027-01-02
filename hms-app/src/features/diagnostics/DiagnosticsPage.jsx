@@ -1,3 +1,4 @@
+import {RequestsInbox} from '../doctor/TeamRequests'
 import {useIntakeDraft} from '@/components/shell/IntakeDrafts'
 import ContactFields from '@/components/ContactFields'
 import FacilityName from '@/components/FacilityName'
@@ -699,6 +700,7 @@ export default function DiagnosticsPage() {
 
   return <>
     {all.filter(o=>criticalStatus(o)?.acknowledged===false).map(o=><button type="button" key={o.id} onClick={()=>setSelected(o.id)}>{o.visitNo} · <CriticalAlert order={o}/></button>)}
+    <RequestsInbox blood/>
     <nav className="lab-lanes" aria-label="Jump to worklist">
       {FILTERS.filter(f=>['collect','processing','results','review','released'].includes(f.key)).map(f=>
         <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={()=>{

@@ -303,7 +303,6 @@ export function AuthProvider({ children }) {
   }, [session?.offlineUntil])
 
   const switchStaff = useCallback(async () => {
-    if (!window.confirm('Switch staff? Save unfinished work first. Your replacement will sign in with their own details. This does not clock you out.')) return
     if (!backendAuthEnabled()) {
       localStorage.removeItem(activeSessionKey())
       window.location.replace('/demo')

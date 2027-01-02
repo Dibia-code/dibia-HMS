@@ -1,3 +1,4 @@
+import {RequestPanel} from './TeamRequests'
 import {Beds} from '../stations/Beds'
 import {draftStore} from '@/components/shell/draftStore'
 import {getDB} from '@/data/db'
@@ -178,7 +179,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
 
   // quiet: an autosave while the doctor types (no spinner, the form stays editable).
   async function save(action, change, success, { quiet = false } = {}) {
-    if(action!=='clinical.draft_saved' && (draftOnly || !allowed(action==='clinical.investigation_ordered'?'order':'sign'))){
+    if(action!=='clinical.draft_saved' && (draftOnly || !allowed(['clinical.investigation_ordered','clinical.team_requested'].includes(action)?'order':'sign'))){
       setError('Save the draft. Reassign the visit in Queue for qualified review and signature.')
       return false
     }
@@ -490,6 +491,7 @@ export default function ClinicalVisit({ visit, patient: initialPatient, history,
           {message && <p className="clinical-feedback" role="status">{message}</p>}
         </Card>
         <Card><CardHead title="Orders and results" />
+          {hmsDemoModeEnabled() && <RequestPanel visit={visit} clinical={clinical} disabled={busy||autosaving||draftOnly||!allowed('order')} ready={readyToOrder} save={save}/>}
           {visit.status !== 'closed' && <div className="cv-order-tiles">
             <div className="cv-order-tile">
               <h4><Icon name="pill" size={18} />Prescription</h4>

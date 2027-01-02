@@ -1,3 +1,4 @@
+import {Handover} from './Handover'
 import {useLocation} from 'react-router-dom'
 import {stationLabel} from './duties'
 import {StaffStation} from '@/features/stations/Stations'
@@ -13,7 +14,7 @@ import DemoGuide from '@/features/demo/DemoGuide'
 import DemoRoleSwitcher from '@/features/demo/DemoRoleSwitcher'
 
 export function Topbar({ onMenu, menuOpen }) {
-  const { user, switchStaff } = useAuth()
+  const { user } = useAuth()
   const mod = useModule()
   const roles = user?.roles || []
   const segment=useLocation().pathname.split('/')[2]
@@ -32,15 +33,15 @@ export function Topbar({ onMenu, menuOpen }) {
           <div className="n">{user?.name}</div>
           <div className="r">{roleText}</div>
         </div>
-        <button type="button" className="staff-handover" onClick={switchStaff}>Switch staff</button>
+        <Handover/>
         <ProfileMenu />
       </div>
     </header>
     {hmsDemoModeEnabled() && <div className="preview-toolbar">
-      <details className="preview-controls"><summary>Demo options</summary>
+      <div className="preview-controls">
         <DemoRoleSwitcher />
         <DemoGuide triggerLabel="Guide"/>
-      </details>
+      </div>
       <StaffStation key={user.userId+station} label={station}/>
       {roles.includes('doctor') && <Resume user={user}/>}
     </div>}

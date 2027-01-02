@@ -1,3 +1,4 @@
+import {RequestsInbox} from './TeamRequests'
 import {Beds} from '../stations/Beds'
 import {useLocation} from 'react-router-dom'
 import {useEffect} from 'react'
@@ -106,6 +107,7 @@ export default function DoctorPage({ ward = false }) {
 
   return (
     <>
+      <RequestsInbox/>
       <div className="grid mt-3">
         <Card>
           <CardHead title={showWard ? 'Current admissions' : 'Consultation worklist'}>

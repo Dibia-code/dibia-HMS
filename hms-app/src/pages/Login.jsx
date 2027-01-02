@@ -172,7 +172,7 @@ export default function Login() {
                 <p>Choose a role to open the matching workspace. Demo records stay in this browser and do not sync to a real hospital.</p>
               </div>
               <Field label="Demo role" htmlFor="demo-role">
-                <select id="demo-role" value={demoRoleId} onChange={(event) => setDemoRoleId(event.target.value)}>
+                <select style={{appearance:"auto",backgroundImage:"none"}} id="demo-role" value={demoRoleId} onChange={(event) => setDemoRoleId(event.target.value)}>
                   {DEMO_ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
                 </select>
               </Field>
@@ -182,7 +182,7 @@ export default function Login() {
               </div>
               <p className="demo-password-note">No password is needed for this browser-only guest preview.</p>
               <p className="demo-role-description">{DEMO_ROLES.find((role) => role.id === demoRoleId)?.note}</p>
-              <div className="demo-login-actions">
+              <div className="demo-login-actions">{location.hostname.endsWith(".pages.dev")&&<a href="/signs">Station signs and cards</a>}
                 <Button variant="primary" disabled={busy} onClick={() => submitDemo(demoRoleId, DEMO_ROLES.find((role) => role.id === demoRoleId)?.route)}>{busy ? 'Opening demo...' : 'Use this demo role'}</Button>
                 <DemoGuide autoOpen={new URLSearchParams(location.search).get('guide') === '1'} />
                 {import.meta.env.VITE_HMS_DEMO_MODE === "true" && <Link to="/demo/rounds">Try delegated rounds</Link>}
