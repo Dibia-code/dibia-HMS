@@ -25,6 +25,10 @@ import { bookingCharges, nextStage, stageBlockers } from '@/lib/surgery'
 // Change bus — mutations dispatch a 'change' event so live queries (useLiveQuery)
 // can refresh without a manual reload. detail.entities lists what changed.
 export const dataBus = new EventTarget()
+// Share only an invalidation signal. Each tab re-reads with its own scoped reader.
+const requestsChannel=hmsDemoModeEnabled()&&typeof BroadcastChannel!=='undefined'
+  ? new BroadcastChannel('dibia.demo.requests') : null
+if(requestsChannel)requestsChannel.onmessage=()=>emitChange(['visits'])
 function emitChange(entities) {
   dataBus.dispatchEvent(new CustomEvent('change', { detail: { entities: [...new Set(entities)] } }))
 }
@@ -1289,6 +1293,7 @@ export class LocalRepository {
 
   // Clinical demo records belong to the existing visit and never enter the live sync queue.
   async recordDemoClinical({ visitId, revision, actorId, action, change }) {
+    if(action==='clinical.team_requested'&&(!hmsDemoModeEnabled()||this.hospitalId!=='hosp_demo'))throw Error('Demo only.')
     const db = await getDB()
     const tx = db.transaction(['visits','staff','staff_roles','hospitals','audit_log','outbox'],'readwrite')
     const visits = tx.objectStore('visits')
@@ -1332,6 +1337,7 @@ export class LocalRepository {
       ...this._audit(action, visit.visitNo, { actorId }), branchId: visit.branchId, at,
     })
     await tx.done
+    if(action==='clinical.team_requested')requestsChannel?.postMessage('refresh')
     emitChange(['visits', 'audit_log'])
     return record
   }
@@ -1358,6 +1364,7 @@ export class LocalRepository {
     await visits.put(next)
     await tx.objectStore('audit_log').put({...this._audit('clinical.request_response',visit.visitNo,{actorId,requestId,decision}),at,branchId:this.branchId})
     await tx.done
+    requestsChannel?.postMessage('refresh')
     emitChange(['visits','audit_log'])
   }
 

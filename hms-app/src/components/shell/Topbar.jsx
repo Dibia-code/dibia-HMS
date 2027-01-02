@@ -1,3 +1,4 @@
+import {RequestNotice} from '@/features/doctor/TeamRequests'
 import {Handover} from './Handover'
 import {useLocation} from 'react-router-dom'
 import {stationLabel} from './duties'
@@ -42,6 +43,7 @@ export function Topbar({ onMenu, menuOpen }) {
         <DemoRoleSwitcher />
         <DemoGuide triggerLabel="Guide"/>
       </div>
+      <RequestNotice/>
       <StaffStation key={user.userId+station} label={station}/>
       {roles.includes('doctor') && <Resume user={user}/>}
     </div>}

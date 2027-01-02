@@ -6,7 +6,8 @@ import {useLiveQuery} from '@/hooks/useLiveQuery'
 import {useHospital} from '@/hooks/useHospital'
 import {hmsDemoModeEnabled} from '@/lib/runtimeMode'
 import {Button,Modal,Card,CardHead,useToast} from '@/components'
-import {targets,recipients,kinds,components,createRequest} from './teamRequests'
+import {permits} from '../../../../backend/src/shared/doctor-level.js'
+import {destination,addressed,targets,recipients,kinds,components,createRequest} from './teamRequests'
 import './teamRequests.css'
 
 function summary(r){
@@ -24,19 +25,19 @@ export function RequestPanel({visit,clinical,save,disabled,ready}){
   const options=targets(config.departments||[])
   const dept=options[index]
   const doctors=(staff||[]).filter(d=>d.branchId===user.branchId&&roles?.some(r=>r.staffId===d.id&&r.role==='doctor'))
-  const available=recipients(doctors,dept,user.userId)
+  const available=recipients(doctors,dept,user.userId).filter(d=>permits(config.doctorPolicy,d.id,'sign')&&!d.permDenies?.includes('clinical.workspace'))
   const blood=kind==='Blood bank'
   const requests=clinical.teamRequests||[]
   async function send(e){
     e.preventDefault()
     const values=Object.fromEntries(new FormData(e.currentTarget))
     const receiver=available.find(d=>d.id===values.doctor)
-    if(!blood&&!receiver)return say('Choose a receiving doctor.')
+    if(!blood&&(!available.length||(values.doctor&&!receiver)))return say('Choose a team with an available doctor.')
     if(!ready())return say('Complete the reason and working diagnosis in the chart first.')
     const input={kind,reason:values.reason,urgency:values.urgency,...(blood?
       {units:Number(values.units),component:values.component}:
       {departmentId:dept.id,unitId:dept.unit?.id||'',team:[dept.name,dept.unit?.name].filter(Boolean).join(' / '),
-       recipient:receiver.id,recipientName:receiver.name,fromDoctor:visit.route?.doctorId||null,fromDepartment:visit.route?.departmentId,fromUnit:visit.route?.unitId})}
+       recipient:receiver?.id||null,audience:receiver?[receiver.id]:available.map(d=>d.id),recipientName:receiver?.name||'Whole team',fromDoctor:visit.route?.doctorId||null,fromDepartment:visit.route?.departmentId,fromUnit:visit.route?.unitId})}
     try{createRequest(requests,input,{authorId:user.userId})}catch(err){say(err.message);return}
     const ok=await save('clinical.team_requested',(current,entry)=>({teamRequests:createRequest(current.teamRequests||[],input,entry)}),'Sample request sent. Check for a response.')
     if(ok)set('')
@@ -54,7 +55,8 @@ export function RequestPanel({visit,clinical,save,disabled,ready}){
           <p>Request only. The blood bank must review compatibility and issue separately.</p></>:
           <><label>Department or unit<select value={index} required onChange={e=>select(e.target.value)}><option value="">Choose team</option>
             {options.map((d,i)=><option key={i} value={i}>{[d.name,d.unit?.name].filter(Boolean).join(' / ')}</option>)}</select></label>
-          <label>Receiving doctor<select name="doctor" required key={index} defaultValue={available.length===1?available[0].id:''}><option value="">Choose doctor</option>{available.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+          <label>Send to<select name="doctor" disabled={!dept} key={index} defaultValue=""><option value="">Whole team</option>{available.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+          {dept&&available.length>0&&<small>Whole team alerts {available.length} eligible {available.length===1?'doctor':'doctors'}. The first to accept takes the request.</small>}
           {dept&&!available.length&&<p>No other eligible doctor for this team.</p>}
           <p>{kind==='Hand over'?'You remain responsible until the receiving doctor accepts.':kind==='Consult'?'Ask for advice. Your team keeps the case.':'Invite the team to contribute while you stay responsible.'}</p></>}
         <label>Urgency<select required name="urgency" defaultValue=""><option value="">Choose urgency</option><option>Routine</option><option>Urgent</option></select></label>
@@ -67,16 +69,54 @@ export function RequestPanel({visit,clinical,save,disabled,ready}){
   </section>
 }
 
+function visibleToDoctor(request,user,config){
+  const dept=destination(config.departments,request)
+  return addressed(request,user.userId)&&permits(config.doctorPolicy,user.userId,'sign')&&
+    recipients([{id:user.userId}],dept,request.authorId).length>0
+}
+
+export function RequestNotice(){
+  const {user}=useAuth()
+  if(!user.roles.includes('doctor')||user.hospitalId!=='hosp_demo'||user.permDenies?.includes('clinical.workspace'))return null
+  return <DoctorNotice key={user.userId} user={user}/>
+}
+function DoctorNotice({user}){
+  const repo=useRepo()
+  const {config}=useHospital()
+  const {data:visits}=useLiveQuery(()=>repo.list('visits'),[repo])
+  const seenKey='dibia.demo.requestSeen.'+user.userId
+  const [seen,mark]=useState(()=>JSON.parse(sessionStorage.getItem(seenKey)||'[]'))
+  function dismiss(){
+    const ids=[...seen,...replies.map(r=>r.id+r.status+(r.updates?.length||0))].slice(-200)
+    mark(ids)
+    sessionStorage.setItem(seenKey,JSON.stringify(ids))
+  }
+  const rows=(visits||[]).filter(v=>!v.deleted&&v.branchId===user.branchId&&v.status!=='closed')
+    .flatMap(v=>v.clinical?.teamRequests||[])
+  const pending=rows.filter(r=>['Pending','Received'].includes(r.status)&&visibleToDoctor(r,user,config))
+  const replies=rows.filter(r=>r.authorId===user.userId&&r.status!=='Pending'&&!seen.includes(r.id+r.status+(r.updates?.length||0)))
+  const urgent=pending.filter(r=>r.urgency==='Urgent').length
+  if(!pending.length&&!replies.length)return null
+  return <div className="row wrap" role={urgent?'alert':'status'}>
+    {!!pending.length&&<Link className="btn btn-secondary" to={`/${user.hospitalSlug}/doctor`}>{urgent?`${urgent} urgent · `:''}Requests ({pending.length})</Link>}
+    {!!replies.length&&<details><summary>Request updates ({replies.length})</summary>
+      {replies.map(r=><p key={r.id}>{r.team||r.kind} · {r.status} · {r.by}</p>)}
+      <Button onClick={dismiss}>Dismiss updates</Button>
+    </details>}
+  </div>
+}
+
 export function RequestsInbox({blood=false}){
   const {user}=useAuth()
   const repo=useRepo()
+  const {config}=useHospital()
   const {data:visits,reload}=useLiveQuery(()=>repo.list('visits'),[repo])
   const toast=useToast()
   const [busy,wait]=useState(false)
   if(!hmsDemoModeEnabled()||user.hospitalId!=='hosp_demo'||!user.roles.includes(blood?'laboratory_technician':'doctor')||user.permDenies?.includes('clinical.workspace'))return null
   const rows=(visits||[]).filter(v=>!v.deleted&&v.status!=='closed'&&v.branchId===user.branchId).flatMap(v=>
-    (v.clinical?.teamRequests||[]).filter(r=>(blood?r.kind==='Blood bank':r.recipient===user.userId)&&
-      (r.status==='Pending'||(blood&&r.status==='Acknowledged')||(r.kind==='Co-manage'&&r.status==='Accepted'))).map(r=>({v,r})))
+    (v.clinical?.teamRequests||[]).filter(r=>(blood?r.kind==='Blood bank':visibleToDoctor(r,user,config))&&
+      (r.status==='Pending'||r.status==='Received'||(blood&&r.status==='Acknowledged')||(r.kind==='Co-manage'&&r.status==='Accepted'))).map(r=>({v,r})))
     .sort((a,b)=>Number(b.r.urgency==='Urgent')-Number(a.r.urgency==='Urgent'))
   if(!rows.length)return null
   async function answer(e,v,r){
@@ -89,6 +129,7 @@ export function RequestsInbox({blood=false}){
       form.reset()
       toast.success('Response saved to the sample chart.')
       reload()
+
     }catch(err){toast.error(err.message)}finally{wait(false)}
   }
   return <Card className="mb-3"><CardHead title={blood?'Blood requests':'Requests from other teams'}/>
@@ -100,9 +141,10 @@ export function RequestsInbox({blood=false}){
         <label>Progress note<textarea name="reply" maxLength={1000} required/></label>
         <button className="btn btn-primary" disabled={busy} value="Update">Add note</button>
       </>:<>
+            {r.kind==='Consult'&&(r.status==='Pending'?<button className="btn btn-primary" disabled={busy} value="Receive">Confirm receipt</button>:<b>Received · advice pending</b>)}
       <label>Response<textarea name="reply" maxLength={1000}/></label>
       <div className="row wrap"><button className="btn btn-primary" disabled={busy} value="Accept">{blood?'Acknowledge request':r.kind==='Consult'?'Send advice':'Accept '+r.kind.toLowerCase()}</button>
-        <button className="btn btn-quiet" disabled={busy} value="Decline">Decline with reason</button></div></>}
+        {(blood||r.recipient||r.status==='Received')&&<button className="btn btn-quiet" disabled={busy} value="Decline">Decline with reason</button>}</div></>}
       {blood&&<Link to={`/${user.hospitalSlug}/departments?desk=27`}>Open Blood bank</Link>}
     </form>)}
   </Card>

@@ -18,6 +18,13 @@ The shared Cloudflare preview builds from dibia-workflow-review (PR 92, base dib
 
 ## Staff dashboard and station signs
 
-Daily shortcuts use the union of assigned roles, restricted to the existing permitted navigation list. The rest of that list remains searchable and accessible under More tasks. Department discovery follows the department service read and review gates. The server remains authoritative. Keep role simulation under Demo options and separate from actual staff handover. Test denied access and mixed roles when revising navigation.
+Daily shortcuts use the union of assigned roles, restricted to the existing permitted navigation list. The rest of that list remains searchable and accessible under More tasks. Department discovery follows the department service read and review gates. The server remains authoritative. Keep View as directly visible with a dropdown arrow, separate from actual staff handover. Test denied access and mixed roles when revising navigation.
 
 Show QR chooses the current station and offers an A4 sign for the selected desk. Beds use the ward placement picker. Preview signs are for fictional tests only. Before issuing real signs, bind the facility, service and station to a verified server entry, use a stable production domain, test printed codes at distance, and keep manual registration available. Never use a patient name as a sign label.
+
+
+## Design and clinical request checks
+
+Before UI edits, fetch the current review and pilot branches and check the latest AGENTS.md, CLAUDE.md, design references and this handoff. Preserve the clinical tokens, visible urgency labels, compact controls and in-flow alerts on staff screens. Keep personal styles scoped to My Care.
+
+In the fictional staff demo, send a consult to Whole team or a named doctor. The audience is limited to eligible doctors in the branch under the configured department and unit lists. Without a roster the sample uses all eligible branch doctors. Confirm receipt before advice or send advice directly. Handover acceptance transfers responsibility. Consult receipt does not. Check concurrent acceptance and role changes. Browser tabs share refresh signals only. Live rollout requires server-side membership, atomic acceptance, delivery, escalation and audit.

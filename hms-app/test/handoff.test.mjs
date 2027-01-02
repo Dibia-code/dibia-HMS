@@ -48,3 +48,23 @@ test('blood requests are distinct from issue',()=>{
  assert.throws(()=>accept(v))
  assert.equal(accept(v,{lab:true}).clinical.teamRequests[0].status,'Acknowledged')
 })
+test('unit consult can be claimed once, then only the claimant can reply',()=>{
+ const team={...dept,doctorIds:['bob','eve']}
+ const eve={...doctor,id:'eve'}
+ const input={...request,kind:'Consult',recipient:null,audience:['bob','eve']}
+ const v={clinical:{revision:1,teamRequests:createRequest([],input,entry)}}
+ const claim=(visit,actor)=>respond(visit,'q',actor,'Receive','',team,now)
+ assert.throws(()=>claim(v,{...doctor,id:'other'}))
+ assert.throws(()=>respond(v,'q',doctor,'Decline','Busy',team,now))
+ const picked=claim(v,eve)
+ assert.equal(picked.clinical.teamRequests[0].responderId,'eve')
+ assert.throws(()=>claim(picked,doctor))
+ assert.throws(()=>respond(picked,'q',doctor,'Accept','Advice',team,now))
+ assert.equal(respond(picked,'q',eve,'Accept','Advice',team,now).clinical.teamRequests[0].reply,'Advice')
+ assert.throws(()=>claim({...v,deleted:true},doctor))
+})
+test('named consult excludes another eligible member and removed doctors lose access',()=>{
+ const v=chart('Consult')
+ assert.throws(()=>respond(v,'q',{...doctor,id:'eve'},'Receive','',{...dept,doctorIds:['bob','eve']},now))
+ assert.throws(()=>respond(v,'q',doctor,'Receive','',{...dept,doctorIds:[]},now))
+})
